@@ -83,7 +83,9 @@ O worker independente publica o estado registrado da fila e o recibo. O job apar
 
 Em **Projetos → Continuação e edição**, o usuário seleciona um clipe e autoriza uma alteração na revisão exibida. O App Server recebe o pedido e a autorização. O MCP consulta o contexto, valida a proposta e aplica a mudança tipada. O servidor limita o escopo ao clipe selecionado na sua faixa e compara a revisão esperada durante a aplicação. Chamadas repetidas devolvem a mesma revisão. A interface consulta o resultado persistido e abre a prévia do clipe com a versão anterior disponível ao lado.
 
-O modo de continuação usa o H3 local quando o catálogo informa que o runtime de vídeo está disponível. O projeto e as duas referências são escolhidos no ARTIFEX. A autorização vale para uma geração sem retake automático nesse painel. Um resultado concluído pode ser vinculado ao take como nova versão, com os originais e o recibo preservados.
+A consulta da montagem inclui o tipo de mídia nos intervalos da faixa e `openingStill` quando o vídeo selecionado vem imediatamente depois das imagens de abertura. `cut_opening_still` retira essas imagens da montagem e antecipa a faixa de vídeo pelo mesmo intervalo. O ponto de entrada do vídeo e as posições de voz, música e efeitos são preservados. O botão **Retirar abertura fixa** usa essa mesma operação diretamente na revisão exibida.
+
+Os modos **Gerar continuação** e **Refazer take** usam o H3 local quando o catálogo confirma o runtime. Em **Refazer take**, a autorização fixa o vídeo selecionado, os quadros do plano e o pedido de correção. O worker executa uma nova geração, faz a verificação técnica e registra no recibo o ativo original em `replacesAssetId`. A autorização vale para uma geração. O usuário vincula o resultado ao take e faz a revisão humana em **Cinema**. Depois da aprovação, a montagem oferece **Substituir na montagem** para o clipe de origem. A operação cria uma revisão, usa a duração integral do novo take e verifica a sobreposição com os clipes vizinhos.
 
 ## Uso real esperado
 

@@ -10,6 +10,16 @@
 
 O usuário abre a montagem no projeto e pede a mudança ao Codex em linguagem natural. A conversa recebe a revisão da timeline, a cena ou o trecho selecionado e as versões de takes que estão na montagem. O Codex aplica cortes, ordem ou ajustes nas faixas por ferramentas tipadas e apresenta a revisão criada para prévia. Quando faltar um take para continuar a cena, o fluxo consulta as referências aprovadas e envia a geração ao ComfyUI pela fila do ARTIFEX, conforme a autorização do pedido. O retorno fica vinculado ao take e ao pedido que o originou.
 
+## Corrigir mancha no fundo
+
+A análise começa quando um vídeo entra na montagem ou quando uma montagem ativa com vídeos existentes é aberta. O worker usa os próprios quadros do take e, quando disponíveis, as referências já vinculadas à origem. O alinhamento acompanha translação, rotação e variação de escala. A máscara depende da concordância entre as referências e da visibilidade do fundo. A correção usa o brilho dessa região em quadros sucessivos. [Rastreamento e alinhamento](https://docs.opencv.org/4.x/dc/d6b/group__video__track.html)
+
+O compositor trabalha com a geometria e a cadência nativas de MP4 H.264 progressivo de 8 bits, com cadência constante, dimensões pares e timecode que o worker consegue preservar. A duração sai da fonte. O worker usa FFmpeg e NVENC na sessão Windows, copia as faixas de áudio e verifica tempo, geometria e hashes antes de registrar cada mídia.
+
+Uma correção verificada entra automaticamente em uma nova revisão recuperável. **Continuação e edição → Corrigir mancha no fundo** abre o original e o resultado. A revisão guarda as posições e os pontos de entrada e saída dos clipes. A versão automática de um take vinculado fica pendente de revisão humana. Em regiões sem evidência suficiente, o job registra o resultado da análise e a montagem conserva a fonte. Restaurações de revisão são respeitadas pelo worker. [Regressão do fluxo automático](../services/api/tests/test_automatic_background.py)
+
+**Avançado · correção manual** continua disponível para comparar candidatos anteriores do perfil de câmera fixa em 1088 × 608. [Fluxo manual](../services/api/tests/test_background_repair.py)
+
 ## Cena e take
 
 - Cena: objetivo dramático, ação em continuidade, local, horário, estilo e elenco.
@@ -22,6 +32,34 @@ O usuário abre a montagem no projeto e pede a mudança ao Codex em linguagem na
 ## Direção de câmera e estilo
 
 Modelo sem API de câmera 3D controlável? Exibir “Direção textual de câmera” em vez de simular controle mecânico. Quando um node de depth/pose/3D existe e está qualificado, habilitar botão “Controle estrutural”. Assuntos repetidos e física são hipóteses generativas, não garantias do modelo.
+
+## Continuação com câmera fixa
+
+Use este modo quando a câmera e a luz do cenário permanecem fixas e a ação está limitada a uma área. O quadro de abertura define a geometria e os elementos protegidos. O quadro final indica a pose desejada. A máscara revisada cobre o deslocamento completo da personagem, incluindo cabelo, oclusões e sombras móveis. Na escala do quadro de abertura, preto conserva o cenário, branco recebe a imagem do H3 e cinza suaviza a borda.
+
+1. Alinhe as duas âncoras no mesmo enquadramento. Se o movimento ocupar uma área pequena, use o mesmo recorte nas duas âncoras e gere essa região com mais pixels no H3 FL2VA. O recorte precisa conter a área móvel inteira e manter suas proporções. Preserve as referências de identidade que deram origem às âncoras.
+2. O worker usa `compose_locked_take` para recolocar a região com Lanczos e compor cada quadro sobre a abertura. Nos pixels com máscara zero, a composição usa somente o quadro de abertura. A exportação usa NVENC, verifica a duração pelo timecode de todos os quadros e copia as faixas de áudio presentes. O arquivo novo tem recibo próprio, com hashes do take H3, do cenário, da máscara e do resultado.
+3. Na integração com o job de geração, o worker recebe os ativos por ID no mesmo projeto e grava o MP4 composto como nova versão do take. A revisão humana confere rosto, pele e bordas da máscara principalmente durante o movimento. O mesmo modo requer outro enquadramento ou outro tratamento quando a ação atravessa uma região que precisava ficar fixa.
+
+O compositor local foi validado com um plano live action da ceramista. A aba Vídeo aciona o modo de câmera fixa pela fila local, com duas imagens alinhadas do mesmo projeto. [Implementação do worker](../services/worker/cinema_continuity.py) · [Evidência da integração](../evidence/h3_video_cinema_integrado_20261124.md)
+
+### Controle automático antes da prévia
+
+O plano deriva a região da ação, a máscara e amostras de fundo a partir dos quadros aprovados. O worker chama `finish_h3_take` após a geração e examina o vídeo composto quadro a quadro. O perfil de câmera fixa gera vídeo mudo a 24 fps e aceita para revisão um take do projeto em MP4 H.264, com até 124 quadros, 1088 × 608 e esse mesmo FPS.
+
+- **Pausa acima de um segundo.** A primeira medição procura quase imobilidade. Uma segunda medição, em partes da região de ação e janelas de meio segundo, distingue deslocamento lento e progressivo de congelamento. O worker preserva o movimento lento e marca os intervalos inconclusivos. Em um take mudo com emenda segura, encurta a pausa confirmada para cerca de meio segundo e verifica o arquivo exportado. Um take inteiramente parado, uma emenda visível ou um corte que afetaria a faixa original pede nova geração.
+- **Ritmo escolhido no pedido.** A ação contínua é o padrão. Em **Avançado → Ritmo da cena**, é possível pedir que pausas planejadas sejam preservadas. O worker continua conferindo a luz, a cor e a sobreposição de poses e registra as pausas preservadas.
+- **Luz ou cor fora da referência.** O worker compara a luminosidade e a cor de cada amostra com a abertura. Um desvio sustentado e consistente recusa o candidato. Se a estrutura da amostra variar durante o desvio, o intervalo recebe uma marca de incerteza. O pedido ao H3 descreve em linguagem natural a região afetada, inclusive quando surge uma claridade localizada em uma área mais escura que a referência. O recibo guarda a medida, a caixa e os quadros da amostra.
+- **Sobreposição de poses.** A conferência procura um intervalo sustentado parecido com a fusão entre as poses de abertura e de encerramento. A correção pede movimento físico contínuo com uma pose por quadro. Se a falha aparecer em uma versão encurtada, o worker traduz os intervalos para os tempos do take original antes de pedir o retake.
+- **Fila de geração.** O adaptador grava o pedido de correção e enfileira até um retake quando o pedido original o autoriza. Reutiliza as referências e o perfil H3 de vídeo. O job aguarda em `WAITING_FOR_RESOURCES` quando o runtime está indisponível. A nova versão passa pelo mesmo controle. Se também falhar, o app mantém o diagnóstico e a correção proposta com a prévia retida. A saída que passa pelo controle fica disponível para revisão humana.
+
+O corte, as amostras de cor e a comparação de poses são locais. A máscara acompanha o contorno da área que muda entre as âncoras. Julgamentos de direção sobre o sentido de uma pausa ou de uma mudança de iluminação seguem o contrato Gemini Decision 1 quando o uso de mídia estiver autorizado. [Worker de revisão](../services/worker/cinema_review.py)
+
+### Quadro intermediário e proteção do cenário
+
+No vídeo de câmera fixa, **Avançado → Quadro intermediário (experimental)** aceita uma terceira imagem alinhada do mesmo projeto. A posição usa os quadros 1 a 122 de um take nativo de 124 quadros a 24 fps. Com a opção autorizada, o worker verifica o perfil H3 Ref2VA local e usa os nós nativos Add Guide para condicionar a abertura no quadro 0, a pose intermediária na posição indicada e o fim no quadro 123. Se o pedido traz um take existente, o Cinema o examina antes e usa o perfil guiado para a tentativa adicional autorizada caso o take seja recusado. [Perfil H3 do Cinema](../services/api/app/generation/cinema_profile.py) · [Documentação H3 Multiframe](https://docs.comfy.org/tutorials/video/minimax/minimax-h3-multiframe)
+
+O worker identifica porções de fundo estável nas três referências e confere se elas permanecem visíveis em cada quadro. Nas porções que passam nessa checagem, recompõe os pixels usando a abertura. Porções ocluídas pela pessoa seguem a máscara da ação. A proteção é conservadora e depende de câmera fixa e fundo alinhado. O recibo guarda o hash da máscara de fundo, a cobertura observada e a posição do quadro-guia. O resultado composto passa pelo controle de ritmo, luz, cor e pose antes da revisão humana. A geração guiada também é recusada quando a geometria da região de ação diverge fortemente da abertura nos primeiros quadros. [Composição por quadro](../services/worker/cinema_background.py) · [Controle da abertura](../services/worker/cinema_review.py)
 
 ## Combate realista
 

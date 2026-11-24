@@ -6,6 +6,8 @@ A Fase 02 permite salvar projetos, episódios, cenas e takes. Abra **Projetos** 
 
 Na Fase 03, abra **Imago**, descreva a imagem, marque **Autorizar uma imagem local** e escolha o projeto. O Codex encaminha o pedido à fila do H3 Image local. Consulte o estado na conversa ou em **Projetos → Gerações** e abra o PNG na Biblioteca quando o recibo for registrado.
 
+Em **Vídeo**, autorize a geração local e escolha dois quadros 16:9 do mesmo plano de câmera fixa. O Cinema deriva a máscara e a região a verificar. Antes de exibir a prévia, corta pausas quando a emenda é segura ou enfileira uma nova tentativa para corrigir luz, cor e sobreposição de poses. Também aceita um take mudo do mesmo perfil já importado no projeto. [Revisão automática no Cinema](docs/07_CINEMA_E_CONTINUIDADE.md#controle-automático-antes-da-prévia)
+
 ## Desenvolvimento no Windows
 
 Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local, `npm --prefix apps/web ci` instala as dependências do frontend e `python -m pip install -r services/api/requirements-dev.txt` prepara a API e os testes. Os testes de navegador usam o Microsoft Edge já instalado.
@@ -17,6 +19,8 @@ Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local,
 A conversa pode ser ativada pelo host com `.\scripts\dev_start.ps1 -EnableCodex`. A API usa a sessão ChatGPT do Codex instalado. Cada clique em **Enviar ao Codex** pode consumir a cota da conta. O painel mostra a conexão do Codex e a disponibilidade dos motores em campos distintos.
 
 Para gerar, use o iniciador do ComfyUI dedicado na porta `8196` e passe a raiz ao ARTIFEX com `.\scripts\dev_start.ps1 -EnableCodex -ComfyRoot '<raiz do ComfyUI do ARTIFEX>'`. O worker usa a mesma raiz de dados da API. O catálogo verifica a instalação dedicada antes de oferecer o perfil H3 Image de 2560 × 1440.
+
+Acrescente `-EnableCinema` para iniciar o H3 de vídeo na porta `8197` com as dependências H3 qualificadas da mesma raiz. A opção `-ComfyVideoPort` permite usar outra porta dedicada. A fila local admite uma geração por vez conforme o estado da GPU e das instâncias do ARTIFEX.
 
 Os dados ficam em `storage/data` por padrão. Use `-DataRoot` ao iniciar para escolher uma raiz separada. A aplicação cria seu próprio `artifex.sqlite` e grava as mídias e os backups dentro da raiz. A importação de áudio e vídeo usa FFmpeg e ffprobe instalados no `PATH`.
 
