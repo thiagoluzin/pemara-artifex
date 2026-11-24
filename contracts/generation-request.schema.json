@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artifex.local/schemas/generation-request-1.0.json",
+  "title": "ARTIFEX GenerationRequest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "projectId",
+    "mediaType",
+    "intent",
+    "prompt",
+    "engineSelection",
+    "qualityTier"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "requestId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "projectId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+    },
+    "mediaType": {
+      "enum": [
+        "video",
+        "image",
+        "audio"
+      ]
+    },
+    "intent": {
+      "enum": [
+        "text_to_video",
+        "image_to_video",
+        "reference_to_video",
+        "video_extend",
+        "text_to_image",
+        "image_edit",
+        "inpainting",
+        "outpainting",
+        "music",
+        "narration",
+        "voice_conversion",
+        "voice_clone",
+        "sfx",
+        "video_foley"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "maxLength": 24000
+    },
+    "engineSelection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "const": "auto"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "mode",
+            "engineId"
+          ],
+          "properties": {
+            "mode": {
+              "const": "manual"
+            },
+            "engineId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "styleProfileId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 100
+    },
+    "qualityTier": {
+      "enum": [
+        "draft",
+        "high",
+        "max"
+      ]
+    },
+    "aspectRatio": {
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:5",
+        "3:2",
+        "2:3"
+      ]
+    },
+    "durationSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 7200
+    },
+    "referenceAssetIds": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+      }
+    },
+    "loraSelections": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "loraId",
+          "strength"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "loraId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+          },
+          "strength": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 2
+          }
+        }
+      }
+    },
+    "advanced": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "nativeAudio": {
+          "type": "boolean"
+        },
+        "voiceProfileId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+        },
+        "negativePrompt": {
+          "type": "string",
+          "maxLength": 8000
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "voiceMode": {
+          "enum": [
+            "male",
+            "female",
+            "neutral",
+            "instrumental"
+          ]
+        },
+        "lyrics": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "consentRecordId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mediaType": {
+            "const": "video"
+          }
+        },
+        "required": [
+          "mediaType"
+        ]
+      },
+      "then": {
+        "required": [
+          "durationSeconds",
+          "aspectRatio"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mediaType": {
+            "const": "image"
+          }
+        },
+        "required": [
+          "mediaType"
+        ]
+      },
+      "then": {
+        "required": [
+          "aspectRatio"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mediaType": {
+            "const": "audio"
+          }
+        },
+        "required": [
+          "mediaType"
+        ]
+      },
+      "then": {
+        "required": [
+          "audio"
+        ]
+      }
+    }
+  ],
+  "description": "Forma do pedido usuário; elegibilidade real vem do engine registry, não do schema."
+}

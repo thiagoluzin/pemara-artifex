@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "id": "prj_yuyu_demo",
+  "name": "Yu Yu Hakusho — DEMO",
+  "kind": "series",
+  "revision": 1,
+  "createdAt": "2026-11-24T00:00:00Z",
+  "updatedAt": "2026-11-24T00:00:00Z",
+  "archivedAt": null,
+  "summary": "Exemplo apenas textual de projeto, sem mídia gerada. Personagens de terceiros: verificar direitos de uso antes de distribuição.",
+  "aspectRatio": "16:9",
+  "humanApprovalRequired": true,
+  "defaultStyleProfileId": null
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "checkedAt": "2026-11-24T00:00:00Z",
+  "environment": "EXAMPLE_NOT_RUNTIME",
+  "engineCount": 2,
+  "engines": [
+    {
+      "id": "minimax_h3",
+      "displayName": "MiniMax H3",
+      "status": "unknown",
+      "reason": "EXAMPLE_NOT_DISCOVERED"
+    },
+    {
+      "id": "qwen_image",
+      "displayName": "Qwen Image",
+      "status": "unknown",
+      "reason": "EXAMPLE_NOT_DISCOVERED"
+    }
+  ]
+}

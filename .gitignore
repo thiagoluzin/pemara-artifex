@@ -1,0 +1,26 @@
+.env
+.env.*
+!.env.example
+_references/
+storage/
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+apps/desktop/target/
+apps/web/dist/
+*.sqlite*
+*.db
+*.log
+*.gguf
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.mp4
+*.wav
+*.flac
+*.apk
+*.exe
+# Evidências redigidas/sem segredos podem ser commitadas manualmente.

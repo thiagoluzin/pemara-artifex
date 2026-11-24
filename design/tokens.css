@@ -1,0 +1,17 @@
+:root {
+  --artifex-navy: #12355B;
+  --artifex-depth: #0F2742;
+  --artifex-surface: #173D68;
+  --artifex-hover: #1A4A7A;
+  --artifex-orange: #FF6A00;
+  --artifex-orange-hover: #FF8533;
+  --artifex-white: #FFFFFF;
+  --artifex-muted: #C9D6E3;
+  --artifex-border: #34618B;
+  --artifex-radius-card: 14px;
+  --artifex-radius-control: 10px;
+  --artifex-spacing-base: 8px;
+  --artifex-sidebar-width: 232px;
+  --artifex-focus-ring: 2px solid #FF6A00;
+  color-scheme: dark;
+}

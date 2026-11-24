@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artifex.local/schemas/agent-proposal-1.0.json",
+  "title": "ARTIFEX Agent Proposal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "source",
+    "action",
+    "status",
+    "changes",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+    },
+    "projectId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+    },
+    "source": {
+      "enum": [
+        "codex",
+        "local_agent",
+        "user"
+      ]
+    },
+    "action": {
+      "enum": [
+        "create_shot",
+        "revise_shot",
+        "create_job",
+        "edit_timeline",
+        "change_profile"
+      ]
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "REJECTED",
+        "EXECUTED",
+        "FAILED"
+      ]
+    },
+    "changes": {
+      "type": "object"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 6000
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reviewedBy": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

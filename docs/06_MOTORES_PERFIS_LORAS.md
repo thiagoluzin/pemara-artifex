@@ -1,0 +1,48 @@
+# 06 — Motores, capacidades, estilos, perfis e LoRAs
+
+## Separar quatro conceitos
+
+1. **Motor/modelo:** checkpoint + inferência (H3, Qwen Image, HiDream, motor de música, voz...).
+2. **Modo de operação:** texto→imagem, imagem→imagem, texto→vídeo, imagem→vídeo, primeiro/último frame, voz→voz, texto→música, etc.
+3. **Perfil:** receita semântica e técnica versionada (realismo, anime, CGI, videogame; câmera, movimento, qualidade).
+4. **LoRA:** arquivo/pesos adaptadores compatíveis com família e eventualmente revisão exata do modelo; não confundir estilo com LoRA.
+
+## Metadados mínimos para uma engine
+
+`id`, `displayName`, `mediaTypes`, `modes`, `status` (`available`, `missing_model`, `missing_nodes`, `incompatible_runtime`, `disabled`), `modelRefs`, `baseFamily`, `workflowId`, `workflowHash`, `limits` (aspect ratios, duração por take, tamanhos, n frames, FPS, steps, max refs, LoRA count, VRAM policy), `nodeRequirements`, `verifiedAt`, `license`, `source`. Exemplo em `contracts/engine-manifest.schema.json`.
+
+## Leitura de disponibilidade
+
+- ComfyUI `/system_stats`, `/object_info`, modelo e revisão, presets fixados; não assumir que arquivo `.safetensors` sozinho prova readiness.
+- Adaptadores têm `preflight()` e `submit()`/`poll()`/`cancel()`/`collect()`.
+- `Auto` verifica a intenção, estilo, referências e capacidade. Só escolhe entre engines **qualificadas**; expõe motivo. Se não houver, informa indisponibilidade e o requisito faltante.
+- Caso estilo "anime" no H3 só seja efeito de prompt/LoRA e não garantia, rotular como **perfil de estilo sugerido**, não suporte físico garantido.
+- Formato 16:9/9:16/1:1/4:5 pode ser recorte/pad; deve indicar se resolução é nativa, upscale ou crop.
+- Duração de 60 s com motor 10 s não significa `durationSeconds=60` no workflow: gerenciar **6 takes + montagem/continuidade** com avisos e aprovação.
+
+## Categorias de perfis
+
+- Estilo: `cinema_realista`, `documentario`, `anime_2d`, `cartoon_2d`, `cgi_3d`, `videogame_3d`, `pixel_art`, `quadrinhos`, `produto_estudio`.
+- Cinematografia: `wide`, `medium`, `closeup`, `dolly_in`, `orbit`, `tracking`, `handheld`, `slowmotion`, `steadycam`, `dramatic_lighting`. Só exibir quando motor/controlador conseguir traduzir para parâmetros e referências consistentes; diferenciar "texto de direção" de controle real.
+- Movimento: `quiet`, `action`, `combat`, `pose_guided`, `first_last`, `video_ref`.
+- Continuidade: `character_strict`, `costume_fixed`, `location_fixed`, `visual_references`.
+- Qualidade: `draft`, `high`, `max` = presets por motor, nunca configurações universais fixas.
+- Áudio: `male_narrator`, `female_narrator`, `instrumental`, `song_with_lyrics`, `cinematic_sfx`, `ptbr`, etc.
+
+## LoRAs
+
+- Descobrir arquivos nos diretórios autorizados de modelo/LoRA, gerar SHA-256 em cache, ler cabeçalho safetensors para família/trigger quando possível; não executar código do arquivo.
+- Validar compatibilidade por metadata + regras do engine (família/revisão, sem permitir desconhecidas em automático). O OpenField `server/loras.ts` é estudo de referência, não prova universal.
+- Tratar `TASK_LORA`/distill/IC-LoRA com workflow dedicado. Não colocar em lista genérica de estilos.
+- Exibir cartões com miniatura licenciada, nome, categoria, modelo compatível, intensidade, trigger, origem, hash, licença e uso; modelos indisponíveis deixam o cartão desativado com explicação.
+- `Importar LoRA` deve solicitar consentimento, verificar checksum, direitos e espaço; instalação separada e não automática.
+- `LoRA strength` somente dentro de faixa testada; nunca forçar LoRA no motor errado.
+- Catálogo pronto para múltiplas famílias, **não prometer usar “todos os LoRAs do mundo”**.
+
+## Perfis H3
+
+Reaproveitar documentação e lógica do `maestro/pemara/services/studio/h3_workflow.py` por adapter **sem modificar original**. Políticas de SageAttention + Spectrum e workflow ativo devem ser confirmadas em runtime. O motor autoriza suas variantes específicas; não migrar automaticamente LTX/Hunyuan só porque pastas históricas estão presentes.
+
+## Política de otimização
+
+Medições fixadas por motor/VRAM, imagem referência e seed. Testar throughput, estabilidade, consistência e qualidade humana. Diferenciar velocidade vs qualidade. Perfis só passam de `experimental` para `available` com recibo e revisão.

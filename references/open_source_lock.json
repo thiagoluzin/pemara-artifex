@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.0",
+  "checkedAt": "2026-11-24",
+  "notes": "SHAs fixados para estudo, nunca atualizar automaticamente. Licenças de pesos, demos e dependências são próprias. Repositories são externos ao novo produto.",
+  "projects": [
+    {
+      "id": "iv-studio",
+      "repository": "hollisorg/iv-studio",
+      "url": "https://github.com/hollisorg/iv-studio.git",
+      "branch": "main",
+      "commit": "cc0ff1a1839e218001997309dfd0e31c5e82e035",
+      "license": "MIT (repo; checar terceiros)",
+      "role": "cinema, projetos, personagens, áudio, LoRAs, agentes"
+    },
+    {
+      "id": "openfield",
+      "repository": "wexloops/openfield",
+      "url": "https://github.com/wexloops/openfield.git",
+      "branch": "main",
+      "commit": "1c364121cd299da3959d7c8e77e12e9295a37943",
+      "license": "MIT (repo; checar terceiros)",
+      "role": "direção cinematográfica, API Comfy, presets, câmera, LoRAs"
+    },
+    {
+      "id": "invokeai",
+      "repository": "invoke-ai/InvokeAI",
+      "url": "https://github.com/invoke-ai/InvokeAI.git",
+      "branch": "main",
+      "commit": "98b81d707dd1cd4a2b303647fdef8811fe4bce9b",
+      "license": "Apache-2.0 (repo; outros componentes podem divergir)",
+      "role": "canvas, inpainting, outpainting, gestão de imagens"
+    },
+    {
+      "id": "comfy-api-proxy",
+      "repository": "Comfy-Org/comfy-api-proxy",
+      "url": "https://github.com/Comfy-Org/comfy-api-proxy.git",
+      "branch": "main",
+      "commit": "1569dc17ec0dd293d4b9a0723e142204dacedb85",
+      "license": "MIT",
+      "role": "camada comunicação Comfy v2"
+    },
+    {
+      "id": "react-konva",
+      "repository": "konvajs/react-konva",
+      "url": "https://github.com/konvajs/react-konva.git",
+      "branch": "master",
+      "commit": "be9feb46cacfdff6c4c3bb0277b222448c7c94f7",
+      "license": "MIT",
+      "role": "canvas React de edição"
+    },
+    {
+      "id": "opentimelineio",
+      "repository": "AcademySoftwareFoundation/OpenTimelineIO",
+      "url": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO.git",
+      "branch": "main",
+      "commit": "f38b2cb6c9d22b91a82c129d5551d41910a3a1db",
+      "license": "Verificar LICENSE e notices na revisão do commit",
+      "role": "interoperabilidade de timeline, não render"
+    }
+  ]
+}

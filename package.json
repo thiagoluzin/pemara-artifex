@@ -1,0 +1,15 @@
+{
+  "name": "pemara-artifex",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PEMARA ARTIFEX — estúdio criativo local-first (Fase 00)",
+  "type": "module",
+  "scripts": {
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:api": "python -m uvicorn app.main:app --app-dir services/api --host 127.0.0.1 --port 8000 --reload",
+    "build": "npm --prefix apps/web run build",
+    "typecheck": "npm --prefix apps/web run typecheck",
+    "lint": "npm --prefix apps/web run lint",
+    "test": "python -m pytest services/api/tests -q"
+  }
+}

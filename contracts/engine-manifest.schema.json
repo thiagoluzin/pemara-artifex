@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artifex.local/schemas/engine-manifest-1.0.json",
+  "title": "ARTIFEX Engine Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "displayName",
+    "mediaTypes",
+    "modes",
+    "status",
+    "checkedAt",
+    "capabilities"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "mediaTypes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "video",
+          "image",
+          "audio"
+        ]
+      }
+    },
+    "modes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "available",
+        "missing_model",
+        "missing_nodes",
+        "incompatible_runtime",
+        "disabled",
+        "unknown"
+      ]
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modelRefs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "baseFamily": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workflowId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workflowHash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "license": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nodeRequirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nativeMaxDurationSeconds",
+        "nativeResolutions",
+        "aspectRatios",
+        "maxReferences",
+        "supportsLora"
+      ],
+      "properties": {
+        "nativeMaxDurationSeconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "nativeResolutions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "width",
+              "height"
+            ],
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "aspectRatios": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fps": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "maxReferences": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supportsLora": {
+          "type": "boolean"
+        },
+        "supportsNativeAudio": {
+          "type": "boolean"
+        },
+        "estimatedVramBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "modesInfo": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Instruções permanentes para agentes locais (Inkling 2) e Codex
+
+1. **Identidade e escopo:** ARTIFEX = produto NOVO. Não criar “Maestro 5.0”. Só reusar componentes legados via adapters auditados, em runtime isolado.
+2. **Usuário primeiro:** modo Simples sempre padrão, controle Avançado recolhido; o botão deve fazer algo real ou estar claramente desativado.
+3. **Fonte da verdade:** `docs/`, `contracts/`, `references/open_source_lock.json`; contratos e evidências antes de integrar código de terceiros.
+4. **Pilares:** Cinema, Imago, Sonus, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
+5. **Autoridade:** usuário aprova despesas, downloads, publicação, exclusão, clonagem de voz, alterações destrutivas e render de alta VRAM; Codex só propõe/solicita por API autorizada.
+6. **Arquitetura:** shell Tauri/Rust apenas nativo; UI React/TS; API FastAPI; worker independente; modelo/ComfyUI separado; MCP não implementa operações privilegiadas sozinho.
+7. **Não mentir:** status da geração vem de jobs; readiness vem do runtime; não usar tempos/resoluções de exemplo como capacidade real.
+8. **Recursos:** filas duráveis, idempotência, locks, cancelamento e recuperação; sem force kill de trabalhos sem ownership comprovada.
+9. **Referências:** código MIT/Apache pode ser adaptado com atribuição; GPL só via integração por processo/serviço revisada ou estudo. Preserve copyright, notice e licença. Nunca integrar binários de origem desconhecida.
+10. **Segurança:** loopback, token/capabilities, restrição de paths, limites de upload, validação MIME por assinatura, SSRF/CSRF/XSS e logs redigidos; defesa em profundidade. Principais mudanças requerem testes.
+11. **UX:** `#12355B`, `#FF6A00`, `#FFFFFF` e secundárias definidas; sem gradientes excessivos e sem muito brilho.
+12. **Preservar dados:** sem edição direta em bancos legados; importação copy-only com checksums; nunca confiar em paths enviados pelo browser.
+13. **Boas práticas:** mudanças pequenas, modularidade, testes claros, registro em `evidence/`, sem commits gigantes; especifique a fase no commit.
+14. **Ao concluir cada fase:** resumo do que mudou, evidência de comandos executados, pendências e riscos; não mascarar falhas.
+15. **Não planejar no lugar de executar:** depois de ler a fase, implemente o escopo solicitado, não permaneça só descrevendo intenção.
+
+## Definition of done por arquivo
+
+- Typecheck/lint/format adequados; testes de API e UX; mensagens de erro úteis; contratos atualizados; sem segredo; nenhum caminho hardcoded com dados pessoais; suporte Windows; reversão sem perda.
+
+## Quando chegar a vez do Codex
+
+Codex recebe o projeto, `docs/`, `contracts/` e `evidence/`. Audita diff, valida arquitetura, segurança e testes; corrige de forma incremental. Não reescrever o MVP nem substituir biblioteca por capricho. O protocolo correto é **Codex App Server** + MCP do ARTIFEX; não depender de um servidor Codex-MCP removido de versões atuais.

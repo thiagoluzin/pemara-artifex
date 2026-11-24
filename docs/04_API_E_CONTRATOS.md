@@ -1,0 +1,94 @@
+# 04 — API REST v1 e contratos tipados
+
+## API local (primeiro MVP)
+
+Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprovada e token local de sessão (ou IPC nativo). Operações de escrita com validação de schema, rate limit e eventos auditados.
+
+| Método | Rota | Propósito | Critério principal |
+|---|---|---|---|
+| GET | `/v1/health` | API está respondendo | NÃO declarar motor pronto |
+| GET | `/v1/capabilities` | Capacidades verificadas da instalação | Inclui `checkedAt`, `status`, `reasons` |
+| GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
+| GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
+| GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
+| GET | `/v1/loras?engineId={id}` | LoRAs compatíveis | Família detectada, metadados, licença, status |
+| POST | `/v1/projects` | Criar projeto | Nome + tipo + metadados; idempotência |
+| GET | `/v1/projects` | Paginar projetos | Ordenação estável |
+| GET | `/v1/projects/{id}` | Detalhes | Episódios/takes e resumos, sem paths brutos |
+| PATCH | `/v1/projects/{id}` | Editar com controle de versão | `expectedRevision` obrigatório |
+| POST | `/v1/projects/{id}/episodes` | Criar episódio | Ordenação, referência a projeto |
+| POST | `/v1/projects/{id}/scenes` | Criar cena | Estado canônico e descrição |
+| POST | `/v1/projects/{id}/scenes/{id}/takes` | Criar take planejado | Perfil, motor elegível, parâmetros versionados |
+| POST | `/v1/assets` | Registrar upload | streaming com limites, MIME real e SHA-256 |
+| GET | `/v1/assets/{id}` | Metadados e proveniência | Sem diretório absoluto |
+| GET | `/v1/assets/{id}/preview` | Preview autorizado | Range/Cache seguros |
+| POST | `/v1/generations` | Criar job | requestId, engineId ou auto, payload schema |
+| GET | `/v1/generations/{id}` | Estado do job | estados, progresso, ETA só se medido |
+| POST | `/v1/generations/{id}/cancel` | Cancelamento cooperativo | Só job pertencente ao app/owner |
+| POST | `/v1/takes/{id}/versions/{id}/reviews` | Aprovar/rejeitar | revisão explícita, motivo e histórico |
+| POST | `/v1/timelines` | Criar projeto de edição | versão e tracks |
+| PATCH | `/v1/timelines/{id}` | Aplicar edição não destrutiva | expectedRevision |
+| POST | `/v1/exports` | Render/encoder de media existente | ffprobe do resultado e hash |
+| GET | `/v1/exports/{id}` | Progresso/export | estado verificável |
+| POST | `/v1/agent/proposals` | Registrar proposta de agente | Nunca executar por default |
+| POST | `/v1/agent/proposals/{id}/approve` | Aprovar por usuário | ação confirmada |
+
+## Dados mínimos do `POST /v1/generations`
+
+```json
+{
+  "schemaVersion": "1.0",
+  "requestId": "f0a4e5df-760b-4d02-9cae-aed0711dc99a",
+  "projectId": "prj_123",
+  "mediaType": "video",
+  "intent": "text_to_video",
+  "prompt": "Cena original, dois atletas...",
+  "engineSelection": {"mode": "auto"},
+  "styleProfileId": "realismo_cinematografico",
+  "qualityTier": "high",
+  "aspectRatio": "16:9",
+  "durationSeconds": 10,
+  "referenceAssetIds": [],
+  "loraSelections": [],
+  "advanced": {}
+}
+```
+
+**Observação:** exemplo de payload, não confirmação de disponibilidade de nenhum motor. O esquema completo encontra-se em `contracts/generation-request.schema.json`.
+
+## Máquina de estados de geração
+
+`DRAFT → VALIDATING → QUEUED → WAITING_FOR_RESOURCES → RUNNING → VERIFYING → COMPLETED`.
+
+Estados terminais alternativos: `FAILED`, `CANCELED`; `INTERRUPTED` exige reconciliação. Se um processo cai, não reenviar automaticamente um job incerto sem checar recibo no runtime. `PREPARED` pode existir internamente, mas não precisa ser exibido no modo simples.
+
+## `ArtifactReceipt` obrigatório após saída
+
+`artifactId`, `jobId`, `kind`, `sha256`, `bytes`, `mime`, `durationSeconds` se vídeo/áudio, `width`, `height`, `fps` se vídeo/imagem, `engineId`, `engineVersion`, `workflowHash`, `modelIdentifiers`, `loraVersions`, `seed`, `createdAt`, `sourceAssetIds`, `localRelativePath`, `humanReviewStatus`.
+
+Se `ffprobe` ou abertura/decodificação falhar, o job falha; não mostrar mídia corrompida como concluída.
+
+## Erro público padrão
+
+```json
+{
+  "error": {
+    "code": "ENGINE_UNAVAILABLE",
+    "message": "O motor selecionado não está pronto nesta máquina.",
+    "retryable": false,
+    "action": "Abra Modelos para ver o que falta.",
+    "details": {"missing": ["checkpoint", "node"]}
+  }
+}
+```
+
+Não retornar stacktrace, token, caminhos completos, hostname ou metadados internos ao navegador.
+
+## Orientações de implementação
+
+- Gravar schema OpenAPI gerado automaticamente na CI. IDs opacos UUID/ULID sem paths.
+- Paginação e filtros estáveis; datas ISO 8601 UTC; exibição no timezone local; nomes de JSON camelCase.
+- Controle concorrente `expectedRevision` para projetos, versões e timelines.
+- Endpoints com ações irreversíveis exigem autorização explícita e trilha auditável.
+- `Auto` decide pelo catálogo qualificado, não pelo prompt do agente; resposta de preview informa seleção justificada.
+- Ao iniciar job, responder 202 + `jobId`, não esperar render síncrono no request.

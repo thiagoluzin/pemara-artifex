@@ -1,0 +1,35 @@
+{
+  "status": "PROPOSAL_NOT_QUALIFIED",
+  "profiles": [
+    {
+      "id": "cinema_realista",
+      "name": "Realismo cinematográfico",
+      "family": "visual",
+      "qualifications": []
+    },
+    {
+      "id": "anime_2d",
+      "name": "Anime 2D",
+      "family": "visual",
+      "qualifications": []
+    },
+    {
+      "id": "cgi_3d",
+      "name": "CGI 3D",
+      "family": "visual",
+      "qualifications": []
+    },
+    {
+      "id": "videogame_3d",
+      "name": "Videogame",
+      "family": "visual",
+      "qualifications": []
+    },
+    {
+      "id": "camera_dolly_in",
+      "name": "Dolly in",
+      "family": "cinematography",
+      "qualifications": []
+    }
+  ]
+}

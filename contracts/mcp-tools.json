@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Manifest inicial de ferramentas; nenhum modelo pode declarar approval por conta própria. schemas completos por ferramenta na Fase 06.",
+  "tools": [
+    {
+      "name": "artifex_list_projects",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_get_project",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_list_scenes",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_get_assets",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_list_engines",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_list_profiles",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_propose_shot",
+      "sideEffect": "draft_only",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_propose_revision",
+      "sideEffect": "draft_only",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_create_generation_request",
+      "sideEffect": "job_submission",
+      "approvalRequired": true
+    },
+    {
+      "name": "artifex_get_job_status",
+      "sideEffect": "none",
+      "approvalRequired": false
+    },
+    {
+      "name": "artifex_propose_timeline_edit",
+      "sideEffect": "draft_only",
+      "approvalRequired": false
+    }
+  ]
+}
