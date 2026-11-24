@@ -11,6 +11,10 @@ const NOTE_LABELS = {
   unstable_background: 'Amostra do fundo a conferir',
 }
 
+function gib(mib: number) {
+  return (mib / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+}
+
 function timeSpan(span: FrameSpan, fps: string) {
   const [numerator, denominator = 1] = fps.split('/').map(Number)
   return span.map((frame) => (frame * denominator / numerator).toLocaleString('pt-BR', { maximumFractionDigits: 2 })).join(' a ') + ' s'
@@ -33,6 +37,8 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   const action = useWorkspaceAction()
   const [changed, setChanged] = useState<GenerationJob>()
   const current = changed && TERMINAL_JOBS.has(changed.status) && !TERMINAL_JOBS.has(job.status) ? changed : job
+  const percent = current.status === 'COMPLETED' ? 100 : Math.min(99, Math.round((current.progress ?? 0) * 100))
+  const live = current.live
   const thumbnail = current.receipt
   const video = current.mediaType === 'video'
   const repair = !!current.backgroundRepair
@@ -56,8 +62,15 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   }
 
   return (
-    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : 'Geração H3 Image'}>
+    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : 'Geração de imagem'}>
       <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
+      {!video && <p className="item-meta">{current.engineId === 'qwen_image_21' ? 'Qwen-Image 2.1' : current.engineId === 'minimax_h3_image' ? 'MiniMax H3 Image' : current.engineId}</p>}
+      <div className="generation-meter">
+        <progress aria-label="Progresso da geração" value={percent} max={100} /><strong>{percent}%</strong>
+      </div>
+      {current.memory && <p className="item-meta">VRAM livre {gib(current.memory.vramFreeMiB)} GiB de {gib(current.memory.vramRequiredMiB)} GiB necessários · RAM livre {gib(current.memory.ramFreeMiB)} GiB de {gib(current.memory.ramRequiredMiB)} GiB necessários.</p>}
+      {live?.total && <p className="item-meta">Amostragem · passo {live.step} de {live.total}</p>}
+      {live?.preview && !thumbnail && <figure className="generation-live"><img src={live.preview} alt="Imagem parcial do motor durante a geração" /><figcaption>Prévia em formação</figcaption></figure>}
       {current.stage && STAGE_MESSAGES[current.stage] && <p className="panel-note">{STAGE_MESSAGES[current.stage]}</p>}
       {video && !repair && current.attempt && current.maxAttempts && <p className="item-meta">Tentativa {current.attempt} de {current.maxAttempts}</p>}
       {rejected && <p className="panel-note">Motivos da recusa anterior {[
@@ -84,14 +97,15 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
       {thumbnail && <>
         {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
           : <a href={`#biblioteca/${current.projectId}`} className="generation-preview" aria-label="Abrir imagem na biblioteca">
-          <img src={thumbnail.thumbnailUrl} alt="Prévia da imagem gerada pelo H3" width="384" height="216" />
+          <img src={thumbnail.thumbnailUrl} alt="Prévia da imagem gerada" width="384" height="216" />
         </a>}
         {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
         {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
         <details className="generation-receipt">
           <summary>Recibo de geração</summary>
           <dl className="asset-metadata">
-            <dt>{video ? 'Quadro de saída' : 'Imagem nativa'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd>
+            <dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd>
+            {thumbnail.resize === 'lanczos' && <><dt>Geração nativa</dt><dd>{thumbnail.nativeWidth} × {thumbnail.nativeHeight} · saída com Lanczos</dd></>}
             {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
             {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
             {thumbnail.engineVersion && <><dt>ComfyUI</dt><dd>{thumbnail.engineVersion}</dd></>}

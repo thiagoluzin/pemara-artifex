@@ -9,7 +9,7 @@ import { useWorkspaceResource } from '../workspace/api'
 import type { Page, ProjectCard } from '../workspace/types'
 import { ActiveGeneration } from '../workspace/GenerationJobs'
 import { CinemaGenerationFields, EMPTY_CINEMA } from './CinemaGenerationFields'
-import type { GenerationConsent } from '../workspace/generation'
+import type { GenerationConsent, ImageProfile } from '../workspace/generation'
 
 interface CreatePanelProps {
   module: ModuleId
@@ -44,7 +44,7 @@ const MESSAGES: Record<string, string> = {
   CODEX_STATUS_UNCONFIRMED: 'A conexão caiu durante o pedido. Consulte o estado para retomar a conversa.',
   GENERATION_NOT_QUEUED: 'O Codex encerrou a resposta sem registrar a geração. O rascunho foi preservado.',
   GENERATION_UNAVAILABLE: 'A geração local está indisponível.',
-  ENGINE_UNAVAILABLE: 'O H3 Image local está indisponível. Confira o estado em Modelos.',
+  ENGINE_UNAVAILABLE: 'O motor de imagem selecionado está indisponível. Confira o estado em Modelos.',
   GENERATION_WORKER_UNAVAILABLE: 'O worker local de geração está indisponível.',
   PROJECT_NOT_FOUND: 'O projeto selecionado não está mais disponível.',
   ITEM_ARCHIVED: 'Restaure o projeto antes de gerar uma imagem.',
@@ -89,6 +89,9 @@ function Transcript({ entries, module }: { entries: ConversationTurn[]; module: 
 export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelProps) {
   const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: '', imago: '', sonus: '' })
   const [preferences, setPreferences] = useState<Record<ModuleId, Preferences>>({ cinema: {}, imago: {}, sonus: {} })
+  const [imageEngine, setImageEngine] = useState('')
+  const [imageRatio, setImageRatio] = useState<ImageProfile['aspectRatio']>('16:9')
+  const [imageTier, setImageTier] = useState('2K')
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
@@ -102,7 +105,14 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const draft = drafts[module]
   const latest = chat.turns[module].at(-1)
   const busyHere = chat.active === module
-  const profile = module === 'imago' && 'imageProfile' in state ? state.imageProfile : undefined
+  const imageProfiles = 'imageProfiles' in state ? state.imageProfiles ?? [] : []
+  const engines = ('imageEngines' in state && state.imageEngines) || [
+    { id: 'minimax_h3_image', name: 'MiniMax H3 Image', available: imageProfiles.some(p => p.engineId === 'minimax_h3_image') },
+    { id: 'qwen_image_21', name: 'Qwen-Image 2.1', available: false },
+  ]
+  const chosenEngine = imageEngine || engines.find(e => e.available)?.id || engines[0]?.id
+  const outputs = imageProfiles.filter(p => p.engineId === chosenEngine)
+  const profile = module === 'imago' ? outputs.find(p => p.aspectRatio === imageRatio && (p.tier ?? '2K') === imageTier) : undefined
   const cinemaProfile = module === 'cinema' && 'cinemaProfile' in state ? state.cinemaProfile : undefined
   const guideReady = 'cinemaGuideReady' in state && state.cinemaGuideReady === true
   const wantsVideo = module === 'cinema' && videoApproved
@@ -111,9 +121,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const approveImage = !!profile && imageApproved
   const wantsImage = module === 'imago' && imageApproved
   const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
-  const format = preferences[module].format
-  const ratioMatches = !profile || !format || profile.aspectRatio === format
-  const canGenerate = approveImage && ratioMatches && projectChoices.data?.items.some(({ project }) => project.id === projectId)
+  const canGenerate = approveImage && projectChoices.data?.items.some(({ project }) => project.id === projectId)
   const canSend = state.status === 'available' && !chat.active && !!draft.trim() && latest?.status !== 'unconfirmed'
     && (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo)
   const statusMessage = state.status === 'checking' ? 'Consultando a API local…'
@@ -151,10 +159,10 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           ...cinema, automaticRetakes: 1, userApproval: true,
         } : canGenerate && profile ? {
           projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
-          engineSelection: { mode: 'auto' as const }, userApproval: true as const,
+          engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true as const,
         } : undefined
         const selected: Preferences = consent && 'firstFrameAssetId' in consent ? {} : preferences[module]
-        chat.send(module, draft.trim(), { ...selected, style: selected.style?.trim() || undefined }, consent)
+        chat.send(module, draft.trim(), { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? {format: imageRatio} : {}) }, consent)
         if (consent) {
           setImageApproved(false)
           setVideoApproved(false)
@@ -178,10 +186,26 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           />
         </div>
 
-        {profile && <fieldset className="generation-options" disabled={!!chat.active}>
-          <label className="archive-filter"><input type="checkbox" checked={imageApproved} onChange={(event) => setImageApproved(event.target.checked)} /> Autorizar uma imagem local</label>
+        {module === 'imago' && <fieldset className="generation-options" disabled={!!chat.active}>
+          <legend>Configuração da imagem</legend>
+          <label className="field">Gerador de imagem<select aria-label="Gerador de imagem" value={chosenEngine} onChange={e => { setImageEngine(e.target.value); setImageApproved(false) }}>
+            {engines.map(engine => <option key={engine.id} value={engine.id} disabled={!engine.available}>{engine.name}{engine.available ? '' : ' · indisponível'}</option>)}
+          </select></label>
+          <label className="field">Orientação<select aria-label="Orientação" value={imageRatio} onChange={e => { setImageRatio(e.target.value as ImageProfile['aspectRatio']); setImageApproved(false) }}>
+            <option value="16:9">Horizontal · 16:9</option><option value="9:16">Vertical · 9:16</option>
+          </select></label>
+          <label className="field">Resolução de saída<select aria-label="Resolução de saída" value={imageTier} onChange={e => { setImageTier(e.target.value); setImageApproved(false) }}>
+            {['720p', '1080p', '2K', '4K'].map(tier => {
+              const match = outputs.find(p => p.aspectRatio === imageRatio && (p.tier ?? '2K') === tier)
+              return <option key={tier} value={tier} disabled={!match}>{tier}{match ? ` · ${match.width} × ${match.height}` : ' · indisponível'}</option>
+            })}
+          </select></label>
+          {profile && <p className="panel-note">{profile.resize === 'lanczos'
+            ? `Geração em ${profile.nativeWidth} × ${profile.nativeHeight}. Saída em ${profile.width} × ${profile.height} com Lanczos.`
+            : `Geração nativa em ${profile.width} × ${profile.height}.`}</p>}
+          <label className="archive-filter"><input type="checkbox" disabled={!profile} checked={imageApproved} onChange={(event) => setImageApproved(event.target.checked)} /> Autorizar uma imagem local</label>
           {approveImage && <>
-            <p className="panel-note">H3 Image em {profile.width} × {profile.height} nativo. O render pode ocupar quase toda a VRAM disponível.</p>
+            <p className="panel-note">O render pode ocupar quase toda a VRAM disponível.</p>
             <label className="field">Projeto da imagem<select required value={projectId} onChange={(event) => setProjectId(event.target.value)} disabled={!projectChoices.data?.items.length}>
               <option value="">Selecione um projeto</option>
               {projectChoices.data?.items.map(({ project }) => <option key={project.id} value={project.id}>{project.name}</option>)}
@@ -189,7 +213,6 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
             {projectChoices.loading && <p className="panel-note">Carregando projetos…</p>}
             {projectChoices.error && <button type="button" className="text-button" onClick={projectChoices.reload}>Recarregar projetos</button>}
             {projectChoices.data?.items.length === 0 && <a className="text-button" href="#projetos">Criar projeto</a>}
-            {!ratioMatches && <p className="panel-note">Selecione 16:9 em Avançado para usar este perfil.</p>}
           </>}
         </fieldset>}
         {wantsImage && !profile && <button type="button" className="text-button" onClick={() => setImageApproved(false)}>Retirar autorização de imagem</button>}
@@ -211,7 +234,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
         <div className="creation-status">
           <p className="panel-note" id="assistant-status" role="status">{statusMessage}</p>
           {(state.status === 'available' || state.status === 'unavailable') && (
-            <p className="panel-note" id="engine-status">{state.imageProfile ? 'H3 Image local disponível em Imago.' : state.generationReady ? 'Motores de geração disponíveis.' : 'Motores de geração indisponíveis.'}</p>
+            <p className="panel-note" id="engine-status">{state.generationReady ? 'Geração de imagem local disponível em Imago.' : 'Motores de geração indisponíveis.'}</p>
           )}
           {(state.status === 'error' || (state.status === 'unavailable' && state.reason !== 'CODEX_BRIDGE_NOT_CONFIGURED')) && (
             <button type="button" className="text-button" onClick={retry}>Verificar conexão</button>

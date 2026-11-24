@@ -4,14 +4,23 @@ export interface ImageProfile {
   name: string
   width: number
   height: number
-  aspectRatio: '16:9'
+  aspectRatio: '16:9' | '9:16'
 }
+
+export interface ImageOutput extends ImageProfile {
+  tier: string
+  nativeWidth: number
+  nativeHeight: number
+  resize: 'none' | 'lanczos'
+}
+
+export interface ImageEngine { id: string; name: string; available: boolean }
 
 export interface ImageGenerationConsent {
   projectId: string
   profileId: string
-  aspectRatio: '16:9'
-  engineSelection: { mode: 'auto' }
+  aspectRatio: '16:9' | '9:16'
+  engineSelection: { mode: 'manual'; engineId: string }
   userApproval: true
 }
 
@@ -78,6 +87,9 @@ export interface GenerationJob {
   status: string
   stage: string | null
   cancellationRequested: boolean
+  memory?: { vramFreeMiB: number; vramRequiredMiB: number; ramFreeMiB: number; ramRequiredMiB: number }
+  progress: number
+  live?: { step?: number; total?: number; preview?: string }
   mediaType: 'image' | 'video'
   engineId: string
   backgroundRepair?: BackgroundRepairScope
@@ -92,6 +104,9 @@ export interface GenerationJob {
     backgroundRepair?: BackgroundRepairScope & { correctedFrames?: number; trackedFrames?: number }
     previewUrl: string
     thumbnailUrl: string
+    nativeWidth?: number
+    nativeHeight?: number
+    resize?: string
     engineVersion: string | null
     workflowHash: string | null
     sha256: string

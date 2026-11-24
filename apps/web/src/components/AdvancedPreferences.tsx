@@ -35,7 +35,7 @@ export function AdvancedPreferences({ module, value, onChange }: Props) {
               }} />
           </div>
         )}
-        {module !== 'sonus' && (
+        {module === 'cinema' && (
           <div className="field">
             <label htmlFor="desired-format">Proporção desejada</label>
             <select id="desired-format" value={value.format ?? ''} onChange={(event) => {

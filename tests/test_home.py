@@ -62,7 +62,7 @@ def test_layout_and_real_capability_response(page, width, height):
             1440,
         )
     expect(page.locator("#engine-status")).to_have_text(
-        "H3 Image local disponível em Imago."
+        "Geração de imagem local disponível em Imago."
         if generation["status"] == "available"
         else "Motores de geração indisponíveis."
     )
@@ -161,7 +161,7 @@ def test_api_error_can_retry_without_enabling_send(page):
     page.unroute(route_pattern)
     page.get_by_role("button", name="Verificar conexão").press("Enter")
     expect(page.locator("#engine-status")).to_have_text(
-        re.compile(r"H3 Image local disponível|Motores de geração indisponíveis")
+        re.compile(r"Geração de imagem local disponível|Motores de geração indisponíveis")
     )
 
 
@@ -283,7 +283,7 @@ def test_imago_requires_one_explicit_local_approval(page, conversation):
         "projectId": project_id,
         "profileId": "h3_image_2560_v1",
         "aspectRatio": "16:9",
-        "engineSelection": {"mode": "auto"},
+        "engineSelection": {"mode": "manual", "engineId": "minimax_h3_image"},
         "userApproval": True,
     }
     assert len(requests) == 1

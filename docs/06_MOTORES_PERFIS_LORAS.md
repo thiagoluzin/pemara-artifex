@@ -48,3 +48,10 @@ Reaproveitar documentação e lógica do `maestro/pemara/services/studio/h3_work
 Na Fase 03, o catálogo qualifica o perfil `h3_image_2560_v1` para texto em imagem no ComfyUI dedicado 0.45.0. A proporção suportada é 16:9, com 2560 × 1440 nativos. O grafo usa seis passos Euler com scheduler simple e CFG 1. A validação verifica os sete nós e os três pesos instalados. O perfil mantém a saída nativa. A indexação de LoRAs lê arquivos safetensors da pasta dedicada e registra hash, família e revisão quando presentes. A aplicação mantém a seleção de LoRA bloqueada neste perfil. [Guia oficial do H3 Image](https://docs.comfy.org/tutorials/image/minimax/minimax-h3-image)
 
 Medições fixadas por motor/VRAM, imagem referência e seed. Testar throughput, estabilidade, consistência e qualidade humana. Diferenciar velocidade vs qualidade. Perfis só passam de `experimental` para `available` com recibo e revisão.
+
+
+## Perfis de texto em imagem do Imago
+
+O catálogo verifica o ComfyUI dedicado, os nós, as opções do sampler, os pesos e o worker. Cada pedido autorizado vincula projeto, motor, orientação e perfil. O H3 preserva o perfil legado `h3_image_2560_v1`. O Qwen-Image 2.1 usa o denoiser INT8 ConvRot, o encoder Qwen3-VL 8B e o VAE BF16 da revisão `5dc5850eb514a3685f6a03a2641728a8f7549c69`. São 40 passos Euler/simple no Qwen e seis no H3. A admissão reserva 22 GiB de VRAM para o Qwen e 28 GiB para o H3. Os dois exigem 32 GiB de RAM disponível.
+
+O perfil expõe as dimensões nativas e as de entrega. A classificação 2K do seletor significa QHD (2560 × 1440) e 4K significa UHD (3840 × 2160). As dimensões são invertidas na vertical. A imagem parcial vem do sampler pelo WebSocket local e é identificada por tentativa e nó. O progresso chega a 100% quando o worker confirma a saída. Cancelamento, falha e nova tentativa encerram a exibição da miniatura transitória.
