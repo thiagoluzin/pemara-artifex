@@ -28,7 +28,12 @@ from app.routes import (
     health,
     local_access,
     projects,
+    timeline,
 )
+from app.timeline.assistant import TimelineAgent
+from app.timeline.board import CinemaBoard
+from app.timeline.exports import Exports
+from app.timeline.store import Timelines
 from app.workspace.errors import WorkspaceError
 
 
@@ -51,6 +56,7 @@ def create_app(
         else CodexBridge(
             settings.codex_enabled and bool(settings.bridge_token),
             generation=service,
+            timeline_agent=TimelineAgent(database),
             port=settings.port,
         )
     )
@@ -77,6 +83,9 @@ def create_app(
     api.state.projects = Projects(database)
     api.state.assets = library
     api.state.backups = Backups(database, library)
+    api.state.timelines = Timelines(database)
+    api.state.cinema_board = CinemaBoard(database, library)
+    api.state.exports = Exports(database, library)
     api.state.generation = service
     api.state.write_budget = local_access.WriteBudget()
     api.add_middleware(
@@ -93,6 +102,7 @@ def create_app(
     api.include_router(capabilities.router, prefix="/v1")
     api.include_router(assistant.router, prefix="/v1")
     api.include_router(projects.router, prefix="/v1")
+    api.include_router(timeline.router, prefix="/v1")
     api.include_router(assets.router, prefix="/v1")
     api.include_router(generation.router, prefix="/v1")
     api.include_router(generation.internal, prefix="/v1")

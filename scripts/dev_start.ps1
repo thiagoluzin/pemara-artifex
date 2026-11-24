@@ -93,6 +93,10 @@ try {
 
     Wait-ArtifexHealth $api $ApiPort
     Wait-ArtifexHealth $web $WebPort
+    $exports = Start-Process -FilePath $python -ArgumentList 'services/worker/run_timeline.py' `
+        -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'exports.log') `
+        -RedirectStandardError (Join-Path $artifexSessionDir 'exports.err.log') -PassThru -WindowStyle Hidden
+    $processes += $exports
     if ($env:ARTIFEX_COMFYUI_ROOT) {
         $worker = Start-Process -FilePath $python -ArgumentList 'services/worker/run_generation.py' `
             -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'worker.log') `

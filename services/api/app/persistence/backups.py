@@ -9,6 +9,8 @@ from uuid import uuid4
 
 from app.workspace.contracts import VersionedMutation
 from app.workspace.errors import WorkspaceError
+from app.timeline.board import CinemaBoard
+from app.timeline.store import timeline_row, read_revision
 
 from .assets import Assets, asset_view
 from .database import Database, utc_now
@@ -42,6 +44,19 @@ class Backups:
             project = require_project(conn, project_id)
             require_revision(project, payload.expectedRevision)
             detail = project_detail(conn, project)
+            detail["cinema"] = CinemaBoard.snapshot(conn, project_id)
+            timeline = timeline_row(conn, project_id)
+            detail["timelineRevisions"] = (
+                [
+                    read_revision(conn, timeline, row["revision"])
+                    for row in conn.execute(
+                        "SELECT revision FROM timeline_revisions WHERE timeline_id=? ORDER BY revision",
+                        (timeline["id"],),
+                    )
+                ]
+                if timeline
+                else []
+            )
             history = history_rows(conn, project_id)
             rows = conn.execute(
                 "SELECT * FROM assets WHERE project_id=? ORDER BY created_at, id",

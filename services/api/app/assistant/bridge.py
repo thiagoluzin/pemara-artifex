@@ -12,6 +12,8 @@ from uuid import UUID
 
 from app.generation.contracts import GenerationRequest
 from app.generation.service import GenerationService
+from app.timeline.assistant import TimelineAgent
+from app.timeline.contracts import TimelineApproval
 
 from .mcp_binding import ArtifexMcp
 
@@ -43,6 +45,8 @@ INSTRUCTIONS = (
     "Responda em português do Brasil. Gere uma imagem apenas quando a mensagem incluir autorização ARTIFEX. "
     "Use a ferramenta artifex_create_generation_request com o authorizationId da mensagem. "
     "Ela retorna o job real. Reporte o estado comprovado, sem aguardar o render e sem afirmar conclusão antes do job. "
+    "Em pedidos autorizados de montagem, consulte o contexto da timeline, proponha uma alteração tipada e aplique a proposta. "
+    "Use somente o clipe autorizado e informe a revisão devolvida pela aplicação. Se o pedido exceder o escopo, peça esclarecimento. "
     "Para ações indisponíveis ou sem autorização, explique o estado atual."
 )
 
@@ -60,6 +64,7 @@ class Turn:
     turn_id: str | None = None
     context_reset: bool = False
     generation: GenerationRequest | None = None
+    timeline_edit: TimelineApproval | None = None
 
     def update_text(
         self, item_id: object, text: object, *, append: bool = False
@@ -102,14 +107,16 @@ class CodexBridge:
         command: Callable[[], tuple[str, ...]] = executable,
         *,
         generation: GenerationService | None = None,
+        timeline_agent: TimelineAgent | None = None,
         port: int = 8000,
     ):
         self.enabled = enabled
         self.command = command
         self.generation = generation
+        self.timeline_agent = timeline_agent
         self.mcp = (
             ArtifexMcp(generation.mcp_token, port)
-            if generation and generation.enabled
+            if generation and (generation.enabled or timeline_agent)
             else None
         )
         self.server: AppServer | None = None
@@ -252,6 +259,7 @@ class CodexBridge:
             conversation.turns.popitem(last=False)
 
         turn = Turn(payload.requestId, fingerprint, generation=payload.image_request())
+        turn.timeline_edit = payload.timelineEdit
         conversation.turns[payload.requestId] = turn
         self.recent.append(now)
         self.active = turn
@@ -268,6 +276,16 @@ class CodexBridge:
     def snapshot(self, conversation_id: UUID, request_id: UUID) -> TurnSnapshot:
         return self._turn(conversation_id, request_id).snapshot()
 
+    def has_turn(self, conversation_id: UUID, request_id: UUID) -> bool:
+        conversation = self.conversations.get(conversation_id)
+        return conversation is not None and request_id in conversation.turns
+
+    def edit_for_turn(self, conversation_id: UUID, request_id: UUID) -> dict | None:
+        turn = self._turn(conversation_id, request_id)
+        if self.timeline_agent and turn.timeline_edit:
+            return self.timeline_agent.result(request_id, turn.timeline_edit)
+        return None
+
     def job_for_turn(self, conversation_id: UUID, request_id: UUID) -> str | None:
         turn = self._turn(conversation_id, request_id)
         return (
@@ -281,6 +299,8 @@ class CodexBridge:
         if turn.status not in TERMINAL:
             if self.generation and turn.generation:
                 self.generation.close(str(request_id))
+            if self.timeline_agent and turn.timeline_edit:
+                self.timeline_agent.close(request_id)
             turn.status = "cancelling"
             turn.changed.set()
         return turn.snapshot()
@@ -314,6 +334,8 @@ class CodexBridge:
                 return
             if self.generation and turn.generation:
                 self.generation.activate(turn.generation)
+            if self.timeline_agent and turn.timeline_edit:
+                self.timeline_agent.activate(turn.request_id, turn.timeline_edit)
             result = await server.call(
                 "turn/start",
                 {
@@ -345,6 +367,8 @@ class CodexBridge:
         finally:
             if self.generation and turn.generation:
                 self.generation.close(str(turn.request_id))
+            if self.timeline_agent and turn.timeline_edit:
+                self.timeline_agent.close(turn.request_id)
 
     async def _start_thread(self, server: AppServer) -> str:
         if await self._read_config(server, registered=True):
@@ -503,6 +527,13 @@ def _turn_text(payload: TurnRequest) -> str:
         context.append(f"Proporção desejada: {preferences.format}.")
     if preferences.style:
         context.append(f"Estilo desejado: {preferences.style}")
+    if payload.timelineEdit:
+        context.append(
+            f"Autorização ARTIFEX para editar o clipe selecionado, authorizationId={payload.requestId}. "
+            "Chame artifex_get_timeline_context, artifex_propose_timeline_edit e artifex_apply_timeline_edit. "
+            "Use índices de quadro na taxa indicada e fim exclusivo. Use a revisão confirmada do contexto. "
+            "Aplique apenas a mudança solicitada. Informe a revisão devolvida pelo último tool."
+        )
     if payload.generation:
         context.append(
             f"Autorização ARTIFEX confirmada pelo host para uma imagem H3 local. "

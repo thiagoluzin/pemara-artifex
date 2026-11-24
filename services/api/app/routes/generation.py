@@ -10,6 +10,7 @@ from pydantic import UUID4, ValidationError
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
 from app.generation.registry import ENGINE_ID, PROFILE
 from app.routes.local_access import WorkspaceRoute
+from app.timeline.assistant import TIMELINE_TOOLS
 from app.workspace.errors import WorkspaceError
 
 router = APIRouter(route_class=WorkspaceRoute, tags=["generation"])
@@ -71,8 +72,9 @@ def cancel_job(request: Request, job_id: UUID4) -> dict:
 @internal.post("/internal/artifex-mcp")
 async def mcp_call(request: Request) -> dict:
     service = request.app.state.generation
+    timeline_agent = request.app.state.codex.timeline_agent
     token = request.headers.get("x-artifex-mcp-token", "")
-    if not service.enabled or not hmac.compare_digest(
+    if not (service.enabled or timeline_agent) or not hmac.compare_digest(
         token.encode(), service.mcp_token.encode()
     ):
         raise WorkspaceError(
@@ -95,6 +97,14 @@ async def mcp_call(request: Request) -> dict:
         raise WorkspaceError(
             422, "TOOL_INPUT_INVALID", "Confira os parâmetros da ferramenta."
         ) from exc
+    if tool.name in TIMELINE_TOOLS:
+        if not timeline_agent:
+            raise WorkspaceError(
+                409,
+                "TIMELINE_EDIT_UNAVAILABLE",
+                "A montagem do ARTIFEX está indisponível.",
+            )
+        return await run_in_threadpool(timeline_agent.tool, tool.name, arguments)
     return await run_in_threadpool(
         service.tool,
         tool.name,

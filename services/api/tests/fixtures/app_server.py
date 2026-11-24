@@ -177,6 +177,44 @@ for line in sys.stdin:
         result(msg, {"turn": {"id": turn_id, "status": "inProgress"}})
 
         authorization = re.search(r"authorizationId=([a-f0-9-]{36})", prompt)
+        if authorization and "artifex_get_timeline_context" in prompt:
+            assert "Corte o primeiro segundo deste clipe." in prompt
+            with mcp_session() as (_, invoke):
+                scope = {"authorizationId": authorization[1]}
+
+                def tool(name, **arguments):
+                    reply = invoke(
+                        "tools/call", {"name": name, "arguments": scope | arguments}
+                    )
+                    assert not reply["isError"], reply
+                    return json.loads(reply["content"][0]["text"])
+
+                context = tool("artifex_get_timeline_context")
+                clip = context["clip"]
+                proposed = tool(
+                    "artifex_propose_timeline_edit",
+                    operations=[
+                        {
+                            "op": "trim",
+                            "clipId": clip["id"],
+                            "sourceInFrame": clip["sourceInFrame"]
+                            + int(context["fps"]),
+                            "sourceOutFrame": clip["sourceOutFrame"],
+                        }
+                    ],
+                )
+                arguments = dict(
+                    proposalId=proposed["proposalId"],
+                    expectedRevision=context["revision"],
+                )
+                applied = tool("artifex_apply_timeline_edit", **arguments)
+                assert applied == tool("artifex_apply_timeline_edit", **arguments)
+            finish_reply(
+                thread_id,
+                turn_id,
+                f"Fixture MCP: revisão {applied['revision']} registrada.",
+            )
+            continue
         if authorization:
             tool = {
                 "name": "artifex_create_generation_request",

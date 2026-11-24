@@ -9,6 +9,8 @@ import sys
 
 from pydantic import ValidationError
 
+from app.timeline.assistant import TIMELINE_TOOLS
+
 from .contracts import AuthorizationInput, JobInput, StrictModel
 
 MAX_FRAME = 128 * 1024
@@ -45,6 +47,7 @@ TOOLS = {
         JobInput,
         "Consulta o job vinculado à autorização e devolve seu status confirmado.",
     ),
+    **TIMELINE_TOOLS,
 }
 
 
@@ -55,7 +58,12 @@ def list_tools() -> list[dict]:
             "description": description,
             "inputSchema": schema.model_json_schema(),
             "annotations": {
-                "readOnlyHint": name != "artifex_create_generation_request",
+                "readOnlyHint": name
+                not in {
+                    "artifex_create_generation_request",
+                    "artifex_propose_timeline_edit",
+                    "artifex_apply_timeline_edit",
+                },
                 "destructiveHint": False,
                 "idempotentHint": True,
                 "openWorldHint": False,

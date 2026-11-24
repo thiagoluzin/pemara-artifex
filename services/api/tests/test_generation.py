@@ -201,7 +201,7 @@ def test_worker_rejects_output_outside_owned_subfolder(local_generation):
 
 
 @contextmanager
-def serve_artifex(database, service, monkeypatch):
+def serve_artifex(database, service, monkeypatch, *, timeline_agent=None):
     monkeypatch.setattr(settings, "bridge_token", "workspace-fixture")
     origin = f"http://127.0.0.1:{settings.web_port}"
     headers = {
@@ -220,6 +220,7 @@ def serve_artifex(database, service, monkeypatch):
             True,
             lambda: (sys.executable, "-c", launcher, "chatgpt"),
             generation=service,
+            timeline_agent=timeline_agent,
             port=port,
         )
         app = create_app(

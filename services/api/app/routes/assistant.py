@@ -24,6 +24,7 @@ PUBLIC_ERRORS = {
     "CODEX_BUSY": "Já existe um pedido em andamento na ponte do Codex.",
     "CODEX_RATE_LIMIT": "Aguarde um minuto para enviar outro pedido.",
     "GENERATION_UNAVAILABLE": "A geração local está indisponível nesta sessão.",
+    "TIMELINE_EDIT_UNAVAILABLE": "A edição da montagem pelo Codex está indisponível nesta sessão.",
 }
 
 
@@ -79,6 +80,12 @@ async def submit_turn(request: Request, response: Response) -> TurnSnapshot:
         payload = TurnRequest.model_validate_json(body)
     except ValidationError as exc:
         raise AssistantError(422, "CODEX_INVALID_REQUEST") from exc
+    if payload.timelineEdit and not bridge.has_turn(
+        payload.conversationId, payload.requestId
+    ):
+        if not bridge.mcp or not bridge.timeline_agent:
+            raise AssistantError(409, "TIMELINE_EDIT_UNAVAILABLE")
+        await run_in_threadpool(bridge.timeline_agent.prepare, payload.timelineEdit)
     if generation := payload.image_request():
         if not bridge.mcp or not bridge.generation:
             raise AssistantError(409, "GENERATION_UNAVAILABLE")
@@ -97,7 +104,15 @@ async def get_turn(
         if bridge.mcp
         else None
     )
-    return view.model_copy(update={"jobId": UUID(job_id)}) if job_id else view
+    if job_id:
+        return view.model_copy(update={"jobId": UUID(job_id)})
+    if bridge.timeline_agent:
+        change = await run_in_threadpool(
+            bridge.edit_for_turn, conversation_id, request_id
+        )
+        if change:
+            return view.model_copy(update={"timelineResult": change})
+    return view
 
 
 @router.post("/turns/{conversation_id}/{request_id}/cancel")

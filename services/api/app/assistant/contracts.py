@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from app.generation.contracts import AuthorizedImage, GenerationRequest
+from app.timeline.contracts import TimelineApproval
 
 Module = Literal["cinema", "imago", "sonus"]
 TurnStatus = Literal[
@@ -37,9 +38,12 @@ class TurnRequest(BaseModel):
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     preferences: Preferences = Field(default_factory=Preferences)
     generation: AuthorizedImage | None = None
+    timelineEdit: TimelineApproval | None = None
 
     @model_validator(mode="after")
     def check_context(self) -> TurnRequest:
+        if self.timelineEdit and (self.module != "cinema" or self.generation):
+            raise ValueError("Um pedido de edição trata de uma revisão da montagem.")
         if self.module == "imago" and self.preferences.durationSeconds is not None:
             raise ValueError("Imago aceita preferências de imagem")
         if self.module == "sonus" and self.preferences.format is not None:
@@ -70,6 +74,7 @@ class TurnSnapshot(BaseModel):
     error: str | None = None
     contextReset: bool = False
     jobId: UUID4 | None = None
+    timelineResult: dict | None = None
 
 
 class AssistantError(Exception):
