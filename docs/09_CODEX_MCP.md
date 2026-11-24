@@ -70,6 +70,14 @@ Cada contexto da Home abre uma conversa temporária no Codex. A ponte abre a con
 
 A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O clique em **Enviar ao Codex** autoriza o envio do texto pela conta, com uso sujeito à cota do usuário. A Fase 03 conecta o MCP do ARTIFEX e a fila qualificada de geração. [Codex App Server](https://developers.openai.com/codex/app-server)
 
+## Primeiro fluxo de geração na Fase 03
+
+A Home em Imago oferece **Autorizar uma imagem local** e escolha do projeto. A API fixa o prompt original, o projeto e o perfil na autorização do turno. O MCP stdio publica `artifex_list_engines`, `artifex_list_profiles`, `artifex_get_project`, `artifex_create_generation_request` e `artifex_get_job_status`. A ferramenta de geração recebe apenas `authorizationId` e repetições recuperam o mesmo job.
+
+A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
+
+O worker independente publica o estado registrado da fila e o recibo. O job aparece na conversa e em **Projetos → Gerações**. O botão de cancelar a geração opera sobre o job identificado.
+
 ## Uso real esperado
 
 Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.

@@ -33,7 +33,8 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/assets/{id}` | Metadados e proveniência | Sem diretório absoluto |
 | GET | `/v1/assets/{id}/preview` | Preview autorizado | Range/Cache seguros |
 | GET | `/v1/assets/{id}/thumbnail` | Miniatura para imagem ou vídeo | WebP gerado na importação |
-| POST | `/v1/generations` | Criar job | requestId, engineId ou auto, payload schema |
+| POST | `/v1/codex/turns` com `generation` | Autorizar uma imagem no turno Imago | Projeto, perfil e autorização única do usuário |
+| GET | `/v1/generations?projectId={id}` | Listar gerações do projeto | Estados da fila e recibos |
 | GET | `/v1/generations/{id}` | Estado do job | estados, progresso, ETA só se medido |
 | POST | `/v1/generations/{id}/cancel` | Cancelamento cooperativo | Só job pertencente ao app/owner |
 | POST | `/v1/takes/{id}/versions/{id}/reviews` | Aprovar/rejeitar | revisão explícita, motivo e histórico |
@@ -83,17 +84,23 @@ Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason:
 
 O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
 
+Para Imago, `generation` opcional recebe `projectId`, `profileId`, `aspectRatio`, `engineSelection` e `userApproval: true`. A interface envia esses campos quando o usuário marca **Autorizar uma imagem local** e escolhe o projeto. A ponte associa o `requestId` a uma autorização de uso único no turno. O snapshot devolve `jobId` assim que a ferramenta MCP registra a fila. O cancelamento da conversa encerra a autorização. Um job já enfileirado tem cancelamento próprio.
+
 ## Máquina de estados de geração
 
 `DRAFT → VALIDATING → QUEUED → WAITING_FOR_RESOURCES → RUNNING → VERIFYING → COMPLETED`.
 
 Estados terminais alternativos: `FAILED`, `CANCELED`; `INTERRUPTED` exige reconciliação. Se um processo cai, não reenviar automaticamente um job incerto sem checar recibo no runtime. `PREPARED` pode existir internamente, mas não precisa ser exibido no modo simples.
 
+Na integração do controle de Cinema, o job passa por `VERIFYING` após cada geração e associa o relatório ao hash do candidato. A nova tentativa usa o pedido original, o hash recusado e o número da tentativa como chave de deduplicação. O adaptador grava o pedido de correção antes de consultar ou enviar outro job ao runtime. Um pedido pendente usa o estado observado da fila. Uma revisão esgotada retorna `FAILED` com a causa técnica. Só `review_ready` registra o MP4 composto em `artifactIds` e avança o job para `COMPLETED`. [Regras de revisão do plano](07_CINEMA_E_CONTINUIDADE.md#controle-automático-antes-da-prévia)
+
 ## `ArtifactReceipt` obrigatório após saída
 
 `artifactId`, `jobId`, `kind`, `sha256`, `bytes`, `mime`, `durationSeconds` se vídeo/áudio, `width`, `height`, `fps` se vídeo/imagem, `engineId`, `engineVersion`, `workflowHash`, `modelIdentifiers`, `loraVersions`, `seed`, `createdAt`, `sourceAssetIds`, `localRelativePath`, `humanReviewStatus`.
 
 Se `ffprobe` ou abertura/decodificação falhar, o job falha; não mostrar mídia corrompida como concluída.
+
+No primeiro fluxo, `GET /v1/generations/{id}` expõe o recibo com SHA-256, dimensões nativas, seed, hash do grafo executado, modelos, versão do ComfyUI e `humanReviewStatus: PENDING`. O arquivo PNG é conferido no Pillow e registrado na Biblioteca do projeto. O cancelamento remoto usa o identificador e a propriedade confirmada do prompt.
 
 ## Erro público padrão
 

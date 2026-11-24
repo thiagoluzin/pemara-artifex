@@ -45,4 +45,6 @@ Reaproveitar documentação e lógica do `maestro/pemara/services/studio/h3_work
 
 ## Política de otimização
 
+Na Fase 03, o catálogo qualifica o perfil `h3_image_2560_v1` para texto em imagem no ComfyUI dedicado 0.45.0. A proporção suportada é 16:9, com 2560 × 1440 nativos. O grafo usa seis passos Euler com scheduler simple e CFG 1. A validação verifica os sete nós e os três pesos instalados. O perfil mantém a saída nativa. A indexação de LoRAs lê arquivos safetensors da pasta dedicada e registra hash, família e revisão quando presentes. A aplicação mantém a seleção de LoRA bloqueada neste perfil. [Guia oficial do H3 Image](https://docs.comfy.org/tutorials/image/minimax/minimax-h3-image)
+
 Medições fixadas por motor/VRAM, imagem referência e seed. Testar throughput, estabilidade, consistência e qualidade humana. Diferenciar velocidade vs qualidade. Perfis só passam de `experimental` para `available` com recibo e revisão.

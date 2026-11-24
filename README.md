@@ -4,6 +4,8 @@ Estúdio criativo para Windows com **Cinema**, **Imago**, **Sonus**, **Forma**, 
 
 A Fase 02 permite salvar projetos, episódios, cenas e takes. Abra **Projetos** para criar e organizar a estrutura. A **Biblioteca** importa mídia local e mostra prévia e SHA-256. Em **Histórico e backup**, é possível consultar as revisões e salvar uma cópia verificada do projeto. A Home também oferece a conversa em texto com o Codex. O [roadmap](docs/13_ROADMAP_E_TAREFAS.md) acompanha o avanço da geração de mídia.
 
+Na Fase 03, abra **Imago**, descreva a imagem, marque **Autorizar uma imagem local** e escolha o projeto. O Codex encaminha o pedido à fila do H3 Image local. Consulte o estado na conversa ou em **Projetos → Gerações** e abra o PNG na Biblioteca quando o recibo for registrado.
+
 ## Desenvolvimento no Windows
 
 Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local, `npm --prefix apps/web ci` instala as dependências do frontend e `python -m pip install -r services/api/requirements-dev.txt` prepara a API e os testes. Os testes de navegador usam o Microsoft Edge já instalado.
@@ -13,6 +15,8 @@ Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local,
 ```
 
 A conversa pode ser ativada pelo host com `.\scripts\dev_start.ps1 -EnableCodex`. A API usa a sessão ChatGPT do Codex instalado. Cada clique em **Enviar ao Codex** pode consumir a cota da conta. O painel mostra a conexão do Codex e a disponibilidade dos motores em campos distintos.
+
+Para gerar, use o iniciador do ComfyUI dedicado na porta `8196` e passe a raiz ao ARTIFEX com `.\scripts\dev_start.ps1 -EnableCodex -ComfyRoot '<raiz do ComfyUI do ARTIFEX>'`. O worker usa a mesma raiz de dados da API. O catálogo verifica a instalação dedicada antes de oferecer o perfil H3 Image de 2560 × 1440.
 
 Os dados ficam em `storage/data` por padrão. Use `-DataRoot` ao iniciar para escolher uma raiz separada. A aplicação cria seu próprio `artifex.sqlite` e grava as mídias e os backups dentro da raiz. A importação de áudio e vídeo usa FFmpeg e ffprobe instalados no `PATH`.
 

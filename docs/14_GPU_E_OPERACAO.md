@@ -20,6 +20,8 @@ Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https:/
 
 ## Capacidade real vs estimativa
 
+O primeiro perfil Imago usa admissão de 28 GiB de VRAM livre e 32 GiB de RAM disponível antes de iniciar um prompt. O valor de VRAM é uma margem operacional baseada na bancada H3 Image local. O worker lê a fila no runtime dedicado, guarda um lease exclusivo na raiz de dados e usa o `jobId` como `prompt_id`. Uma resposta de submissão perdida leva à reconciliação por esse identificador. O worker mantém o job em `WAITING_FOR_RESOURCES` enquanto houver fila ativa ou memória insuficiente.
+
 - VRAM estimada por motor vem de benchmark local registrado. Sem dados, classificar `unknown` e exigir preflight/smoke.
 - Duração e resolução do render não implicam capacidade do modelo. Cine visual "1080p" pode ser 720p nativo + upscale; UI deve explicar.
 - O arquivo de vídeo recebe hash, ffprobe, duração, fps e tipo real.
