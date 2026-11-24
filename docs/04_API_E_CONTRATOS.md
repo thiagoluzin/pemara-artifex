@@ -20,11 +20,19 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/projects/{id}` | Detalhes | Episódios/takes e resumos, sem paths brutos |
 | PATCH | `/v1/projects/{id}` | Editar com controle de versão | `expectedRevision` obrigatório |
 | POST | `/v1/projects/{id}/episodes` | Criar episódio | Ordenação, referência a projeto |
+| PATCH | `/v1/projects/{id}/episodes/{episodeId}` | Editar, reordenar ou arquivar episódio | `expectedRevision` do projeto |
 | POST | `/v1/projects/{id}/scenes` | Criar cena | Estado canônico e descrição |
-| POST | `/v1/projects/{id}/scenes/{id}/takes` | Criar take planejado | Perfil, motor elegível, parâmetros versionados |
+| PATCH | `/v1/projects/{id}/scenes/{sceneId}` | Editar, reordenar ou arquivar cena | `expectedRevision` do projeto |
+| POST | `/v1/projects/{id}/scenes/{sceneId}/takes` | Criar take planejado | Direção, ordem e vínculo com a cena |
+| PATCH | `/v1/projects/{id}/takes/{takeId}` | Editar, reordenar ou arquivar take | `expectedRevision` do projeto |
+| GET | `/v1/projects/{id}/history` | Ler revisões e alterações | Valores anteriores e novos |
+| POST | `/v1/projects/{id}/backups` | Criar cópia local verificada | `expectedRevision`, originais e SHA-256 |
+| GET | `/v1/projects/{id}/backups/{backupId}/manifest` | Baixar o manifesto da cópia | Vínculo com o projeto e a revisão |
 | POST | `/v1/assets` | Registrar upload | streaming com limites, MIME real e SHA-256 |
+| GET | `/v1/assets` | Listar biblioteca | Filtros de projeto e tipo, cursor |
 | GET | `/v1/assets/{id}` | Metadados e proveniência | Sem diretório absoluto |
 | GET | `/v1/assets/{id}/preview` | Preview autorizado | Range/Cache seguros |
+| GET | `/v1/assets/{id}/thumbnail` | Miniatura para imagem ou vídeo | WebP gerado na importação |
 | POST | `/v1/generations` | Criar job | requestId, engineId ou auto, payload schema |
 | GET | `/v1/generations/{id}` | Estado do job | estados, progresso, ETA só se medido |
 | POST | `/v1/generations/{id}/cancel` | Cancelamento cooperativo | Só job pertencente ao app/owner |
@@ -35,6 +43,14 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/exports/{id}` | Progresso/export | estado verificável |
 | POST | `/v1/agent/proposals` | Registrar proposta de agente | Nunca executar por default |
 | POST | `/v1/agent/proposals/{id}/approve` | Aprovar por usuário | ação confirmada |
+
+## Projetos e biblioteca na Fase 02
+
+O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. O campo `archived` permite arquivar e restaurar. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
+
+Listas de projetos e mídia usam `limit` e `cursor`. O histórico usa `beforeRevision`. O detalhe do projeto contém `project`, `episodes`, `scenes` e `takes`. A biblioteca entrega [metadados públicos do asset](../contracts/asset.schema.json), incluindo `previewUrl` e `thumbnailUrl` quando disponíveis.
+
+O upload envia o arquivo binário no corpo de `POST /v1/assets` com `projectId`, `requestId` e `filename` na query. O `Content-Type` pode declarar o tipo ou usar `application/octet-stream`. A API verifica extensão, assinatura e leitura da mídia. O limite é 256 MiB por arquivo e 20 GiB de originais por projeto. PNG, JPEG e WebP estáticos têm limite de 40 megapixels. A prévia de vídeo aceita MP4 H.264 e a de áudio aceita WAV e MP3. A duplicação de SHA-256 no mesmo projeto retorna `ASSET_DUPLICATE`.
 
 ## Dados mínimos do `POST /v1/generations`
 

@@ -26,21 +26,25 @@ Não usar nomes de personagem como chave primária; nome pode ser igual em proje
 ## Estrutura em disco (configurável)
 
 ```text
-{ARTIFEX_DATA}/
+{ARTIFEX_DATA_ROOT}/
   artifex.sqlite
   projects/{projectId}/
     project.json                  # manifesto exportável, não fonte exclusiva de verdade
     assets/{assetId}/source.ext
-    thumbs/{assetId}.webp
+    assets/{assetId}/thumbnail.webp
     episodes/{episodeId}/scenes/{sceneId}/takes/{takeId}/
     exports/
-  staging/{jobId}/
+  staging/uploads/{uploadId}/
+  staging/backups/{temporaryId}/
+  recovery/uploads/
   cache/                          # descartável
   logs/                           # retenção limitada, redigidos
   backups/                        # cópia íntegra gerenciada
 ```
 
 Paths de assets gravados em disco são relativos ao `DATA_ROOT` configurado e validados com `resolve()`. Não seguir symlinks fora da raiz; criar staging e mover atomicamente. A biblioteca usa IDs e manifestos, não basename do arquivo original.
+
+Na Fase 02, `ARTIFEX_DATA_ROOT` aponta para `storage/data` por padrão. A mídia original e a miniatura são publicadas juntas em uma pasta por asset. A API registra o SHA-256 dos bytes originais e mantém o nome enviado como metadado. Se um encerramento interromper a confirmação no SQLite, a próxima inicialização move as pastas importadas sem registro para `recovery/uploads`.
 
 ## Projetos e continuidade
 
@@ -59,6 +63,10 @@ DRAFT/REFERENCE_PENDING/APPROVED/REJECTED (com motivo). Nada substitui asset apr
 
 Use SQLite WAL + foreign keys + transações. `schema_migrations` versionado. `revision` otimista, versão `INTEGER`. Todo evento importante gera `audit_events` e `job_events`. Teste kill/restart para que job não perca identificação. Provar que reabrir app preserva estado.
 
+As migrações 1 e 2 preparam e versionam o banco próprio do ARTIFEX. A revisão do projeto cobre alterações na estrutura e importações. O histórico usa `audit_events` e guarda o antes e o depois dos campos editados e a mudança de posição quando aplicável. Arquivar preserva os registros e permite restaurar. O identificador de aplicação do SQLite protege contra a abertura de bancos alheios com o mesmo nome.
+
 ## Backup/export
 
 Exportar projeto como manifesto + mídia + checksums, sem copiar pesos. Restore com verificação de hash, sem modificar projeto existente (importar como ID novo ou merge explícito). Validar espaço disponível antes de iniciar.
+
+**Criar backup local** publica `backups/{backupId}/manifest.json` junto dos originais copiados após conferir tamanho e SHA-256. O manifesto inclui estrutura, revisão, histórico e caminhos relativos dos arquivos copiados. Cada operação cria seu próprio diretório. O restore e o pacote ZIP estão na Fase 07.

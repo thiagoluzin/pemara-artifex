@@ -2,7 +2,7 @@
 
 Estúdio criativo para Windows com **Cinema**, **Imago**, **Sonus**, **Forma**, **Projetos** e **Codex**. O usuário descreve o que quer em linguagem natural. O Codex recebe o pedido pelo App Server e usa as ferramentas do ARTIFEX para acionar os motores qualificados, incluindo o ComfyUI. Na aba **Continuação e edição**, a conversa usa a montagem aberta e o Codex aplica edições em novas revisões. Preferências técnicas ficam em **Avançado**.
 
-A Fase 01 liga a Home ao Codex App Server para conversa em texto. Cinema, Imago e Sonus mantêm contextos, conversas e rascunhos próprios na aba aberta. Os projetos de exemplo têm capas originais identificadas como DEMO. A persistência de projetos e a geração de mídia entram nas próximas etapas do [roadmap](docs/13_ROADMAP_E_TAREFAS.md).
+A Fase 02 permite salvar projetos, episódios, cenas e takes. Abra **Projetos** para criar e organizar a estrutura. A **Biblioteca** importa mídia local e mostra prévia e SHA-256. Em **Histórico e backup**, é possível consultar as revisões e salvar uma cópia verificada do projeto. A Home também oferece a conversa em texto com o Codex. O [roadmap](docs/13_ROADMAP_E_TAREFAS.md) acompanha o avanço da geração de mídia.
 
 ## Desenvolvimento no Windows
 
@@ -13,6 +13,8 @@ Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local,
 ```
 
 A conversa pode ser ativada pelo host com `.\scripts\dev_start.ps1 -EnableCodex`. A API usa a sessão ChatGPT do Codex instalado. Cada clique em **Enviar ao Codex** pode consumir a cota da conta. O painel mostra a conexão do Codex e a disponibilidade dos motores em campos distintos.
+
+Os dados ficam em `storage/data` por padrão. Use `-DataRoot` ao iniciar para escolher uma raiz separada. A aplicação cria seu próprio `artifex.sqlite` e grava as mídias e os backups dentro da raiz. A importação de áudio e vídeo usa FFmpeg e ffprobe instalados no `PATH`.
 
 A Home usa `http://127.0.0.1:5173` e a API usa `http://127.0.0.1:8000`. Caso essas portas estejam ocupadas, passe outro par, por exemplo `-ApiPort 8016 -WebPort 5178`. O script verifica os serviços antes de anunciar que a sessão está pronta. Os logs ficam em `storage/dev/`.
 
@@ -37,6 +39,8 @@ npm run test:home
 ```
 
 Com a sessão habilitada e autenticada, defina `ARTIFEX_EXPECT_CODEX=1` para exigir prontidão do App Server no teste da Home. Os testes de envio e cancelamento usam fixtures locais.
+
+`npm run test:workspace` executa a jornada de criação, edição, upload e backup no Edge. Defina `ARTIFEX_WORKSPACE_TEST_PORT` com a porta da sessão iniciada com `-DataRoot` em uma raiz isolada para os registros de teste.
 
 ## Documentação
 
