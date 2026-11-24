@@ -43,7 +43,16 @@ export interface CinemaConsent {
   userApproval: true
 }
 
-export type GenerationConsent = ImageGenerationConsent | CinemaConsent
+export interface NarrationConsent {
+  projectId: string
+  profileId: 'sonus_narration_ptbr_v1'
+  voiceId: string
+  text: string
+  rate: number
+  userApproval: true
+}
+
+export type GenerationConsent = ImageGenerationConsent | CinemaConsent | NarrationConsent
 
 export type FrameSpan = [number, number]
 
@@ -90,7 +99,7 @@ export interface GenerationJob {
   memory?: { vramFreeMiB: number; vramRequiredMiB: number; ramFreeMiB: number; ramRequiredMiB: number }
   progress: number
   live?: { step?: number; total?: number; preview?: string }
-  mediaType: 'image' | 'video'
+  mediaType: 'image' | 'video' | 'audio'
   engineId: string
   backgroundRepair?: BackgroundRepairScope
   attempt?: number
@@ -103,7 +112,7 @@ export interface GenerationJob {
     application?: { status: 'APPLIED' | 'STALE'; revision?: number; previousRevision?: number }
     backgroundRepair?: BackgroundRepairScope & { correctedFrames?: number; trackedFrames?: number }
     previewUrl: string
-    thumbnailUrl: string
+    thumbnailUrl: string | null
     nativeWidth?: number
     nativeHeight?: number
     resize?: string
@@ -111,9 +120,10 @@ export interface GenerationJob {
     workflowHash: string | null
     sha256: string
     seed: number | null
-    width: number
-    height: number
+    width?: number
+    height?: number
     durationSeconds?: number
+    audio?: { sampleRate: number; sampleCount: number; channels: number; codec: string; voiceId: 'daniel' | 'maria'; waveform: number[] }
     quality?: {
       review: CinemaQuality
       sourceReview: CinemaQuality
@@ -139,4 +149,6 @@ export const STAGE_MESSAGES: Record<string, string> = {
   CINEMA_ENGINE_UNAVAILABLE: 'Aguardando o perfil H3 de vídeo no ComfyUI do ARTIFEX.',
   CINEMA_RETAKE_QUEUED: 'O Cinema recusou a tentativa e enfileirou a correção.',
   CINEMA_QUALITY_REJECTED: 'A verificação ainda encontrou defeitos técnicos.',
+  SONUS_VOICE_UNAVAILABLE: 'Aguardando a voz pt-BR selecionada no Windows.',
+  SONUS_MEDIA_TOOLS_UNAVAILABLE: 'Aguardando FFmpeg e ffprobe locais.',
 }

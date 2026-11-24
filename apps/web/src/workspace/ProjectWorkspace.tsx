@@ -62,8 +62,8 @@ function History({ projectId, revision }: { projectId: string; revision: number 
   )
 }
 
-export function ProjectWorkspace({ projectId, initialRepair, initialClipId, onChange }: {
-  projectId: string; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+export function ProjectWorkspace({ projectId, initialTimeline, initialRepair, initialClipId, onChange }: {
+  projectId: string; initialTimeline?: boolean; initialRepair?: boolean; initialClipId?: string; onChange: () => void
 }) {
   const url = `/v1/projects/${projectId}`
   const resource = useWorkspaceResource<ProjectDetail>(url)
@@ -72,7 +72,7 @@ export function ProjectWorkspace({ projectId, initialRepair, initialClipId, onCh
   const [sceneId, setScene] = useState<string>()
   const [takeId, setTake] = useState<string>()
   const [showArchived, setShowArchived] = useState(false)
-  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(initialRepair ? 'timeline' : 'outline')
+  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(initialRepair || initialTimeline ? 'timeline' : 'outline')
   const [editing, setEditing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
   const detail = resource.data
@@ -127,6 +127,7 @@ export function ProjectWorkspace({ projectId, initialRepair, initialClipId, onCh
         </div>
         <div className="workspace-actions">
           <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>
+          <a className="workspace-button" href={`#sonus/${project.id}`}>Sonus do projeto</a>
           {canEdit && <button type="button" className="workspace-button" disabled={changing} aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar projeto</button>}
           <button type="button" className="workspace-button" disabled={changing} onClick={() => void write(url, 'PATCH', { archived: canEdit })}>{canEdit ? 'Arquivar projeto' : 'Restaurar projeto'}</button>
         </div>

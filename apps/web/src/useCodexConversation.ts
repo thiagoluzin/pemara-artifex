@@ -164,7 +164,8 @@ export function useCodexConversation(
         previousRequestId, module, prompt, preferences,
         timelineEdit,
         ...(continuation ? { videoGeneration: continuation }
-          : generation && 'firstFrameAssetId' in generation ? { videoGeneration: generation } : { generation }),
+          : generation && 'firstFrameAssetId' in generation ? { videoGeneration: generation }
+            : generation && 'voiceId' in generation ? { audioGeneration: generation } : { generation }),
       }),
     })
   }

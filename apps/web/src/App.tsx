@@ -24,6 +24,7 @@ import { useWorkspaceResource } from './workspace/api'
 import { ProjectLinks, ProjectsView } from './workspace/ProjectsView'
 import { ProjectWorkspace } from './workspace/ProjectWorkspace'
 import { LibraryView } from './workspace/LibraryView'
+import { SonusWorkspace } from './workspace/SonusWorkspace'
 import { ModelsView } from './workspace/GenerationJobs'
 import type { Page, ProjectCard } from './workspace/types'
 import { PROJECT_KINDS } from './workspace/types'
@@ -32,6 +33,7 @@ import './workspace/workspace.css'
 const NAV_ITEMS: NavItem[] = [
   { label: 'Início', icon: <IconHome />, href: '#inicio' },
   { label: 'Projetos', icon: <IconFolder />, href: '#projetos' },
+  { label: 'Sonus', icon: <IconAudio />, href: '#sonus' },
   { label: 'Biblioteca', icon: <IconLayers />, href: '#biblioteca' },
   { label: 'Modelos', icon: <IconGrid />, href: '#modelos' },
   { label: 'Perfis', icon: <IconSliders /> },
@@ -63,10 +65,13 @@ export function App() {
   const mainArea = useRef<HTMLElement>(null)
   const hash = useSyncExternalStore(subscribeHash, currentHash)
   const [area, id, panel, clipId] = hash.split('/')
-  const route = area === '#projetos' || area === '#biblioteca' || area === '#modelos' ? area : '#inicio'
+  const route = area === '#projetos' || area === '#biblioteca' || area === '#modelos' || area === '#sonus' ? area : '#inicio'
   const projectId = id && ID.test(id) ? id : undefined
   const repairLink = route === '#projetos' && panel === 'corrigir-fundo'
   const repairClipId = repairLink && clipId && ID.test(clipId) ? clipId : undefined
+  const timelineLink = route === '#projetos' && panel === 'timeline'
+  const audioLibrary = route === '#biblioteca' && panel === 'audio'
+  const libraryAssetId = audioLibrary && clipId && ID.test(clipId) ? clipId : undefined
   const previousHash = useRef(hash)
   const recent = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=6')
   const query = searchKey(searchValue)
@@ -125,10 +130,11 @@ export function App() {
           ) : <RecentProjects projects={filteredProjects} />}
         </main>
         {route !== '#inicio' && <main className="workspace" ref={mainArea} tabIndex={-1}>
-          {route === '#biblioteca' ? <LibraryView key={projectId ?? 'all'} projectId={projectId} onChange={recent.reload} />
-            : route === '#modelos' ? <ModelsView />
-            : projectId ? <ProjectWorkspace key={repairLink ? `${projectId}/corrigir-fundo/${repairClipId ?? ''}` : projectId}
-              projectId={projectId} initialRepair={repairLink} initialClipId={repairClipId} onChange={recent.reload} />
+          {route === '#biblioteca' ? <LibraryView key={hash} projectId={projectId} initialKind={audioLibrary ? 'audio' : undefined}
+            initialAssetId={libraryAssetId} onChange={recent.reload} />
+            : route === '#modelos' ? <ModelsView /> : route === '#sonus' ? <SonusWorkspace projectId={projectId} />
+            : projectId ? <ProjectWorkspace key={hash}
+              projectId={projectId} initialTimeline={timelineLink} initialRepair={repairLink} initialClipId={repairClipId} onChange={recent.reload} />
               : <ProjectsView search={searchValue} onChange={recent.reload} />}
         </main>}
       </div>

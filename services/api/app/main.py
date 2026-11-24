@@ -29,6 +29,7 @@ from app.routes import (
     health,
     local_access,
     projects,
+    sonus,
     timeline,
 )
 from app.timeline.assistant import TimelineAgent
@@ -111,6 +112,7 @@ def create_app(
     api.include_router(timeline.router, prefix="/v1")
     api.include_router(assets.router, prefix="/v1")
     api.include_router(generation.router, prefix="/v1")
+    api.include_router(sonus.router, prefix="/v1")
     api.include_router(generation.internal, prefix="/v1")
     return api
 

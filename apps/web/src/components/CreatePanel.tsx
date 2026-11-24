@@ -152,6 +152,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
       </div>
 
       <Transcript key={module} entries={chat.turns[module]} module={module} />
+      {module === 'sonus' && <a className="text-button" href="#sonus">Abrir estúdio Sonus</a>}
       <form className="creation-form" onSubmit={(event) => {
         event.preventDefault()
         if (!canSend) return
@@ -233,7 +234,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
 
         <div className="creation-status">
           <p className="panel-note" id="assistant-status" role="status">{statusMessage}</p>
-          {(state.status === 'available' || state.status === 'unavailable') && (
+          {module !== 'sonus' && (state.status === 'available' || state.status === 'unavailable') && (
             <p className="panel-note" id="engine-status">{state.generationReady ? 'Geração de imagem local disponível em Imago.' : 'Motores de geração indisponíveis.'}</p>
           )}
           {(state.status === 'error' || (state.status === 'unavailable' && state.reason !== 'CODEX_BRIDGE_NOT_CONFIGURED')) && (

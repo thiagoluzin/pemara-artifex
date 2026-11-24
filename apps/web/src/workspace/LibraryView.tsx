@@ -37,10 +37,12 @@ function AssetPreview({ asset }: { asset: Asset }) {
   )
 }
 
-export function LibraryView({ projectId, onChange }: { projectId?: string; onChange: () => void }) {
-  const [kind, setKind] = useState('')
+export function LibraryView({ projectId, initialKind, initialAssetId, onChange }: {
+  projectId?: string; initialKind?: 'audio'; initialAssetId?: string; onChange: () => void
+}) {
+  const [kind, setKind] = useState(initialKind ?? '')
   const [cursor, setCursor] = useState<string>()
-  const [selection, setSelection] = useState<string>()
+  const [selection, setSelection] = useState(initialAssetId)
   const [showImport, setShowImport] = useState(false)
   const [file, setFile] = useState<File>()
   const [receipt, setReceipt] = useState<Asset>()
@@ -49,9 +51,11 @@ export function LibraryView({ projectId, onChange }: { projectId?: string; onCha
   const listedProject = projectChoices.find((project) => project.id === projectId)
   const opened = useWorkspaceResource<ProjectDetail>(projectId && !projects.loading && !listedProject ? `/v1/projects/${projectId}` : null)
   const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId, kind, cursor }))
+  const linked = useWorkspaceResource<Asset>(projectId && initialAssetId && initialAssetId === selection ? `/v1/assets/${initialAssetId}` : null)
   const action = useWorkspaceAction()
   const asset = resource.data?.items.find((item) => item.id === selection)
     ?? (receipt && receipt.id === selection && (!kind || kind === receipt.kind) ? receipt : undefined)
+    ?? (linked.data && linked.data.projectId === projectId && linked.data.kind === 'audio' ? linked.data : undefined)
   const currentProject = listedProject ?? opened.data?.project
   const missingFromList = currentProject && !listedProject
 
@@ -112,7 +116,8 @@ export function LibraryView({ projectId, onChange }: { projectId?: string; onCha
         </form>
       )}
       <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
-      {resource.data && (resource.data.items.length === 0 ? (
+      <Feedback loading={linked.loading} error={linked.error} onRetry={linked.reload} />
+      {resource.data && (resource.data.items.length === 0 && !asset ? (
         <p className="workspace-empty">{projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
       ) : (
         <div className="library-grid">

@@ -11,6 +11,12 @@ const NOTE_LABELS = {
   unstable_background: 'Amostra do fundo a conferir',
 }
 
+const AUDIO_STATUS: Record<string, string> = {
+  RUNNING: 'Gerando narração no Windows',
+  VERIFYING: 'Verificando áudio e hash',
+  COMPLETED: 'Narração registrada na biblioteca',
+}
+
 function gib(mib: number) {
   return (mib / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 }
@@ -41,6 +47,7 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   const live = current.live
   const thumbnail = current.receipt
   const video = current.mediaType === 'video'
+  const audio = current.mediaType === 'audio'
   const repair = !!current.backgroundRepair
   const automatic = current.backgroundRepair?.automatic === true
   const rejection = current.rejectedAttempts?.at(-1)
@@ -53,8 +60,8 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
     : repair && current.status === 'COMPLETED' ? 'Correção pronta para conferir'
     : video && current.status === 'VERIFYING' ? 'Verificando movimento, luz e cor'
     : video && current.status === 'COMPLETED' ? 'Take disponível para revisão'
-      : STATUS_MESSAGES[current.status] ?? current.status
-  const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
+      : (audio ? AUDIO_STATUS[current.status] : undefined) ?? STATUS_MESSAGES[current.status] ?? current.status
+  const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || audio || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
 
   async function cancel() {
     const receipt = await action.run(`cancel ${job.jobId}`, () => apiRequest<GenerationJob>(`/v1/generations/${job.jobId}/cancel`, { method: 'POST' }))
@@ -62,9 +69,10 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   }
 
   return (
-    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : 'Geração de imagem'}>
+    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : audio ? 'Geração de áudio' : 'Geração de imagem'}>
       <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
-      {!video && <p className="item-meta">{current.engineId === 'qwen_image_21' ? 'Qwen-Image 2.1' : current.engineId === 'minimax_h3_image' ? 'MiniMax H3 Image' : current.engineId}</p>}
+      {audio && <p className="item-meta">Vozes do Windows · Português do Brasil</p>}
+      {!video && !audio && <p className="item-meta">{current.engineId === 'qwen_image_21' ? 'Qwen-Image 2.1' : current.engineId === 'minimax_h3_image' ? 'MiniMax H3 Image' : current.engineId}</p>}
       <div className="generation-meter">
         <progress aria-label="Progresso da geração" value={percent} max={100} /><strong>{percent}%</strong>
       </div>
@@ -95,20 +103,32 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
       {canCancel && <button type="button" className="text-button" disabled={action.busy} onClick={() => void cancel()}>{repair ? 'Cancelar correção' : 'Cancelar geração'}</button>}
       {action.error && <Feedback error={action.error.message} />}
       {thumbnail && <>
-        {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
+        {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl ?? undefined} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
+          : audio ? <>
+            {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label="Forma de onda da narração">
+              {thumbnail.audio.waveform.map((peak, index) => <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />)}
+            </div>}
+            <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label="Prévia da narração" />
+            <div className="workspace-actions">
+              <a className="workspace-button" href={`#biblioteca/${current.projectId}/audio/${thumbnail.artifactId}`}>Abrir na biblioteca</a>
+              <a className="workspace-button" href={thumbnail.previewUrl} download={`Narracao-${current.jobId.slice(0, 8)}.wav`}>Baixar WAV</a>
+            </div>
+          </>
           : <a href={`#biblioteca/${current.projectId}`} className="generation-preview" aria-label="Abrir imagem na biblioteca">
-          <img src={thumbnail.thumbnailUrl} alt="Prévia da imagem gerada" width="384" height="216" />
+          <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" />
         </a>}
         {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
         {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
         <details className="generation-receipt">
           <summary>Recibo de geração</summary>
           <dl className="asset-metadata">
-            <dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd>
+            {!audio && <><dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd></>}
+            {thumbnail.audio && <><dt>Voz</dt><dd>{thumbnail.audio.voiceId === 'daniel' ? 'Microsoft Daniel' : 'Microsoft Maria'}</dd>
+              <dt>Formato</dt><dd>WAV PCM 16 bits · {thumbnail.audio.sampleRate.toLocaleString('pt-BR')} Hz · mono</dd></>}
             {thumbnail.resize === 'lanczos' && <><dt>Geração nativa</dt><dd>{thumbnail.nativeWidth} × {thumbnail.nativeHeight} · saída com Lanczos</dd></>}
             {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
             {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
-            {thumbnail.engineVersion && <><dt>ComfyUI</dt><dd>{thumbnail.engineVersion}</dd></>}
+            {thumbnail.engineVersion && <><dt>{audio ? 'Build do Windows' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
             <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
             {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
           </dl>
@@ -134,17 +154,18 @@ export function ActiveGeneration({ jobId }: { jobId: string }) {
   return data ? <GenerationJobCard job={data} /> : <Feedback loading={loading} error={error} onRetry={reload} />
 }
 
-export function ProjectGenerations({ projectId }: { projectId: string }) {
-  const { data, error, loading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId }))
+export function ProjectGenerations({ projectId, mediaType }: { projectId: string; mediaType?: GenerationJob['mediaType'] }) {
+  const { data, error, loading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType }))
   useEffect(() => {
     if (!data?.items.some(({ status }) => !TERMINAL_JOBS.has(status))) return
     const timer = window.setTimeout(reload, 1500)
     return () => window.clearTimeout(timer)
   }, [data, reload])
-  return <section className="workspace-panel" aria-label="Gerações do projeto">
+  return <section className="workspace-panel" aria-label={mediaType === 'audio' ? 'Histórico de áudio' : 'Gerações do projeto'}>
+    {mediaType === 'audio' && <h2>Histórico de áudio</h2>}
     <Feedback loading={loading} error={error} onRetry={reload} />
     {data && (data.items.length ? data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} />)
-      : <p className="workspace-empty">Nenhuma geração neste projeto.</p>)}
+      : <p className="workspace-empty">{mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
   </section>
 }
 
@@ -153,8 +174,12 @@ interface Engine {
   displayName: string
   status: string
   reasons: string[]
-  mediaTypes: ('image' | 'video')[]
-  capabilities: { nativeResolutions: { width: number; height: number }[]; supportsLora: boolean }
+  mediaTypes: ('image' | 'video' | 'audio')[]
+  capabilities: {
+    nativeResolutions: { width: number; height: number }[]
+    supportsLora: boolean
+    modesInfo?: { narration?: { voices: { label: string }[] } }
+  }
 }
 
 interface Lora {
@@ -175,7 +200,7 @@ const LORA_STATES = {
 
 export function ModelsView() {
   const engines = useWorkspaceResource<{ items: Engine[] }>('/v1/engines')
-  const profiles = useWorkspaceResource<{ items: ImageProfile[] }>('/v1/profiles')
+  const profiles = useWorkspaceResource<{ items: Pick<ImageProfile, 'id' | 'engineId' | 'name'>[] }>('/v1/profiles')
   const [showLoras, setShowLoras] = useState(false)
   const loras = useWorkspaceResource<{ items: Lora[] }>(showLoras ? '/v1/loras' : null)
   return <>
@@ -184,7 +209,8 @@ export function ModelsView() {
     {engines.data?.items.map((engine) => <section className="workspace-panel" key={engine.id}>
       <h2>{engine.displayName}</h2>
       <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
-      <p className="item-meta">{engine.mediaTypes.includes('video') ? 'Vídeo com quadro inicial e final' : 'Texto em imagem'} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>
+      {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['Narração pt-BR', ...(engine.capabilities.modesInfo?.narration?.voices.map(voice => voice.label) ?? [])].join(' · ')}</p>
+        : <p className="item-meta">{engine.mediaTypes.includes('video') ? 'Vídeo com quadro inicial e final' : 'Texto em imagem'} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
       {profiles.data?.items.filter((profile) => profile.engineId === engine.id).map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
       {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
     </section>)}
