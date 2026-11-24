@@ -1,57 +1,25 @@
-# ARTIFEX — Preflight somente leitura
+# ARTIFEX — Preflight da Fase 00
 
-**Data/hora (UTC):** 2026-11-24T08:40:00Z
-**Escopo:** somente leitura; nenhum arquivo/serviço foi modificado pelo preflight.
-**Repositório:** `E:\Pemara\artifex` (pasta nova, independente do Maestro)
+Verificado em 24/11/2026 no Windows de 64 bits, na pasta do ARTIFEX. O inventário foi somente leitura.
 
-## Integridade do kit
-
-- `PEMARA_ARTIFEX_KIT_INKLING_2.zip` extraído para a raiz do projeto.
-- Verificação SHA-256 de `SHA256SUMS.txt`: **64/64 arquivos OK** (0 mismatch, 0 missing).
-
-## Ferramentas (somente leitura)
-
-| Ferramenta | Resultado |
+| Componente | Resultado |
 |---|---|
-| git | OK — `C:\Program Files\Git\cmd\git.exe` |
-| node | OK — `v24.16.0` (`C:\Program Files\nodejs\node.exe`) |
-| npm | OK — `11.17.0` |
-| python | OK — `Python 3.11.9` (`C:\Program Files\Python311\python.exe`) |
-| py | OK — `C:\WINDOWS\py.exe` |
-| rustc | OK — `rustc 1.99.1 (58cf8f9c3 2026-10-13)` |
-| cargo | OK — `cargo 1.99.1 (5f94df478 2026-08-27)` |
-| ffmpeg | OK — `8.1.1-essentials_build-www.gyan.dev` |
-| ffprobe | OK — `8.1.1-essentials_build-www.gyan.dev` |
-| nvidia-smi | OK — `C:\WINDOWS\system32\nvidia-smi.exe` |
-| arquitetura | 64-bit Windows (`WindowsPE`) |
+| Git | 2.53.0.windows.3. A pasta inicial não tinha repositório próprio |
+| Node / npm | 24.16.0 / 11.17.0 |
+| Python | 3.11.9 |
+| Rust / Cargo | 1.99.1 / 1.99.1 |
+| FFmpeg / ffprobe | 8.1.1 |
+| PowerShell | 7.6.9 |
+| Edge / Playwright | 158.0.4370.33 / 1.60.0 |
+| Codex CLI | 0.171.0-alpha.13. `codex app-server --help` anuncia o transporte stdio |
+| GPU | RTX 5090, 32607 MiB totais e 31441 MiB em uso no instante da consulta `nvidia-smi` |
 
-## GPU / VRAM
+## Runtime e portas
 
-- GPU: **NVIDIA GeForce RTX 5090**
-- VRAM total: `32607 MiB` (nvidia-smi) / `34162016256 bytes` (ComfyUI system_stats, cuda:0)
-- VRAM usada (nvidia-smi): `31851 MiB` — o runtime ComfyUI do Maestro está ativo e usando a GPU.
-- VRAM livre (ComfyUI): `5697654784 bytes` (~5,3 GiB)
+- `8000` e `5173` tinham listeners preexistentes em `127.0.0.1`. A sessão de teste usou `8016` para a API e `5178` para a Home.
+- `comfyui-local.server_info` informou runtime em `127.0.0.1:8188` e comfy-cli 1.17.0. A consulta de atualização atingiu timeout. `comfyui-local.system_stats` confirmou ComfyUI 0.43.2, Python 3.11.9 e PyTorch 2.14.0+cu130. Esses dados registram a saúde do runtime no momento da consulta. A qualificação de motores pelo ARTIFEX está pendente.
+- O teste local de protocolo executou `codex app-server --listen stdio://` com MCPs desabilitados para o processo de teste. `initialize` retornou sucesso e o cliente enviou `initialized`. Esse teste verificou o transporte. A sessão de conversa da aplicação será validada na Fase 01.
 
-## ComfyUI (loopback, somente leitura)
+## Comandos de inventário
 
-- Porta `8188` em `127.0.0.1`: **LISTENING** (PID 280464)
-- `GET /system_stats` respondeu: `comfyui_version: 0.43.2`, `deploy_environment: local-git`, `python_version: 3.11.9`, `pytorch_version: 2.14.0+cu130`
-- Observação: o ComfyUI responde, mas **isso NÃO certifica compatibilidade de modelos** nem capacidade de geração pelo ARTIFEX. Nenhuma geração foi executada.
-
-## Ports
-
-| Porta | Estado |
-|---|---|
-| 8188 (ComfyUI) | LISTENING em 127.0.0.1 |
-| 8000 | livre (sem listener) |
-| 5173 | livre (sem listener) |
-
-## Git
-
-- `E:\Pemara\artifex` **não é um repositório git** (`fatal: not a git repository`). Fase 00 cria a estrutura; commit/branch não foi feito (não foi solicitado).
-
-## Conclusão
-
-- Frontend (Vite/React/TS) e API (FastAPI) podem ser inicializados em modo de desenvolvimento sem instalar nada novo.
-- Rust/Cargo e FFmpeg estão disponíveis, mas a shell Tauri **não** é parte da Fase 00 (fica para depois de frontend/API funcionais).
-- Nenhuma instalação, download ou alteração de runtime foi feita.
+`git rev-parse --show-toplevel`, `git --version`, `node --version`, `npm --version`, `python --version`, `rustc --version`, `cargo --version`, `ffmpeg -version`, `ffprobe -version`, `nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader`, `Get-NetTCPConnection` e `scripts/preflight_somente_leitura.ps1`. As operações com ComfyUI foram conduzidas pelo MCP.
