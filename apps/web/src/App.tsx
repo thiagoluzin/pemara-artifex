@@ -62,9 +62,11 @@ export function App() {
   const panelHeading = useRef<HTMLHeadingElement>(null)
   const mainArea = useRef<HTMLElement>(null)
   const hash = useSyncExternalStore(subscribeHash, currentHash)
-  const [area, id] = hash.split('/')
+  const [area, id, panel, clipId] = hash.split('/')
   const route = area === '#projetos' || area === '#biblioteca' || area === '#modelos' ? area : '#inicio'
   const projectId = id && ID.test(id) ? id : undefined
+  const repairLink = route === '#projetos' && panel === 'corrigir-fundo'
+  const repairClipId = repairLink && clipId && ID.test(clipId) ? clipId : undefined
   const previousHash = useRef(hash)
   const recent = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=6')
   const query = searchKey(searchValue)
@@ -125,7 +127,8 @@ export function App() {
         {route !== '#inicio' && <main className="workspace" ref={mainArea} tabIndex={-1}>
           {route === '#biblioteca' ? <LibraryView key={projectId ?? 'all'} projectId={projectId} onChange={recent.reload} />
             : route === '#modelos' ? <ModelsView />
-            : projectId ? <ProjectWorkspace key={projectId} projectId={projectId} onChange={recent.reload} />
+            : projectId ? <ProjectWorkspace key={repairLink ? `${projectId}/corrigir-fundo/${repairClipId ?? ''}` : projectId}
+              projectId={projectId} initialRepair={repairLink} initialClipId={repairClipId} onChange={recent.reload} />
               : <ProjectsView search={searchValue} onChange={recent.reload} />}
         </main>}
       </div>

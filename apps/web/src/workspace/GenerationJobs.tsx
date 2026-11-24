@@ -1,15 +1,54 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
-import type { GenerationJob, ImageProfile } from './generation'
+import type { CinemaQuality, FrameSpan, GenerationJob, ImageProfile } from './generation'
 import { STAGE_MESSAGES, STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
+
+const NOTE_LABELS = {
+  slow_motion: 'Movimento lento preservado',
+  uncertain_motion: 'Movimento discreto a conferir',
+  preserved_hold: 'Pausa planejada preservada',
+  unstable_background: 'Amostra do fundo a conferir',
+}
+
+function timeSpan(span: FrameSpan, fps: string) {
+  const [numerator, denominator = 1] = fps.split('/').map(Number)
+  return span.map((frame) => (frame * denominator / numerator).toLocaleString('pt-BR', { maximumFractionDigits: 2 })).join(' a ') + ' s'
+}
+
+function CinemaReviewNotes({ review }: { review: CinemaQuality }) {
+  if (!review.notes?.length) return null
+  return <details className="generation-receipt">
+    <summary>Observações da checagem</summary>
+    <ul>
+      {review.notes.map((note, index) => <li key={index}>
+        {NOTE_LABELS[note.kind]} · {timeSpan(note.frames, review.fps)}
+        {note.box && <span> · amostra {note.box.join(', ')} px</span>}
+      </li>)}
+    </ul>
+  </details>
+}
 
 export function GenerationJobCard({ job }: { job: GenerationJob }) {
   const action = useWorkspaceAction()
   const [changed, setChanged] = useState<GenerationJob>()
   const current = changed && TERMINAL_JOBS.has(changed.status) && !TERMINAL_JOBS.has(job.status) ? changed : job
   const thumbnail = current.receipt
-  const canCancel = !TERMINAL_JOBS.has(current.status) && current.status !== 'VERIFYING' && !current.cancellationRequested && !changed?.cancellationRequested
+  const video = current.mediaType === 'video'
+  const repair = !!current.backgroundRepair
+  const automatic = current.backgroundRepair?.automatic === true
+  const rejection = current.rejectedAttempts?.at(-1)
+  const rejected = rejection?.review
+  const status = current.stage === 'BACKGROUND_NO_VERIFIED_CHANGE' ? 'Análise de fundo concluída'
+    : automatic && current.receipt?.application?.status === 'APPLIED' ? `Fundo corrigido na revisão ${current.receipt.application.revision}`
+    : automatic && current.receipt?.application?.status === 'STALE' ? 'Resultado ligado à versão anterior do clipe'
+    : automatic && ['RUNNING', 'VERIFYING'].includes(current.status) ? 'Analisando o fundo do clipe'
+    : repair && ['RUNNING', 'VERIFYING'].includes(current.status) ? 'Corrigindo o fundo na área marcada'
+    : repair && current.status === 'COMPLETED' ? 'Correção pronta para conferir'
+    : video && current.status === 'VERIFYING' ? 'Verificando movimento, luz e cor'
+    : video && current.status === 'COMPLETED' ? 'Take disponível para revisão'
+      : STATUS_MESSAGES[current.status] ?? current.status
+  const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
 
   async function cancel() {
     const receipt = await action.run(`cancel ${job.jobId}`, () => apiRequest<GenerationJob>(`/v1/generations/${job.jobId}/cancel`, { method: 'POST' }))
@@ -17,24 +56,47 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   }
 
   return (
-    <article className="generation-job" aria-label="Geração H3 Image">
-      <p className="panel-note" role="status" aria-label="Estado da geração">{STATUS_MESSAGES[current.status] ?? current.status}</p>
+    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : 'Geração H3 Image'}>
+      <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
       {current.stage && STAGE_MESSAGES[current.stage] && <p className="panel-note">{STAGE_MESSAGES[current.stage]}</p>}
+      {video && !repair && current.attempt && current.maxAttempts && <p className="item-meta">Tentativa {current.attempt} de {current.maxAttempts}</p>}
+      {rejected && <p className="panel-note">Motivos da recusa anterior {[
+        rejected.long_holds.length ? 'pausa acima de um segundo' : '',
+        rejected.color_drifts.length ? 'mudança de luz ou cor' : '',
+        rejected.pose_blends?.length ? 'sobreposição de poses' : '',
+        rejected.opening_mismatch ? 'abertura diferente da referência' : '',
+      ].filter(Boolean).join(' e ')}.</p>}
+      {rejected?.opening_mismatch && <p className="item-meta">Divergência da abertura · {timeSpan(rejected.opening_mismatch.frames, rejected.fps)}</p>}
+      {rejection?.correctionPrompt && <details className="generation-receipt">
+        <summary>{rejection.retryScheduled ? 'Pedido de correção enfileirado' : 'Correção proposta pelo Cinema'}</summary>
+        <p>{rejection.correctionPrompt}</p>
+        {!!rejection.review.color_drifts.length && <ul>
+          {rejection.review.color_drifts.map((drift, index) => <li key={index}>
+            {drift.kind === 'luma' ? 'Mudança de brilho' : 'Mudança de cor'} · {timeSpan(drift.frames, rejection.review.fps)}
+            {drift.box && <span> · amostra {drift.box.join(', ')} px</span>}
+          </li>)}
+        </ul>}
+      </details>}
+      {rejected && <CinemaReviewNotes review={rejected} />}
       {current.error && <p className="panel-note">{current.error.message}</p>}
-      {canCancel && <button type="button" className="text-button" disabled={action.busy} onClick={() => void cancel()}>Cancelar geração</button>}
+      {canCancel && <button type="button" className="text-button" disabled={action.busy} onClick={() => void cancel()}>{repair ? 'Cancelar correção' : 'Cancelar geração'}</button>}
       {action.error && <Feedback error={action.error.message} />}
       {thumbnail && <>
-        <a href={`#biblioteca/${current.projectId}`} className="generation-preview" aria-label="Abrir imagem na biblioteca">
+        {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
+          : <a href={`#biblioteca/${current.projectId}`} className="generation-preview" aria-label="Abrir imagem na biblioteca">
           <img src={thumbnail.thumbnailUrl} alt="Prévia da imagem gerada pelo H3" width="384" height="216" />
-        </a>
+        </a>}
+        {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
+        {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
         <details className="generation-receipt">
           <summary>Recibo de geração</summary>
           <dl className="asset-metadata">
-            <dt>Imagem nativa</dt><dd>{thumbnail.width} × {thumbnail.height}</dd>
-            <dt>Seed</dt><dd>{thumbnail.seed}</dd>
-            <dt>ComfyUI</dt><dd>{thumbnail.engineVersion}</dd>
+            <dt>{video ? 'Quadro de saída' : 'Imagem nativa'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd>
+            {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
+            {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
+            {thumbnail.engineVersion && <><dt>ComfyUI</dt><dd>{thumbnail.engineVersion}</dd></>}
             <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
-            <dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd>
+            {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
           </dl>
         </details>
       </>}
@@ -42,14 +104,19 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   )
 }
 
-export function ActiveGeneration({ jobId }: { jobId: string }) {
-  const url = `/v1/generations/${jobId}`
-  const { data, error, loading, reload } = useWorkspaceResource<GenerationJob>(url)
+export function useGenerationJob(jobId?: string | null) {
+  const resource = useWorkspaceResource<GenerationJob>(jobId ? `/v1/generations/${jobId}` : null)
+  const { data, error, reload } = resource
   useEffect(() => {
     if (!data || error || TERMINAL_JOBS.has(data.status)) return
     const timer = window.setTimeout(reload, 1250)
     return () => window.clearTimeout(timer)
   }, [data, error, reload])
+  return resource
+}
+
+export function ActiveGeneration({ jobId }: { jobId: string }) {
+  const { data, error, loading, reload } = useGenerationJob(jobId)
   return data ? <GenerationJobCard job={data} /> : <Feedback loading={loading} error={error} onRetry={reload} />
 }
 
@@ -63,7 +130,7 @@ export function ProjectGenerations({ projectId }: { projectId: string }) {
   return <section className="workspace-panel" aria-label="Gerações do projeto">
     <Feedback loading={loading} error={error} onRetry={reload} />
     {data && (data.items.length ? data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} />)
-      : <p className="workspace-empty">Nenhuma geração neste projeto. Autorize uma imagem em Imago para começar.</p>)}
+      : <p className="workspace-empty">Nenhuma geração neste projeto.</p>)}
   </section>
 }
 
@@ -72,6 +139,7 @@ interface Engine {
   displayName: string
   status: string
   reasons: string[]
+  mediaTypes: ('image' | 'video')[]
   capabilities: { nativeResolutions: { width: number; height: number }[]; supportsLora: boolean }
 }
 
@@ -102,7 +170,7 @@ export function ModelsView() {
     {engines.data?.items.map((engine) => <section className="workspace-panel" key={engine.id}>
       <h2>{engine.displayName}</h2>
       <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
-      <p className="item-meta">Texto em imagem · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>
+      <p className="item-meta">{engine.mediaTypes.includes('video') ? 'Vídeo com quadro inicial e final' : 'Texto em imagem'} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>
       {profiles.data?.items.filter((profile) => profile.engineId === engine.id).map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
       {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
     </section>)}

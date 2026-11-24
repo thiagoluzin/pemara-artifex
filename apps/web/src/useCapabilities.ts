@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { ImageProfile } from './workspace/generation'
+import type { CinemaProfile, ImageProfile } from './workspace/generation'
 
 type CapabilityState =
   | { status: 'checking' }
   | { status: 'error' }
-  | { status: 'available' | 'unavailable'; reason: string; generationReady: boolean; generationReason?: string; imageProfile?: ImageProfile }
+  | { status: 'available' | 'unavailable'; reason: string; generationReady: boolean; generationReason?: string; imageProfile?: ImageProfile;
+      cinemaProfile?: CinemaProfile; cinemaReady?: boolean; cinemaGuideReady?: boolean }
 
 export function useCapabilities() {
   const [state, setState] = useState<CapabilityState>({ status: 'checking' })
@@ -42,6 +43,9 @@ export function useCapabilities() {
           generationReady: data.generation.status === 'available',
           generationReason: data.generation.reason,
           imageProfile: data.generation.profile,
+          cinemaProfile: data.cinemaGeneration?.configured ? data.cinemaGeneration.profile : undefined,
+          cinemaReady: data.cinemaGeneration?.status === 'available',
+          cinemaGuideReady: data.cinemaGeneration?.guideReady === true,
         })
       } catch {
         if (active) setState({ status: 'error' })

@@ -1,4 +1,5 @@
 import type { Asset } from './types'
+import type { CinemaConsent, GenerationJob } from './generation'
 
 export type TrackKind = 'video' | 'voice' | 'music' | 'sfx'
 export type ContentKind = 'live_action' | 'animation' | 'mixed'
@@ -24,11 +25,13 @@ export interface Timeline {
   tracks: Track[]
   clips: Clip[]
   assets: Asset[]
+  openingStill: { clipIds: string[]; durationFrames: number; nextClipId: string } | null
 }
 export interface TimelineResponse {
   timeline: Timeline | null
   currentRevision: number | null
-  history: { revision: number; source: 'manual' | 'codex' | 'restore'; createdAt: string }[]
+  history: { revision: number; source: 'manual' | 'codex' | 'restore' | 'automatic'; createdAt: string }[]
+  backgroundJobs?: GenerationJob[]
 }
 export interface TimelineEditConsent {
   userApproval: true
@@ -37,14 +40,7 @@ export interface TimelineEditConsent {
   expectedRevision: number
   clipId: string
 }
-export interface ContinuationConsent {
-  projectId: string
-  firstFrameAssetId: string
-  lastFrameAssetId: string
-  contentKind: ContentKind
-  automaticRetakes: 0
-  userApproval: true
-}
+export type ContinuationConsent = Omit<CinemaConsent, 'automaticRetakes'> & { automaticRetakes: 0 }
 export type TimelineEditResult = Omit<TimelineEditConsent, 'expectedRevision' | 'userApproval'> & {
   previousRevision: number
   revision: number
@@ -72,7 +68,10 @@ export interface TakeVersion {
   asset: Asset
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   reviewNote: string
-  parameters: { model: string | null; seed: number | null; style: string | null; referenceAssetIds: string[]; loras: string[] }
+  parameters: {
+    model: string | null; seed: number | null; style: string | null; referenceAssetIds: string[]; loras: string[]
+    receipt?: { replacesAssetId?: string }
+  }
   markers: { id: string; frame: number; note: string }[]
 }
 export interface CinemaBoardData { characters: Character[]; versions: TakeVersion[] }

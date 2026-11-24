@@ -46,3 +46,11 @@
 .cinema-markers { margin: 0; padding-left: 24px; }
 .cinema-references { display: flex; flex-wrap: wrap; gap: 8px; }
 .cinema-references img { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; }
+.cinema-repair-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: .75rem; }
+.cinema-repair-surface { position: relative; width: 100%; aspect-ratio: 1088 / 608; }
+.cinema-repair-surface > video { display: block; width: 100%; height: 100%; }
+.cinema-repair-target {
+  position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit;
+  background: transparent; cursor: crosshair; touch-action: none;
+}
+.cinema-repair-box { position: absolute; border: 2px solid #ff6a00; pointer-events: none; }

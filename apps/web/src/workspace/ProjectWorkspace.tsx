@@ -62,7 +62,9 @@ function History({ projectId, revision }: { projectId: string; revision: number 
   )
 }
 
-export function ProjectWorkspace({ projectId, onChange }: { projectId: string; onChange: () => void }) {
+export function ProjectWorkspace({ projectId, initialRepair, initialClipId, onChange }: {
+  projectId: string; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+}) {
   const url = `/v1/projects/${projectId}`
   const resource = useWorkspaceResource<ProjectDetail>(url)
   const action = useWorkspaceAction()
@@ -70,7 +72,7 @@ export function ProjectWorkspace({ projectId, onChange }: { projectId: string; o
   const [sceneId, setScene] = useState<string>()
   const [takeId, setTake] = useState<string>()
   const [showArchived, setShowArchived] = useState(false)
-  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>('outline')
+  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(initialRepair ? 'timeline' : 'outline')
   const [editing, setEditing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
   const detail = resource.data
@@ -158,7 +160,8 @@ export function ProjectWorkspace({ projectId, onChange }: { projectId: string; o
           </div>
         </>
       ) : tab === 'cinema' ? <CinemaBoard detail={detail} onChange={() => { resource.reload(); onChange() }} />
-        : tab === 'timeline' ? <TimelinePanel detail={detail} onChange={() => { resource.reload(); onChange() }} />
+        : tab === 'timeline' ? <TimelinePanel detail={detail} initialRepair={initialRepair} initialClipId={initialClipId}
+          onChange={() => { resource.reload(); onChange() }} />
           : tab === 'generation' ? <ProjectGenerations projectId={projectId} /> : <History key={project.revision} projectId={projectId} revision={project.revision} />}
     </>
   )

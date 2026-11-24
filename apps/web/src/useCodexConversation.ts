@@ -161,8 +161,10 @@ export function useCodexConversation(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         conversationId: turn.conversationId, requestId: turn.requestId,
-        previousRequestId, module, prompt, preferences, timelineEdit, generation,
-        ...(continuation ? { videoGeneration: continuation } : {}),
+        previousRequestId, module, prompt, preferences,
+        timelineEdit,
+        ...(continuation ? { videoGeneration: continuation }
+          : generation && 'firstFrameAssetId' in generation ? { videoGeneration: generation } : { generation }),
       }),
     })
   }

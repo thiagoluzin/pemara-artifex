@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
+import { BackgroundRepairStatus } from './BackgroundRepairPanel'
+import { TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
 import { TimelineConversation } from './TimelineConversation'
 import { endFrame, formatTime } from './timelineTypes'
-import type { Clip, ContentKind, ExportJob, Timeline, TimelineResponse, Track } from './timelineTypes'
+import type { CinemaBoardData, Clip, ContentKind, ExportJob, Timeline, TimelineResponse, Track } from './timelineTypes'
 import type { Asset, Page, ProjectDetail } from './types'
 import './timeline.css'
 
-const SOURCE = { manual: 'Manual', codex: 'Codex', restore: 'Restauração' }
+const SOURCE = { manual: 'Manual', codex: 'Codex', restore: 'Restauração', automatic: 'Correção automática' }
 const EXPORT_STATUS = {
   QUEUED: 'Na fila', RUNNING: 'Exportando', COMPLETED: 'Concluída',
   FAILED: 'Falhou', CANCELED: 'Cancelada', INTERRUPTED: 'Interrompida',
@@ -133,14 +135,16 @@ function ExportPanel({ url, revision, canExport }: { url: string; revision: numb
   </details>
 }
 
-export function TimelinePanel({ detail, onChange }: { detail: ProjectDetail; onChange: () => void }) {
+export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }: {
+  detail: ProjectDetail; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+}) {
   const project = detail.project
   const url = `/v1/projects/${project.id}/timeline`
   const [revision, setRevision] = useState<number>()
   const resource = useWorkspaceResource<TimelineResponse>(apiUrl(url, { revision }))
   const assets = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, limit: 100 }))
   const action = useWorkspaceAction()
-  const [selectedId, setSelected] = useState<string>()
+  const [selectedId, setSelected] = useState(initialClipId)
   const [trackId, setTrack] = useState('')
   const [assetId, setAsset] = useState('')
   const [compareWith, setCompareWith] = useState<number>()
@@ -153,6 +157,33 @@ export function TimelinePanel({ detail, onChange }: { detail: ProjectDetail; onC
   const oldClip = previous.data?.timeline?.clips.find((clip) => clip.id === selectedId)
   const oldAsset = previous.data?.timeline?.assets.find((asset) => asset.id === oldClip?.assetId)
   const writable = !!timeline && timeline.revision === resource.data?.currentRevision && !project.archivedAt
+  const hasVideo = timeline?.assets.some((asset) => asset.kind === 'video')
+  const liveRevision = writable && hasVideo ? timeline.revision : undefined
+  const backgroundJobs = resource.data?.backgroundJobs ?? []
+  const checkingBackground = backgroundJobs.some((job) => !TERMINAL_JOBS.has(job.status))
+  const reloadTimeline = resource.reload
+  useEffect(() => {
+    if (!liveRevision) return
+    const controller = new AbortController()
+    void apiRequest(`${url}/background-repairs/automatic`, {
+      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedRevision: liveRevision }),
+    }).then(() => { if (!controller.signal.aborted) reloadTimeline() }).catch((error) => {
+      if (!controller.signal.aborted && error instanceof WorkspaceApiError && error.status === 409) reloadTimeline()
+    })
+    return () => controller.abort()
+  }, [liveRevision, reloadTimeline, url])
+  useEffect(() => {
+    if (!checkingBackground) return
+    const timer = window.setInterval(reloadTimeline, 1500)
+    return () => window.clearInterval(timer)
+  }, [checkingBackground, reloadTimeline])
+  const board = useWorkspaceResource<CinemaBoardData>(writable && selectedAsset?.kind === 'video'
+    ? `/v1/projects/${project.id}/cinema` : null)
+  const selectedVersion = board.data?.versions.find((version) => version.id === selected?.takeVersionId)
+  const replacements = board.data?.versions.filter((version) => version.status === 'APPROVED'
+    && version.parameters.receipt?.replacesAssetId === selectedAsset?.id
+    && (!selected?.takeVersionId || selectedVersion?.takeId === version.takeId)) ?? []
   const kinds = chosenTrack?.kind === 'video' ? ['video', 'image'] : ['audio']
   const firstVideo = assets.data?.items.find((asset) => asset.kind === 'video' && asset.width && asset.height)
 
@@ -193,6 +224,10 @@ export function TimelinePanel({ detail, onChange }: { detail: ProjectDetail; onC
   </section>
 
   return <>
+    <BackgroundRepairStatus jobs={backgroundJobs} revision={timeline.revision} />
+    <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
+      initialRepair={initialRepair} select={setSelected} backgroundJobs={backgroundJobs}
+      changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />
     <section className="workspace-panel cinema-editor" aria-label="Montagem">
       <header className="outline-heading">
         <div><h2>Montagem</h2><p className="item-meta">{timeline.width} × {timeline.height} · {timeline.fps} fps · {formatTime(timeline.durationFrames, timeline.fps)}</p></div>
@@ -252,11 +287,30 @@ export function TimelinePanel({ detail, onChange }: { detail: ProjectDetail; onC
           <button type="button" className="workspace-button" disabled={action.busy}
             onClick={() => void edit([{ op: 'remove', clipId: selected.id }])}>Retirar clipe</button>
         </form>}
+        {writable && replacements.length > 0 && <form className="cinema-form" key={selected.id} onSubmit={async (event) => {
+          event.preventDefault()
+          const versionId = new FormData(event.currentTarget).get('replacement')
+          if (versionId && await action.json<Timeline>(url, 'PATCH', {
+            expectedRevision: timeline.revision,
+            operations: [{ op: 'replace_take', clipId: selected.id, takeVersionId: versionId }],
+          })) {
+            setCompareWith(timeline.revision)
+            refresh()
+          }
+        }}>
+          <label className="field">Versão aprovada para este clipe
+            <select name="replacement" required defaultValue="">
+              <option value="">Selecione a versão</option>
+              {replacements.map((version) => <option key={version.id} value={version.id}>
+                {version.asset.filename} · {formatTime((version.asset.durationSeconds ?? 0) * timeline.fps, timeline.fps)}
+              </option>)}
+            </select>
+          </label>
+          <button type="submit" className="workspace-button" disabled={action.busy}>Substituir na montagem</button>
+        </form>}
       </div>}
       <Feedback error={action.error?.message ?? assets.error} onRetry={action.error ? resource.reload : assets.error ? assets.reload : undefined} />
     </section>
-    <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
-      changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />
     <ExportPanel url={url} revision={timeline.revision} canExport={!project.archivedAt && timeline.clips.some((clip) => timeline.tracks.some((track) => track.id === clip.trackId && track.kind === 'video'))} />
   </>
 }

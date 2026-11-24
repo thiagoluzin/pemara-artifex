@@ -8,6 +8,8 @@ import { AdvancedPreferences } from './AdvancedPreferences'
 import { useWorkspaceResource } from '../workspace/api'
 import type { Page, ProjectCard } from '../workspace/types'
 import { ActiveGeneration } from '../workspace/GenerationJobs'
+import { CinemaGenerationFields, EMPTY_CINEMA } from './CinemaGenerationFields'
+import type { GenerationConsent } from '../workspace/generation'
 
 interface CreatePanelProps {
   module: ModuleId
@@ -40,12 +42,15 @@ const MESSAGES: Record<string, string> = {
   CODEX_REQUEST_TOO_LARGE: 'O pedido excede o tamanho permitido.',
   CODEX_REQUEST_CONFLICT: 'O pedido entrou em conflito com o estado da conversa.',
   CODEX_STATUS_UNCONFIRMED: 'A conexão caiu durante o pedido. Consulte o estado para retomar a conversa.',
-  GENERATION_NOT_QUEUED: 'O Codex encerrou a resposta sem registrar a imagem na fila. O rascunho foi preservado.',
+  GENERATION_NOT_QUEUED: 'O Codex encerrou a resposta sem registrar a geração. O rascunho foi preservado.',
   GENERATION_UNAVAILABLE: 'A geração local está indisponível.',
   ENGINE_UNAVAILABLE: 'O H3 Image local está indisponível. Confira o estado em Modelos.',
   GENERATION_WORKER_UNAVAILABLE: 'O worker local de geração está indisponível.',
   PROJECT_NOT_FOUND: 'O projeto selecionado não está mais disponível.',
   ITEM_ARCHIVED: 'Restaure o projeto antes de gerar uma imagem.',
+  CINEMA_INPUT_INVALID: 'Escolha dois quadros alinhados 16:9 do mesmo plano de câmera fixa.',
+  CINEMA_CANDIDATE_INVALID: 'O take para revisão precisa ser MP4 H.264 em 1088 × 608.',
+  VIDEO_RUNTIME_NOT_CONFIGURED: 'O worker de vídeo do ARTIFEX está indisponível nesta sessão.',
 }
 
 const TURN_MESSAGES = {
@@ -85,6 +90,8 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: '', imago: '', sonus: '' })
   const [preferences, setPreferences] = useState<Record<ModuleId, Preferences>>({ cinema: {}, imago: {}, sonus: {} })
   const [imageApproved, setImageApproved] = useState(false)
+  const [videoApproved, setVideoApproved] = useState(false)
+  const [cinema, setCinema] = useState(EMPTY_CINEMA)
   const [projectId, setProjectId] = useState('')
   const { state, retry, markUnavailable } = useCapabilities()
   const chat = useCodexConversation((turn) => {
@@ -96,6 +103,11 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const latest = chat.turns[module].at(-1)
   const busyHere = chat.active === module
   const profile = module === 'imago' && 'imageProfile' in state ? state.imageProfile : undefined
+  const cinemaProfile = module === 'cinema' && 'cinemaProfile' in state ? state.cinemaProfile : undefined
+  const guideReady = 'cinemaGuideReady' in state && state.cinemaGuideReady === true
+  const wantsVideo = module === 'cinema' && videoApproved
+  const canGenerateVideo = wantsVideo && cinemaProfile && cinema.projectId && cinema.firstFrameAssetId && cinema.lastFrameAssetId && cinema.firstFrameAssetId !== cinema.lastFrameAssetId
+    && (!cinema.guide || guideReady)
   const approveImage = !!profile && imageApproved
   const wantsImage = module === 'imago' && imageApproved
   const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
@@ -103,7 +115,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const ratioMatches = !profile || !format || profile.aspectRatio === format
   const canGenerate = approveImage && ratioMatches && projectChoices.data?.items.some(({ project }) => project.id === projectId)
   const canSend = state.status === 'available' && !chat.active && !!draft.trim() && latest?.status !== 'unconfirmed'
-    && (!wantsImage || !!canGenerate)
+    && (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo)
   const statusMessage = state.status === 'checking' ? 'Consultando a API local…'
     : state.status === 'error' ? 'Não foi possível consultar a API local do ARTIFEX.'
       : state.status === 'available' ? 'Codex conectado.'
@@ -135,12 +147,18 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
       <form className="creation-form" onSubmit={(event) => {
         event.preventDefault()
         if (!canSend) return
-        const consent = canGenerate && profile ? {
+        const consent: GenerationConsent | undefined = canGenerateVideo ? {
+          ...cinema, automaticRetakes: 1, userApproval: true,
+        } : canGenerate && profile ? {
           projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
           engineSelection: { mode: 'auto' as const }, userApproval: true as const,
         } : undefined
-        chat.send(module, draft.trim(), { ...preferences[module], style: preferences[module].style?.trim() || undefined }, consent)
-        if (consent) setImageApproved(false)
+        const selected: Preferences = consent && 'firstFrameAssetId' in consent ? {} : preferences[module]
+        chat.send(module, draft.trim(), { ...selected, style: selected.style?.trim() || undefined }, consent)
+        if (consent) {
+          setImageApproved(false)
+          setVideoApproved(false)
+        }
       }}>
         <div className="field">
           <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
@@ -175,6 +193,15 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           </>}
         </fieldset>}
         {wantsImage && !profile && <button type="button" className="text-button" onClick={() => setImageApproved(false)}>Retirar autorização de imagem</button>}
+        {cinemaProfile && <fieldset className="generation-options" disabled={!!chat.active}>
+          <label className="archive-filter"><input type="checkbox" checked={videoApproved} onChange={(event) => setVideoApproved(event.target.checked)} /> Autorizar vídeo e até uma nova tentativa local</label>
+          {wantsVideo && <>
+            <p className="panel-note">Câmera fixa com dois quadros do mesmo plano. O Cinema verifica movimento, luz e cor antes de liberar a prévia.</p>
+            {'cinemaReady' in state && !state.cinemaReady && <p className="panel-note">O pedido pode aguardar o runtime H3 de vídeo.</p>}
+            <CinemaGenerationFields value={cinema} onChange={setCinema} guideReady={guideReady} />
+          </>}
+        </fieldset>}
+        {wantsVideo && !cinemaProfile && <button type="button" className="text-button" onClick={() => setVideoApproved(false)}>Retirar autorização de vídeo</button>}
 
         <button type="submit" className="btn-primary" disabled={!canSend}
           aria-describedby={state.status === 'available' ? 'codex-usage' : 'assistant-status'}
@@ -207,8 +234,8 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           )}
         </div>
 
-        <AdvancedPreferences module={module} value={preferences[module]}
-          onChange={(value) => setPreferences((current) => ({ ...current, [module]: value }))} />
+        {!wantsVideo && <AdvancedPreferences module={module} value={preferences[module]}
+          onChange={(value) => setPreferences((current) => ({ ...current, [module]: value }))} />}
       </form>
       {latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />}
     </aside>
