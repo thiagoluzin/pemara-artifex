@@ -54,6 +54,9 @@
       "type": "string",
       "maxLength": 24000
     },
+    "text": {"type": "string", "minLength": 1, "maxLength": 600},
+    "voiceId": {"enum": ["daniel", "maria"]},
+    "rate": {"type": "number", "minimum": 0.75, "maximum": 1.25, "default": 1.0},
     "engineSelection": {
       "oneOf": [
         {
@@ -262,7 +265,17 @@
           "guide": false
         }
       },
-      "else": {"required": ["prompt"]}
+      "else": {
+        "if": {"properties": {"intent": {"not": {"const": "narration"}}}},
+        "then": {"required": ["prompt"]}
+      }
+    },
+    {
+      "if": {"properties": {"intent": {"const": "narration"}}},
+      "then": {
+        "required": ["profileId", "voiceId", "text"],
+        "properties": {"mediaType": {"const": "audio"}, "profileId": {"const": "sonus_narration_ptbr_v1"}}
+      }
     },
     {
       "if": {"required": ["retakeRequested"], "properties": {"retakeRequested": {"const": true}}},
@@ -296,7 +309,7 @@
         "required": ["firstFrameAssetId", "lastFrameAssetId", "contentKind", "automaticRetakes"]
       },
       "else": {
-        "if": {"properties": {"intent": {"not": {"const": "background_repair"}}}},
+        "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration"]}}}},
         "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}
       }
     },
@@ -341,7 +354,8 @@
         "properties": {
           "mediaType": {
             "const": "audio"
-          }
+          },
+          "intent": {"not": {"const": "narration"}}
         },
         "required": [
           "mediaType"

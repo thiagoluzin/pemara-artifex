@@ -44,6 +44,9 @@ ERROR_MESSAGES = {
     "BACKGROUND_COMPOSITION_FAILED": "A correção de fundo falhou na composição ou na verificação do vídeo original.",
     "BACKGROUND_FORMAT_UNSUPPORTED": "O compositor ainda não consegue preservar a geometria ou o timecode deste vídeo.",
     "BACKGROUND_TOOLS_UNAVAILABLE": "A correção automática precisa do OpenCV, FFmpeg e ffprobe locais.",
+    "SONUS_SYNTHESIS_FAILED": "O motor de voz do Windows não concluiu a narração.",
+    "SONUS_OUTPUT_INVALID": "A narração não contém áudio WAV válido para a biblioteca.",
+    "SONUS_INTERRUPTED": "O worker foi reiniciado antes de registrar a narração. Envie um novo pedido para gerar novamente.",
 }
 
 
@@ -125,6 +128,8 @@ class Jobs:
                 if selection["engineId"] == BACKGROUND_ENGINE_ID
                 else "one_local_image"
                 if request.mediaType == "image"
+                else "one_local_narration"
+                if request.mediaType == "audio"
                 else "cinema_local",
                 **(
                     {"automaticRetakes": request.automaticRetakes}
@@ -147,12 +152,15 @@ class Jobs:
             ).fetchone()
             return job_view(row) if row else None
 
-    def list(self, project_id: str, limit: int) -> list[dict]:
+    def list(
+        self, project_id: str, limit: int, media_type: str | None = None
+    ) -> list[dict]:
         with self.database.transaction() as conn:
             require_project(conn, project_id)
             rows = conn.execute(
-                "SELECT * FROM jobs WHERE project_id=? ORDER BY created_at DESC, id DESC LIMIT ?",
-                (project_id, limit),
+                """SELECT * FROM jobs WHERE project_id=? AND (? IS NULL OR media_type=?)
+                   ORDER BY created_at DESC, id DESC LIMIT ?""",
+                (project_id, media_type, media_type, limit),
             )
             return [job_view(row) for row in rows]
 
@@ -368,20 +376,38 @@ class Jobs:
                     _transition(conn, row, "CANCELED", "CANCELED", now)
                     return
                 receipt = {**receipt, "application": apply(conn, receipt)}
-            conn.execute(
-                "UPDATE jobs SET receipt_json=?, progress=1 WHERE id=?",
-                (json.dumps(receipt), identifier),
-            )
-            _transition(conn, row, "COMPLETED", "COMPLETED", now)
-            audit(
-                conn,
-                row["project_id"],
-                "generation.completed",
-                None,
-                identifier,
-                {"artifactId": receipt["artifactId"], "sha256": receipt["sha256"]},
-                now,
-            )
+            self._finish(conn, row, receipt, now)
+
+    def complete_registered(
+        self, conn: sqlite3.Connection, identifier: str, receipt: dict
+    ) -> bool:
+        """Complete a verified job in the same transaction as its asset registration."""
+        row = _require_job(conn, identifier)
+        if row["status"] != "VERIFYING" or row["cancel_requested"]:
+            return False
+        require_active(require_project(conn, row["project_id"]))
+        self._finish(conn, row, receipt, utc_now())
+        return True
+
+    @staticmethod
+    def _finish(
+        conn: sqlite3.Connection, row: sqlite3.Row, receipt: dict, now: str
+    ) -> None:
+        identifier = row["id"]
+        conn.execute(
+            "UPDATE jobs SET receipt_json=?, progress=1 WHERE id=?",
+            (json.dumps(receipt), identifier),
+        )
+        _transition(conn, row, "COMPLETED", "COMPLETED", now)
+        audit(
+            conn,
+            row["project_id"],
+            "generation.completed",
+            None,
+            identifier,
+            {"artifactId": receipt["artifactId"], "sha256": receipt["sha256"]},
+            now,
+        )
 
     def complete_analysis(self, identifier: str, stage: str, report: dict) -> None:
         with self.database.transaction(write=True) as conn:
@@ -465,7 +491,7 @@ class Jobs:
 
 def _require_job(conn: sqlite3.Connection, identifier: str) -> sqlite3.Row:
     row = conn.execute(
-        "SELECT * FROM jobs WHERE id=? AND media_type IN ('image','video')",
+        "SELECT * FROM jobs WHERE id=? AND media_type IN ('image','video','audio')",
         (identifier,),
     ).fetchone()
     if row is None:

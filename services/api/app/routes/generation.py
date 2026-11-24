@@ -11,8 +11,10 @@ from app.generation.cinema_profile import (
     ENGINE_ID as VIDEO_ENGINE,
     PROFILE as VIDEO_PROFILE,
 )
+from app.generation.contracts import SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
 from app.generation.registry import ENGINE_ID, PROFILES, QWEN
+from app.generation.sonus_profile import PROFILE as SONUS_PROFILE
 from app.routes.local_access import WorkspaceRoute
 from app.timeline.assistant import TIMELINE_TOOLS
 from app.workspace.errors import WorkspaceError
@@ -31,11 +33,15 @@ def list_engines(
         items.extend((service.registry.check(), service.qwen.check()))
     if mediaType in (None, "video"):
         items.append(service.cinema.check())
+    if mediaType in (None, "audio"):
+        items.append(service.sonus.check())
     return {"items": items}
 
 
 @router.get("/engines/{engine_id}")
 def get_engine(request: Request, engine_id: str) -> dict:
+    if engine_id == SONUS_ENGINE_ID:
+        return request.app.state.generation.sonus.check()
     if engine_id == VIDEO_ENGINE:
         return request.app.state.generation.cinema.check()
     if engine_id == QWEN:
@@ -57,6 +63,11 @@ def list_profiles(request: Request, engineId: str | None = None) -> dict:
     )
     if engineId in (None, VIDEO_ENGINE) and service.cinema.client:
         items.append(VIDEO_PROFILE)
+    if (
+        engineId in (None, SONUS_ENGINE_ID)
+        and service.sonus.check()["status"] == "available"
+    ):
+        items.append(SONUS_PROFILE)
     return {"items": items}
 
 
@@ -71,9 +82,16 @@ def list_loras(request: Request, engineId: str | None = None) -> dict:
 
 @router.get("/generations")
 def list_jobs(
-    request: Request, projectId: UUID4, limit: Annotated[int, Query(ge=1, le=100)] = 30
+    request: Request,
+    projectId: UUID4,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    mediaType: Literal["image", "video", "audio"] | None = None,
 ) -> dict:
-    return {"items": request.app.state.generation.jobs.list(str(projectId), limit)}
+    return {
+        "items": request.app.state.generation.jobs.list(
+            str(projectId), limit, mediaType
+        )
+    }
 
 
 @router.get("/generations/{job_id}")
@@ -91,7 +109,7 @@ async def mcp_call(request: Request) -> dict:
     service = request.app.state.generation
     timeline_agent = request.app.state.codex.timeline_agent
     token = request.headers.get("x-artifex-mcp-token", "")
-    if not (service.enabled or timeline_agent) or not hmac.compare_digest(
+    if not (service.mcp_enabled or timeline_agent) or not hmac.compare_digest(
         token.encode(), service.mcp_token.encode()
     ):
         raise WorkspaceError(

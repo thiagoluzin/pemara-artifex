@@ -36,10 +36,12 @@ from .contracts import (
     CinemaRequest,
     JobInput,
     LocalGeneration,
+    NarrationRequest,
     generation_payload,
 )
 from .jobs import Jobs
 from .registry import PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
+from .sonus_profile import PROFILE as SONUS_PROFILE, SonusRegistry
 
 
 class GenerationService:
@@ -48,6 +50,8 @@ class GenerationService:
         database: Database,
         registry: EngineRegistry,
         cinema: CinemaRegistry | None = None,
+        *,
+        sonus: SonusRegistry | None = None,
     ):
         self.database = database
         self.jobs = Jobs(database)
@@ -55,6 +59,8 @@ class GenerationService:
         self.qwen = EngineRegistry(registry.client, QWEN)
         self.cinema = cinema or CinemaRegistry(None)
         self.enabled = registry.client is not None or self.cinema.client is not None
+        self.sonus = sonus or SonusRegistry()
+        self.mcp_enabled = self.enabled or self.sonus.configured
         self.loras = LoraIndex(registry.client.root if registry.client else None)
         self.mcp_token = secrets.token_urlsafe(32)
         self._lock = Lock()
@@ -119,6 +125,8 @@ class GenerationService:
         }
 
     def _select(self, request: LocalGeneration) -> dict:
+        if isinstance(request, NarrationRequest):
+            return self.sonus.select(request)
         if not isinstance(request, CinemaRequest):
             engine = PROFILES.get(request.profileId, {}).get("engineId")
             return (self.qwen if engine == QWEN else self.registry).select(request)
@@ -220,7 +228,12 @@ class GenerationService:
     def tool(self, name: str, arguments: AuthorizationInput | JobInput | None) -> dict:
         if name == "artifex_list_engines":
             return {
-                "items": [self.registry.check(), self.qwen.check(), self.cinema.check()]
+                "items": [
+                    self.registry.check(),
+                    self.qwen.check(),
+                    self.cinema.check(),
+                    self.sonus.check(),
+                ]
             }
         if name == "artifex_list_profiles":
             profiles = list(PROFILES.values()) if self.registry.client else []
@@ -228,6 +241,8 @@ class GenerationService:
                 profiles.append(CINEMA_PROFILE)
                 if self.cinema.check(guided=True)["status"] == "available":
                     profiles.append(GUIDED_PROFILE)
+            if self.sonus.check()["status"] == "available":
+                profiles.append(SONUS_PROFILE)
             return {"items": profiles}
         with self._lock:
             request = self._approval

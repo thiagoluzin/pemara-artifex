@@ -88,7 +88,7 @@
     "cancellationRequested": {
       "type": "boolean"
     },
-    "mediaType": {"enum": ["image", "video"]},
+    "mediaType": {"enum": ["image", "video", "audio"]},
     "backgroundRepair": {
       "type": "object",
       "required": ["clipId", "timelineId"],
@@ -123,6 +123,23 @@
       "properties": {
         "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "replacesAssetId": {"type": "string", "format": "uuid"},
+        "audio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sampleRate", "sampleCount", "channels", "codec", "locale", "voiceId", "waveform"],
+          "properties": {
+            "sampleRate": {"type": "integer", "minimum": 8000, "maximum": 48000},
+            "sampleCount": {"type": "integer", "minimum": 1},
+            "channels": {"const": 1},
+            "codec": {"const": "pcm_s16le"},
+            "locale": {"const": "pt-BR"},
+            "voiceId": {"enum": ["daniel", "maria"]},
+            "waveform": {
+              "type": "array", "minItems": 96, "maxItems": 96,
+              "items": {"type": "number", "minimum": 0, "maximum": 1}
+            }
+          }
+        },
         "backgroundRepair": {
           "type": "object",
           "required": ["clipId", "timelineId", "sourceSha256", "frames", "audioTracks"],

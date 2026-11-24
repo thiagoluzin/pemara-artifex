@@ -116,7 +116,7 @@ class CodexBridge:
         self.timeline_agent = timeline_agent
         self.mcp = (
             ArtifexMcp(generation.mcp_token, port)
-            if generation and (generation.enabled or timeline_agent)
+            if generation and (generation.mcp_enabled or timeline_agent)
             else None
         )
         self.server: AppServer | None = None
@@ -540,10 +540,12 @@ def _turn_text(payload: TurnRequest) -> str:
             "Relate as operações realmente aplicadas e os pedidos visuais ainda pendentes. "
             "Aplique apenas a mudança solicitada. Informe a revisão devolvida pelo último tool."
         )
-    if payload.generation or payload.videoGeneration:
+    if payload.generation or payload.videoGeneration or payload.audioGeneration:
         media = (
             "um vídeo H3 local com verificação automática"
             if payload.videoGeneration
+            else "uma narração em português brasileiro com texto e voz já confirmados localmente"
+            if payload.audioGeneration
             else "uma imagem local com o gerador e o perfil autorizados pelo usuário"
         )
         if payload.videoGeneration and payload.videoGeneration.retakeRequested:

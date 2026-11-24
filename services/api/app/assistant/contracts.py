@@ -14,9 +14,11 @@ from pydantic import (
 from app.generation.contracts import (
     AuthorizedCinema,
     AuthorizedImage,
+    AuthorizedNarration,
     CinemaRequest,
     GenerationRequest,
     LocalGeneration,
+    NarrationRequest,
 )
 from app.timeline.contracts import TimelineApproval
 
@@ -45,6 +47,7 @@ class TurnRequest(BaseModel):
     preferences: Preferences = Field(default_factory=Preferences)
     generation: AuthorizedImage | None = None
     videoGeneration: AuthorizedCinema | None = None
+    audioGeneration: AuthorizedNarration | None = None
     timelineEdit: TimelineApproval | None = None
 
     @model_validator(mode="after")
@@ -73,9 +76,18 @@ class TurnRequest(BaseModel):
             raise ValueError(
                 "O Cinema precisa de dois quadros distintos do mesmo plano fixo"
             )
+        if self.audioGeneration and (
+            self.module != "sonus" or self.preferences.durationSeconds is not None
+        ):
+            raise ValueError("O perfil de narração usa a duração natural do texto")
         return self
 
     def generation_request(self) -> LocalGeneration | None:
+        if self.audioGeneration is not None:
+            return NarrationRequest(
+                requestId=self.requestId,
+                **self.audioGeneration.model_dump(exclude={"userApproval"}),
+            )
         if self.videoGeneration is not None:
             return CinemaRequest(
                 requestId=self.requestId,

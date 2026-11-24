@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     StrictBool,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -17,6 +18,9 @@ Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{1,99}$"
 BACKGROUND_ENGINE_ID = "artifex_cinema_compositor"
 BACKGROUND_PROFILE_ID = "cinema_background_repair_v1"
 AUTOMATIC_BACKGROUND_PROFILE_ID = "cinema_background_automatic_v1"
+SONUS_ENGINE_ID = "windows_speech"
+SONUS_PROFILE_ID = "sonus_narration_ptbr_v1"
+SONUS_TEXT_LIMIT = 600
 
 
 class StrictModel(BaseModel):
@@ -156,7 +160,35 @@ class AutomaticBackgroundRequest(StrictModel):
     automaticRetakes: Literal[0] = 0
 
 
-LocalGeneration = GenerationRequest | CinemaRequest | AutomaticBackgroundRequest
+class NarrationConsent(StrictModel):
+    projectId: UUID4
+    profileId: Literal["sonus_narration_ptbr_v1"] = SONUS_PROFILE_ID
+    voiceId: Literal["daniel", "maria"]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=SONUS_TEXT_LIMIT)]
+    rate: Annotated[float, Field(strict=True, ge=0.75, le=1.25)] = 1.0
+
+
+class AuthorizedNarration(NarrationConsent):
+    userApproval: Literal[True]
+
+    @field_validator("userApproval", mode="before")
+    @classmethod
+    def confirm_approval(cls, value: object) -> object:
+        if value is not True:
+            raise ValueError("A narração exige autorização explícita do usuário.")
+        return value
+
+
+class NarrationRequest(NarrationConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["audio"] = "audio"
+    intent: Literal["narration"] = "narration"
+
+
+LocalGeneration = (
+    GenerationRequest | CinemaRequest | AutomaticBackgroundRequest | NarrationRequest
+)
 
 
 def generation_payload(request: LocalGeneration) -> dict:

@@ -33,7 +33,7 @@ TOOLS = {
     ),
     "artifex_list_profiles": (
         EmptyInput,
-        "Apresenta o perfil versionado do primeiro fluxo local.",
+        "Apresenta os perfis versionados de geração local do ARTIFEX.",
     ),
     "artifex_get_project": (
         AuthorizationInput,
@@ -41,7 +41,7 @@ TOOLS = {
     ),
     "artifex_create_generation_request": (
         AuthorizationInput,
-        "Enfileira a mídia local autorizada na mensagem. Usa o prompt, projeto, referências e limite de tentativas fixados pelo host. Retorna o jobId real.",
+        "Enfileira a mídia local autorizada na mensagem. Usa o conteúdo, projeto, perfil e limites fixados pelo host. Retorna o jobId real.",
     ),
     "artifex_get_job_status": (
         JobInput,

@@ -29,8 +29,10 @@ from .cinema_run import (
 )
 from .live_preview import LivePreview
 from .comfy import ComfyClient, ComfyError, Runtime
-from .contracts import BACKGROUND_ENGINE_ID
+from .contracts import BACKGROUND_ENGINE_ID, SONUS_ENGINE_ID
 from .jobs import ACTIVE, QUEUED, Jobs, prompt_identity
+from .sonus_profile import SonusRegistry
+from .sonus_run import SonusRun
 from .registry import (
     PROFILES,
     QWEN,
@@ -46,6 +48,7 @@ from .registry import (
 )
 
 RECONCILE_SECONDS = 120
+MEDIA_ORDER = ("image", "video", "audio")
 
 
 def gpu_free_mib(index: int) -> int | None:
@@ -79,6 +82,7 @@ class Worker:
         *,
         cinema_client: ComfyClient | None = None,
         cinema_encoder: str = "h264_nvenc",
+        sonus_registry: SonusRegistry | None = None,
     ):
         self.database = database
         self.client = client
@@ -93,6 +97,7 @@ class Worker:
         self.live = LivePreview()
         self.cinema_registry = cinema_profile.CinemaRegistry(cinema_client)
         self.cinema = CinemaRun(database, cinema_client, encoder=cinema_encoder)
+        self.sonus = SonusRun(database, sonus_registry or SonusRegistry())
 
     @contextmanager
     def lease(self):
@@ -132,13 +137,16 @@ class Worker:
                     "video",
                     engine_id=None if self.cinema.client else BACKGROUND_ENGINE_ID,
                 ),
+                self.jobs.next("audio", engine_id=SONUS_ENGINE_ID),
             )
             if row is not None
         )
         job = next((row for row in choices if row["status"] in ACTIVE), None)
         if job is None and choices:
+            start = MEDIA_ORDER.index(self._last_kind) + 1
+            order = MEDIA_ORDER[start:] + MEDIA_ORDER[:start]
             job = next(
-                (row for row in choices if row["media_type"] != self._last_kind),
+                (row for kind in order for row in choices if row["media_type"] == kind),
                 choices[0],
             )
         if monotonic() - self._last_beat >= 4:
@@ -148,6 +156,10 @@ class Worker:
             self.live.close()
             return
         self._last_kind = job["media_type"]
+        if job["media_type"] == "audio":
+            self.live.close()
+            self.sonus.run(job, self.id)
+            return
         if job["media_type"] == "video" and initial_candidate(job):
             if job["status"] in QUEUED and not self.jobs.dispatch(job["id"], self.id):
                 return

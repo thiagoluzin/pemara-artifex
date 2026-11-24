@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from time import time
@@ -82,6 +83,7 @@ class Assets:
         size: int,
         *,
         job_id: str | None = None,
+        finalize: Callable[[sqlite3.Connection, dict], None] | None = None,
     ) -> dict:
         digest = fingerprint(
             "asset.upload",
@@ -151,6 +153,8 @@ class Assets:
                     now,
                 )
                 save_receipt(conn, request_id, digest, result, now)
+                if finalize:
+                    finalize(conn, result)
                 # Publica fonte e miniatura juntas antes do commit da linha de catálogo.
                 os.rename(stage.directory, destination)
             except FileExistsError as exc:
