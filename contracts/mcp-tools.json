@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Ferramentas planejadas para criação e edição via Codex. A Fase 03 publica o recorte de geração de imagem. O host autoriza efeitos por turno.",
+  "description": "Ferramentas de criação e edição via Codex. As entradas com phaseAvailable estão ligadas ao MCP do ARTIFEX. O host autoriza efeitos por turno.",
   "tools": [
     {
       "name": "artifex_list_projects",
@@ -58,12 +58,20 @@
       "approvalRequired": false
     },
     {
+      "name": "artifex_get_timeline_context",
+      "phaseAvailable": 4,
+      "sideEffect": "none",
+      "approvalRequired": true
+    },
+    {
       "name": "artifex_propose_timeline_edit",
+      "phaseAvailable": 4,
       "sideEffect": "draft_only",
-      "approvalRequired": false
+      "approvalRequired": true
     },
     {
       "name": "artifex_apply_timeline_edit",
+      "phaseAvailable": 4,
       "sideEffect": "timeline_revision",
       "approvalRequired": true
     }

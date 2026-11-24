@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**24/11/2026. Fase 04 implementada e validada localmente.** Cinema tem versões de takes, comparação de vídeo, personagens e marcações. A timeline grava cortes e recupera revisões. O teste com App Server simulado aplicou um corte e exportou um MP4 real com áudio. [Evidências](fase_04.md)
+
 **24/11/2026. Fase 03 concluída com teste real.** Um pedido em Imago passou pelo Codex, pelo MCP do ARTIFEX e pela fila do ComfyUI dedicado. O job entregou uma imagem H3 de 2560 × 1440 na Biblioteca, com recibo, SHA-256 e workflow conferidos. [Evidências](fase_03.md)
 
 A próxima etapa do roadmap é a [Fase 04](../prompts/FASE_04_CINEMA.md), que cobre Cinema, a timeline e o fluxo de continuação e edição.

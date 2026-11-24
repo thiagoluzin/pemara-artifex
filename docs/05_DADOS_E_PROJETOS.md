@@ -65,6 +65,8 @@ Use SQLite WAL + foreign keys + transações. `schema_migrations` versionado. `r
 
 As migrações 1 e 2 preparam e versionam o banco próprio do ARTIFEX. A revisão do projeto cobre alterações na estrutura e importações. O histórico usa `audit_events` e guarda o antes e o depois dos campos editados e a mudança de posição quando aplicável. Arquivar preserva os registros e permite restaurar. O identificador de aplicação do SQLite protege contra a abertura de bancos alheios com o mesmo nome.
 
+A migração 4 guarda os estados completos da montagem em `timeline_revisions`, vinculados ao mesmo projeto. Os clipes guardam `assetId`, posição, início e fim exclusivo em quadros da montagem. Uma revisão recuperada volta como nova revisão. As versões de take preservam a mídia e os parâmetros associados ao recibo. Aprovações e marcadores exigem o SHA-256 exato. O backup inclui personagens, versões, marcações e revisões da montagem junto aos originais.
+
 ## Backup/export
 
 Exportar projeto como manifesto + mídia + checksums, sem copiar pesos. Restore com verificação de hash, sem modificar projeto existente (importar como ID novo ou merge explícito). Validar espaço disponível antes de iniciar.

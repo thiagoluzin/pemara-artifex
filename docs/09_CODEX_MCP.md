@@ -43,6 +43,7 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 | `artifex_propose_revision` | escrita de rascunho | Sugere retake/diff, não aprova |
 | `artifex_create_generation_request` | solicitação controlada | Requer autorização host/usuário e preflight GPU |
 | `artifex_get_job_status` | leitura | Retorna estado real |
+| `artifex_get_timeline_context` | leitura | Retorna revisão, clipe, mídia e take selecionados no turno autorizado |
 | `artifex_propose_timeline_edit` | escrita de rascunho | Registra as operações sobre uma versão da timeline |
 | `artifex_apply_timeline_edit` | revisão não destrutiva | Aplica o pedido autorizado na revisão esperada e retorna a nova revisão |
 
@@ -77,6 +78,12 @@ A Home em Imago oferece **Autorizar uma imagem local** e escolha do projeto. A A
 A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
 
 O worker independente publica o estado registrado da fila e o recibo. O job aparece na conversa e em **Projetos → Gerações**. O botão de cancelar a geração opera sobre o job identificado.
+
+## Edição da montagem na Fase 04
+
+Em **Projetos → Continuação e edição**, o usuário seleciona um clipe e autoriza uma alteração na revisão exibida. O App Server recebe o pedido e a autorização. O MCP consulta o contexto, valida a proposta e aplica a mudança tipada. O servidor limita o escopo ao clipe selecionado na sua faixa e compara a revisão esperada durante a aplicação. Chamadas repetidas devolvem a mesma revisão. A interface consulta o resultado persistido e abre a prévia do clipe com a versão anterior disponível ao lado.
+
+O modo de continuação usa o H3 local quando o catálogo informa que o runtime de vídeo está disponível. O projeto e as duas referências são escolhidos no ARTIFEX. A autorização vale para uma geração sem retake automático nesse painel. Um resultado concluído pode ser vinculado ao take como nova versão, com os originais e o recibo preservados.
 
 ## Uso real esperado
 

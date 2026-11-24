@@ -1,0 +1,300 @@
+{
+  "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+  "authoredWith": "App Server fixture",
+  "earlierRevision": {
+    "id": "f98b96e2-28ce-4f69-b431-638109e074fe",
+    "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+    "width": 1088,
+    "height": 608,
+    "fps": 24.0,
+    "revision": 2,
+    "tracks": [
+      {
+        "id": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "kind": "video",
+        "name": "Vídeo"
+      },
+      {
+        "id": "c98b7880-fb03-43d2-b4d6-71f2b7e3eed4",
+        "kind": "voice",
+        "name": "Voz"
+      },
+      {
+        "id": "ef43be2f-7835-4db4-a370-66e5d0b3b62f",
+        "kind": "music",
+        "name": "Música"
+      },
+      {
+        "id": "ee57889b-48f9-49c9-b024-75c00f5f195c",
+        "kind": "sfx",
+        "name": "Efeitos"
+      }
+    ],
+    "clips": [
+      {
+        "id": "096f9ffa-17cd-4d99-99a0-b70a9cc05520",
+        "assetId": "1ab5d821-888b-4f2b-b95b-e72327b2b816",
+        "takeVersionId": null,
+        "trackId": "ef43be2f-7835-4db4-a370-66e5d0b3b62f",
+        "startFrame": 0,
+        "sourceInFrame": 0,
+        "sourceOutFrame": 48,
+        "volume": 1.0
+      },
+      {
+        "id": "a3454d42-de61-4f9d-8652-353aa75bc5fe",
+        "assetId": "ce6088e4-b6fc-4acb-8dc0-a180005d44a9",
+        "takeVersionId": null,
+        "trackId": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "startFrame": 0,
+        "sourceInFrame": 0,
+        "sourceOutFrame": 48,
+        "volume": 1.0
+      },
+      {
+        "id": "9248edb4-f5cc-4609-a0cb-074eac5627d0",
+        "assetId": "6695ccbd-f04f-4d5c-af95-32ed528f5c3b",
+        "takeVersionId": null,
+        "trackId": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "startFrame": 48,
+        "sourceInFrame": 0,
+        "sourceOutFrame": 124,
+        "volume": 1.0
+      }
+    ],
+    "durationFrames": 172,
+    "assets": [
+      {
+        "id": "1ab5d821-888b-4f2b-b95b-e72327b2b816",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "audio",
+        "filename": "Tom de teste.wav",
+        "sha256": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee",
+        "sizeBytes": 192044,
+        "mime": "audio/wav",
+        "createdAt": "2026-11-24T14:43:35.947528Z",
+        "width": null,
+        "height": null,
+        "durationSeconds": 2.0,
+        "previewUrl": "/v1/assets/1ab5d821-888b-4f2b-b95b-e72327b2b816/preview",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "ce6088e4-b6fc-4acb-8dc0-a180005d44a9",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "image",
+        "filename": "Abertura H3.png",
+        "sha256": "fc51389ed38b79920aed26cdd5d306310cbf0374009dee7bb0ef6468b0c4946a",
+        "sizeBytes": 4230315,
+        "mime": "image/png",
+        "createdAt": "2026-11-24T14:43:35.376596Z",
+        "width": 2560,
+        "height": 1440,
+        "durationSeconds": null,
+        "previewUrl": "/v1/assets/ce6088e4-b6fc-4acb-8dc0-a180005d44a9/preview",
+        "thumbnailUrl": "/v1/assets/ce6088e4-b6fc-4acb-8dc0-a180005d44a9/thumbnail"
+      },
+      {
+        "id": "6695ccbd-f04f-4d5c-af95-32ed528f5c3b",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "video",
+        "filename": "Take H3 revisado.mp4",
+        "sha256": "3e8c3ba94c406d5975301f9e8b0273f887ebdb5f2ab09f480d279e44c52027d5",
+        "sizeBytes": 409808,
+        "mime": "video/mp4",
+        "createdAt": "2026-11-24T14:43:35.579088Z",
+        "width": 1088,
+        "height": 608,
+        "durationSeconds": 5.166667,
+        "previewUrl": "/v1/assets/6695ccbd-f04f-4d5c-af95-32ed528f5c3b/preview",
+        "thumbnailUrl": "/v1/assets/6695ccbd-f04f-4d5c-af95-32ed528f5c3b/thumbnail"
+      }
+    ]
+  },
+  "editedRevision": {
+    "id": "f98b96e2-28ce-4f69-b431-638109e074fe",
+    "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+    "width": 1088,
+    "height": 608,
+    "fps": 24.0,
+    "revision": 3,
+    "tracks": [
+      {
+        "id": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "kind": "video",
+        "name": "Vídeo"
+      },
+      {
+        "id": "c98b7880-fb03-43d2-b4d6-71f2b7e3eed4",
+        "kind": "voice",
+        "name": "Voz"
+      },
+      {
+        "id": "ef43be2f-7835-4db4-a370-66e5d0b3b62f",
+        "kind": "music",
+        "name": "Música"
+      },
+      {
+        "id": "ee57889b-48f9-49c9-b024-75c00f5f195c",
+        "kind": "sfx",
+        "name": "Efeitos"
+      }
+    ],
+    "clips": [
+      {
+        "id": "096f9ffa-17cd-4d99-99a0-b70a9cc05520",
+        "trackId": "ef43be2f-7835-4db4-a370-66e5d0b3b62f",
+        "assetId": "1ab5d821-888b-4f2b-b95b-e72327b2b816",
+        "takeVersionId": null,
+        "startFrame": 0,
+        "sourceInFrame": 0,
+        "sourceOutFrame": 48,
+        "volume": 1.0
+      },
+      {
+        "id": "a3454d42-de61-4f9d-8652-353aa75bc5fe",
+        "trackId": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "assetId": "ce6088e4-b6fc-4acb-8dc0-a180005d44a9",
+        "takeVersionId": null,
+        "startFrame": 0,
+        "sourceInFrame": 0,
+        "sourceOutFrame": 48,
+        "volume": 1.0
+      },
+      {
+        "id": "9248edb4-f5cc-4609-a0cb-074eac5627d0",
+        "trackId": "861c474b-ce66-46dd-97f3-392c38e35156",
+        "assetId": "6695ccbd-f04f-4d5c-af95-32ed528f5c3b",
+        "takeVersionId": null,
+        "startFrame": 48,
+        "sourceInFrame": 24,
+        "sourceOutFrame": 124,
+        "volume": 1.0
+      }
+    ],
+    "durationFrames": 148,
+    "assets": [
+      {
+        "id": "1ab5d821-888b-4f2b-b95b-e72327b2b816",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "audio",
+        "filename": "Tom de teste.wav",
+        "sha256": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee",
+        "sizeBytes": 192044,
+        "mime": "audio/wav",
+        "createdAt": "2026-11-24T14:43:35.947528Z",
+        "width": null,
+        "height": null,
+        "durationSeconds": 2.0,
+        "previewUrl": "/v1/assets/1ab5d821-888b-4f2b-b95b-e72327b2b816/preview",
+        "thumbnailUrl": null
+      },
+      {
+        "id": "ce6088e4-b6fc-4acb-8dc0-a180005d44a9",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "image",
+        "filename": "Abertura H3.png",
+        "sha256": "fc51389ed38b79920aed26cdd5d306310cbf0374009dee7bb0ef6468b0c4946a",
+        "sizeBytes": 4230315,
+        "mime": "image/png",
+        "createdAt": "2026-11-24T14:43:35.376596Z",
+        "width": 2560,
+        "height": 1440,
+        "durationSeconds": null,
+        "previewUrl": "/v1/assets/ce6088e4-b6fc-4acb-8dc0-a180005d44a9/preview",
+        "thumbnailUrl": "/v1/assets/ce6088e4-b6fc-4acb-8dc0-a180005d44a9/thumbnail"
+      },
+      {
+        "id": "6695ccbd-f04f-4d5c-af95-32ed528f5c3b",
+        "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+        "kind": "video",
+        "filename": "Take H3 revisado.mp4",
+        "sha256": "3e8c3ba94c406d5975301f9e8b0273f887ebdb5f2ab09f480d279e44c52027d5",
+        "sizeBytes": 409808,
+        "mime": "video/mp4",
+        "createdAt": "2026-11-24T14:43:35.579088Z",
+        "width": 1088,
+        "height": 608,
+        "durationSeconds": 5.166667,
+        "previewUrl": "/v1/assets/6695ccbd-f04f-4d5c-af95-32ed528f5c3b/preview",
+        "thumbnailUrl": "/v1/assets/6695ccbd-f04f-4d5c-af95-32ed528f5c3b/thumbnail"
+      }
+    ]
+  },
+  "export": {
+    "id": "b55e47eb-dc4a-4672-b028-400399a9473e",
+    "revision": 3,
+    "contentKind": "live_action",
+    "status": "COMPLETED",
+    "cancelRequested": false,
+    "error": null,
+    "receipt": {
+      "sha256": "ecfc402256bdff5bff0eba556802fd7dfbde3b6c8ebb737865c1e88381cb8845",
+      "bytes": 315530,
+      "width": 1088,
+      "height": 608,
+      "fps": 24,
+      "frames": 148,
+      "durationSeconds": 6.166667,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "contentKind": "live_action",
+      "timelineId": "f98b96e2-28ce-4f69-b431-638109e074fe",
+      "revision": 3,
+      "sourceHashes": {
+        "1ab5d821-888b-4f2b-b95b-e72327b2b816": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee",
+        "ce6088e4-b6fc-4acb-8dc0-a180005d44a9": "fc51389ed38b79920aed26cdd5d306310cbf0374009dee7bb0ef6468b0c4946a",
+        "6695ccbd-f04f-4d5c-af95-32ed528f5c3b": "3e8c3ba94c406d5975301f9e8b0273f887ebdb5f2ab09f480d279e44c52027d5"
+      }
+    },
+    "previewUrl": "/v1/projects/6c3ff403-cc77-471a-849e-1ec9e9eafc02/timeline/exports/b55e47eb-dc4a-4672-b028-400399a9473e/media",
+    "createdAt": "2026-11-24T14:43:38.178447Z"
+  },
+  "sourceFiles": [
+    {
+      "filename": "Abertura H3.png",
+      "sha256": "fc51389ed38b79920aed26cdd5d306310cbf0374009dee7bb0ef6468b0c4946a"
+    },
+    {
+      "filename": "Take H3 revisado.mp4",
+      "sha256": "3e8c3ba94c406d5975301f9e8b0273f887ebdb5f2ab09f480d279e44c52027d5"
+    },
+    {
+      "filename": "Take H3 anterior.mp4",
+      "sha256": "337e2c7adc532646a04bfd27b2eeffdf21ca0c40e3253ceb6b1fde5e3de4ec80"
+    },
+    {
+      "filename": "Tom de teste.wav",
+      "sha256": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee"
+    }
+  ],
+  "earlierExport": {
+    "id": "ab7b960e-06fe-4dbc-95bc-7a65464ac939",
+    "revision": 2,
+    "contentKind": "live_action",
+    "status": "COMPLETED",
+    "cancelRequested": false,
+    "error": null,
+    "receipt": {
+      "sha256": "376ec15d7ebd8f59b1df0444a997114cf3f82012fd65378f38cbfd0019442686",
+      "bytes": 331324,
+      "width": 1088,
+      "height": 608,
+      "fps": 24,
+      "frames": 172,
+      "durationSeconds": 7.166667,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "contentKind": "live_action",
+      "timelineId": "f98b96e2-28ce-4f69-b431-638109e074fe",
+      "revision": 2,
+      "sourceHashes": {
+        "1ab5d821-888b-4f2b-b95b-e72327b2b816": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee",
+        "ce6088e4-b6fc-4acb-8dc0-a180005d44a9": "fc51389ed38b79920aed26cdd5d306310cbf0374009dee7bb0ef6468b0c4946a",
+        "6695ccbd-f04f-4d5c-af95-32ed528f5c3b": "3e8c3ba94c406d5975301f9e8b0273f887ebdb5f2ab09f480d279e44c52027d5"
+      }
+    },
+    "previewUrl": "/v1/projects/6c3ff403-cc77-471a-849e-1ec9e9eafc02/timeline/exports/ab7b960e-06fe-4dbc-95bc-7a65464ac939/media",
+    "createdAt": "2026-11-24T14:48:40.010631Z"
+  }
+}

@@ -37,11 +37,17 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/generations?projectId={id}` | Listar gerações do projeto | Estados da fila e recibos |
 | GET | `/v1/generations/{id}` | Estado do job | estados, progresso, ETA só se medido |
 | POST | `/v1/generations/{id}/cancel` | Cancelamento cooperativo | Só job pertencente ao app/owner |
-| POST | `/v1/takes/{id}/versions/{id}/reviews` | Aprovar/rejeitar | revisão explícita, motivo e histórico |
-| POST | `/v1/timelines` | Criar projeto de edição | versão e tracks |
-| PATCH | `/v1/timelines/{id}` | Aplicar edição não destrutiva | expectedRevision |
-| POST | `/v1/exports` | Render/encoder de media existente | ffprobe do resultado e hash |
-| GET | `/v1/exports/{id}` | Progresso/export | estado verificável |
+| GET | `/v1/projects/{id}/cinema` | Personagens, referências, versões e marcadores | escopo do projeto |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions` | Registrar versão | mídia e recibo vinculados ao projeto |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions/{versionId}/review` | Aprovar ou rejeitar | SHA-256 exato, motivo e histórico |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions/{versionId}/markers` | Marcar quadro | índice do quadro e SHA-256 |
+| GET | `/v1/projects/{id}/timeline?revision=N` | Consultar montagem atual ou histórica | ordem dos clipes e mídias originais |
+| POST | `/v1/projects/{id}/timeline` | Criar montagem a 24 fps | tamanho e quatro faixas persistidas |
+| PATCH | `/v1/projects/{id}/timeline` | Aplicar operações de edição | `expectedRevision` e `requestId` |
+| POST | `/v1/projects/{id}/timeline/restore` | Criar revisão a partir de uma anterior | histórico preservado |
+| POST | `/v1/projects/{id}/timeline/exports` | Enfileirar exportação de revisão | `revision` e `contentKind` obrigatórios |
+| GET | `/v1/projects/{id}/timeline/exports` | Estado de exportação e recibo | SHA-256, FPS, dimensões e duração |
+| GET | `/v1/projects/{id}/timeline/exports/{exportId}/media` | Prévia ou download do MP4 | arquivo local após conclusão |
 | POST | `/v1/agent/proposals` | Registrar proposta de agente | Nunca executar por default |
 | POST | `/v1/agent/proposals/{id}/approve` | Aprovar por usuário | ação confirmada |
 
