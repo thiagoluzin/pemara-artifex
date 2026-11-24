@@ -4,3 +4,4 @@ anyio>=4
 Pillow>=12
 numpy>=1.26,<3
 opencv-python-headless>=4.10,<5
+websockets>=15,<17

@@ -220,6 +220,37 @@ class Jobs:
     def wait(self, identifier: str, reason: str) -> None:
         self.transition(identifier, QUEUED, "WAITING_FOR_RESOURCES", reason)
 
+    def wait_for_memory(
+        self, identifier: str, free: int, required: int, ram: int, ram_required: int
+    ) -> None:
+        mib = 1024**2
+        memory = dict(
+            vramFreeMiB=free // mib,
+            vramRequiredMiB=required // mib,
+            ramFreeMiB=ram // mib,
+            ramRequiredMiB=ram_required // mib,
+        )
+        with self.database.transaction(write=True) as conn:
+            row = _require_job(conn, identifier)
+            if row["status"] not in QUEUED:
+                return
+            previous = json.loads(row["request_json"]).get("memory", {})
+            if not previous or any(
+                abs(value - previous.get(key, 0)) >= 64 for key, value in memory.items()
+            ):
+                conn.execute(
+                    "UPDATE jobs SET request_json=json_set(request_json,'$.memory',json(?)) WHERE id=?",
+                    (json.dumps(memory), identifier),
+                )
+            if row["stage"] != "INSUFFICIENT_RESOURCES":
+                _transition(
+                    conn,
+                    row,
+                    "WAITING_FOR_RESOURCES",
+                    "INSUFFICIENT_RESOURCES",
+                    utc_now(),
+                )
+
     def dispatch(self, identifier: str, worker_id: str) -> bool:
         with self.database.transaction(write=True) as conn:
             job = _require_job(conn, identifier)
@@ -268,9 +299,10 @@ class Jobs:
                 now,
             )
             if retry:
+                request.pop("live", None)
                 request.update(attempt=attempt + 1, correctionPrompt=correction)
                 conn.execute(
-                    "UPDATE jobs SET request_json=?, prompt_id=NULL, owner_json=NULL WHERE id=?",
+                    "UPDATE jobs SET request_json=?, progress=0, prompt_id=NULL, owner_json=NULL WHERE id=?",
                     (json.dumps(request), identifier),
                 )
                 _transition(conn, job, "QUEUED", "CINEMA_RETAKE_QUEUED", now)
@@ -367,6 +399,24 @@ class Jobs:
             )
             _transition(conn, row, "COMPLETED", stage, utc_now())
 
+    def update_live(self, identifier, prompt_id, steps, image):
+        with self.database.transaction(write=True) as conn:
+            row = _require_job(conn, identifier)
+            if row["status"] != "RUNNING" or row["prompt_id"] != prompt_id:
+                return
+            payload = json.loads(row["request_json"])
+            live = payload.setdefault("live", {})
+            progress = row["progress"] or 0
+            if steps:
+                live.update(step=steps[0], total=steps[1])
+                progress = max(progress, min(0.99, steps[0] / steps[1]))
+            if image:
+                live["preview"] = image
+            conn.execute(
+                "UPDATE jobs SET progress=?,request_json=? WHERE id=?",
+                (progress, json.dumps(payload), identifier),
+            )
+
     def background_progress(
         self, identifier: str, progress: float, worker_id: str, pid: int
     ) -> bool:
@@ -459,6 +509,11 @@ def _transition(
         if error
         else None
     )
+    if status in {"COMPLETED", "FAILED", "CANCELED", "INTERRUPTED"}:
+        conn.execute(
+            "UPDATE jobs SET request_json=json_remove(request_json,'$.live') WHERE id=?",
+            (row["id"],),
+        )
     conn.execute(
         "UPDATE jobs SET status=?, stage=?, error_json=?, updated_at=?, finished_at=? WHERE id=?",
         (
@@ -493,6 +548,16 @@ def job_view(row: sqlite3.Row) -> dict:
         "status": row["status"],
         "stage": row["stage"],
         "progress": row["progress"],
+        **(
+            {"memory": request["memory"]}
+            if row["stage"] == "INSUFFICIENT_RESOURCES" and "memory" in request
+            else {}
+        ),
+        **(
+            {"live": request["live"]}
+            if row["status"] in ACTIVE and "live" in request
+            else {}
+        ),
         "engineId": row["engine_id"],
         "selectionReason": selection.get("selectionReason"),
         "profileId": selection.get("profileId"),

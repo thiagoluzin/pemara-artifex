@@ -544,7 +544,7 @@ def _turn_text(payload: TurnRequest) -> str:
         media = (
             "um vídeo H3 local com verificação automática"
             if payload.videoGeneration
-            else "uma imagem H3 local"
+            else "uma imagem local com o gerador e o perfil autorizados pelo usuário"
         )
         if payload.videoGeneration and payload.videoGeneration.retakeRequested:
             media = "um novo take H3 local para revisão visual do vídeo selecionado"

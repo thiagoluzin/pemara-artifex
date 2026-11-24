@@ -59,6 +59,7 @@ async def capabilities(request: Request, response: Response) -> dict:
             )
             engines = [
                 await run_in_threadpool(service.registry.check),
+                await run_in_threadpool(service.qwen.check),
                 await run_in_threadpool(service.cinema.check),
             ]
         else:

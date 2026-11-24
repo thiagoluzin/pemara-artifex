@@ -12,7 +12,7 @@ from app.generation.cinema_profile import (
     PROFILE as VIDEO_PROFILE,
 )
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
-from app.generation.registry import ENGINE_ID, PROFILE
+from app.generation.registry import ENGINE_ID, PROFILES, QWEN
 from app.routes.local_access import WorkspaceRoute
 from app.timeline.assistant import TIMELINE_TOOLS
 from app.workspace.errors import WorkspaceError
@@ -28,7 +28,7 @@ def list_engines(
     service = request.app.state.generation
     items = []
     if mediaType in (None, "image"):
-        items.append(service.registry.check())
+        items.extend((service.registry.check(), service.qwen.check()))
     if mediaType in (None, "video"):
         items.append(service.cinema.check())
     return {"items": items}
@@ -38,6 +38,8 @@ def list_engines(
 def get_engine(request: Request, engine_id: str) -> dict:
     if engine_id == VIDEO_ENGINE:
         return request.app.state.generation.cinema.check()
+    if engine_id == QWEN:
+        return request.app.state.generation.qwen.check()
     if engine_id != ENGINE_ID:
         raise WorkspaceError(
             404, "ENGINE_NOT_FOUND", "Motor indisponível no catálogo do ARTIFEX."
@@ -49,7 +51,9 @@ def get_engine(request: Request, engine_id: str) -> dict:
 def list_profiles(request: Request, engineId: str | None = None) -> dict:
     service = request.app.state.generation
     items = (
-        [PROFILE] if engineId in (None, ENGINE_ID) and service.registry.client else []
+        [p for p in PROFILES.values() if engineId in (None, p["engineId"])]
+        if service.registry.client
+        else []
     )
     if engineId in (None, VIDEO_ENGINE) and service.cinema.client:
         items.append(VIDEO_PROFILE)

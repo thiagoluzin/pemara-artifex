@@ -39,7 +39,7 @@ from .contracts import (
     generation_payload,
 )
 from .jobs import Jobs
-from .registry import PROFILE, EngineRegistry, LoraIndex
+from .registry import PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
 
 
 class GenerationService:
@@ -52,6 +52,7 @@ class GenerationService:
         self.database = database
         self.jobs = Jobs(database)
         self.registry = registry
+        self.qwen = EngineRegistry(registry.client, QWEN)
         self.cinema = cinema or CinemaRegistry(None)
         self.enabled = registry.client is not None or self.cinema.client is not None
         self.loras = LoraIndex(registry.client.root if registry.client else None)
@@ -60,15 +61,39 @@ class GenerationService:
         self._approval: LocalGeneration | None = None
 
     def availability(self) -> dict:
-        manifest = self.registry.check()
-        if manifest["status"] != "available":
-            return {"status": "unavailable", "reason": manifest["reasons"][0]}
-        if not self.jobs.worker_ready():
-            return {"status": "unavailable", "reason": "GENERATION_WORKER_UNAVAILABLE"}
+        engines = [self.registry.check(), self.qwen.check()]
+        ready = self.jobs.worker_ready()
+        profiles = [
+            p
+            for p in PROFILES.values()
+            if ready
+            and any(
+                e["id"] == p["engineId"] and e["status"] == "available" for e in engines
+            )
+        ]
+        default = next(
+            (p for p in profiles if p["id"] == PROFILE["id"]),
+            next(iter(profiles), None),
+        )
         return {
-            "status": "available",
-            "reason": "LOCAL_IMAGE_READY",
-            "profile": PROFILE,
+            "status": "available" if default else "unavailable",
+            "reason": "LOCAL_IMAGE_READY"
+            if default
+            else (
+                "GENERATION_WORKER_UNAVAILABLE"
+                if not ready
+                else engines[0]["reasons"][0]
+            ),
+            "profiles": profiles,
+            "imageEngines": [
+                {
+                    "id": e["id"],
+                    "name": e["displayName"],
+                    "available": ready and e["status"] == "available",
+                }
+                for e in engines
+            ],
+            **({"profile": default} if default else {}),
         }
 
     def cinema_availability(self) -> dict:
@@ -95,7 +120,8 @@ class GenerationService:
 
     def _select(self, request: LocalGeneration) -> dict:
         if not isinstance(request, CinemaRequest):
-            return self.registry.select(request)
+            engine = PROFILES.get(request.profileId, {}).get("engineId")
+            return (self.qwen if engine == QWEN else self.registry).select(request)
         if self.cinema.client is None:
             raise WorkspaceError(
                 409,
@@ -193,9 +219,11 @@ class GenerationService:
 
     def tool(self, name: str, arguments: AuthorizationInput | JobInput | None) -> dict:
         if name == "artifex_list_engines":
-            return {"items": [self.registry.check(), self.cinema.check()]}
+            return {
+                "items": [self.registry.check(), self.qwen.check(), self.cinema.check()]
+            }
         if name == "artifex_list_profiles":
-            profiles = [PROFILE] if self.registry.client else []
+            profiles = list(PROFILES.values()) if self.registry.client else []
             if self.cinema.client:
                 profiles.append(CINEMA_PROFILE)
                 if self.cinema.check(guided=True)["status"] == "available":

@@ -172,7 +172,10 @@ def _node(name):
         if item["class_type"] == name
         for key in item["inputs"]
     }
+    if name == "ImageScale":
+        keys = {"image", "width", "height", "crop", "upscale_method"}
     options = {
+        "upscale_method": ["lanczos"],
         "unet_name": [MODEL],
         "clip_name": [ENCODER],
         "vae_name": [VAE],

@@ -38,6 +38,26 @@
         "INTERRUPTED"
       ]
     },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vramFreeMiB", "vramRequiredMiB", "ramFreeMiB", "ramRequiredMiB"],
+      "properties": {
+        "vramFreeMiB": {"type": "integer", "minimum": 0},
+        "vramRequiredMiB": {"type": "integer", "minimum": 0},
+        "ramFreeMiB": {"type": "integer", "minimum": 0},
+        "ramRequiredMiB": {"type": "integer", "minimum": 0}
+      }
+    },
+    "live": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {"type": "integer", "minimum": 0},
+        "total": {"type": "integer", "minimum": 1},
+        "preview": {"type": "string", "pattern": "^data:image/jpeg;base64,"}
+      }
+    },
     "progress": {
       "type": "number",
       "minimum": 0,

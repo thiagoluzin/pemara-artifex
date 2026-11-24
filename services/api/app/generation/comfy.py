@@ -155,7 +155,10 @@ class ComfyClient:
                 "prompt_id": job_id,
                 "client_id": job_id,
                 "prompt": graph,
-                "extra_data": {"artifex_job_id": job_id},
+                "extra_data": {
+                    "artifex_job_id": job_id,
+                    "preview_method": "latent2rgb",
+                },
             },
         )
         if response.get("prompt_id") != job_id or response.get("node_errors"):

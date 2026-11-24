@@ -29,42 +29,86 @@ MODEL_REFS = [MODEL, ENCODER, VAE]
 WIDTH, HEIGHT = 2560, 1440
 VRAM_MIN = 28 * 1024**3
 RAM_MIN = 32 * 1024**3
+# Qwen uses a smaller denoiser and encoder. Budget all three weights plus activation headroom.
+QWEN_VRAM_MIN = 22 * 1024**3
 
-PROFILE = {
-    "id": PROFILE_ID,
-    "version": 1,
-    "engineId": ENGINE_ID,
-    "name": "H3 Image 2560 × 1440",
-    "qualityTier": "high",
-    "aspectRatio": "16:9",
-    "width": WIDTH,
-    "height": HEIGHT,
-    "steps": 6,
-    "resize": "none",
-    "supportsLora": False,
-    "maxReferences": 0,
+QWEN = "qwen_image_21"
+QWEN_FILES = (
+    ("diffusion_models", "qwen_image_2.1_int8_convrot.safetensors", 7256783064),
+    ("text_encoders", "qwen3vl_8b_int8_convrot.safetensors", 9350798360),
+    ("vae", "qwen_image_2.1_vae_bf16.safetensors", 675509688),
+)
+ENGINE_NAMES = {ENGINE_ID: "MiniMax H3 Image", QWEN: "Qwen-Image 2.1"}
+SIZES = {
+    "720p": (1280, 720),
+    "1080p": (1920, 1080),
+    "2K": (2560, 1440),
+    "4K": (3840, 2160),
 }
 
 
-def workflow(prompt: str, seed: int, job_id: str) -> dict:
-    return {
+def image_profiles():
+    profiles = {}
+    for engine, name in ENGINE_NAMES.items():
+        for tier, size in SIZES.items():
+            for ratio in ("16:9", "9:16"):
+                horizontal = ratio == "16:9"
+                width, height = size if horizontal else size[::-1]
+                native = (WIDTH, HEIGHT) if engine == ENGINE_ID else (2048, 1152)
+                nw, nh = native if horizontal else native[::-1]
+                key = f"{engine}_{tier.lower()}_{'landscape' if horizontal else 'portrait'}_v1"
+                if engine == ENGINE_ID and tier == "2K" and horizontal:
+                    key = PROFILE_ID
+                profiles[key] = dict(
+                    version=1,
+                    qualityTier="high",
+                    supportsLora=False,
+                    maxReferences=0,
+                    id=key,
+                    engineId=engine,
+                    name=f"{name} {width} × {height}",
+                    width=width,
+                    height=height,
+                    aspectRatio=ratio,
+                    tier=tier,
+                    nativeWidth=nw,
+                    nativeHeight=nh,
+                    steps=6 if engine == ENGINE_ID else 40,
+                    resize="none" if width == nw else "lanczos",
+                )
+    return profiles
+
+
+PROFILES = image_profiles()
+PROFILE = PROFILES[PROFILE_ID]
+
+
+def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID) -> dict:
+    profile = PROFILES[profile_id]
+    qwen = profile["engineId"] == QWEN
+    files = QWEN_FILES if qwen else MODEL_FILES
+    graph = {
         "1": {
             "class_type": "UNETLoader",
-            "inputs": {"unet_name": MODEL, "weight_dtype": "default"},
+            "inputs": {"unet_name": files[0][1], "weight_dtype": "default"},
         },
         "2": {
             "class_type": "CLIPLoader",
-            "inputs": {"clip_name": ENCODER, "type": "minimax", "device": "default"},
+            "inputs": {
+                "clip_name": files[1][1],
+                "type": "qwen_image" if qwen else "minimax",
+                "device": "default",
+            },
         },
-        "3": {"class_type": "VAELoader", "inputs": {"vae_name": VAE}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": files[2][1]}},
         "4": {
             "class_type": "MiniMaxH3ImageConditioning",
             "inputs": {
                 "clip": ["2", 0],
                 "vae": ["3", 0],
                 "prompt": prompt,
-                "width": WIDTH,
-                "height": HEIGHT,
+                "width": profile["nativeWidth"],
+                "height": profile["nativeHeight"],
             },
         },
         "5": {
@@ -75,7 +119,7 @@ def workflow(prompt: str, seed: int, job_id: str) -> dict:
                 "negative": ["4", 0],
                 "latent_image": ["4", 1],
                 "seed": seed,
-                "steps": PROFILE["steps"],
+                "steps": profile["steps"],
                 "cfg": 1.0,
                 "sampler_name": "euler",
                 "scheduler": "simple",
@@ -94,6 +138,40 @@ def workflow(prompt: str, seed: int, job_id: str) -> dict:
             },
         },
     }
+
+    if qwen:
+        graph["4"] = {
+            "class_type": "TextEncodeQwenImage21",
+            "inputs": {
+                "clip": ["2", 0],
+                "prompt": prompt,
+                "negative_prompt": "",
+                "resolution": 0,
+                "images": {},
+            },
+        }
+        graph["8"] = {
+            "class_type": "EmptyLatentImage",
+            "inputs": {
+                "width": profile["nativeWidth"],
+                "height": profile["nativeHeight"],
+                "batch_size": 1,
+            },
+        }
+        graph["5"]["inputs"].update(negative=["4", 1], latent_image=["8", 0])
+    if profile["resize"] != "none":
+        graph["9"] = {
+            "class_type": "ImageScale",
+            "inputs": {
+                "image": ["6", 0],
+                "upscale_method": "lanczos",
+                "width": profile["width"],
+                "height": profile["height"],
+                "crop": "disabled",
+            },
+        }
+        graph["7"]["inputs"]["images"] = ["9", 0]
+    return graph
 
 
 GRAPH = workflow("", 0, "<jobId>")
@@ -117,7 +195,12 @@ def _options(node: dict, name: str) -> list:
 
 
 class EngineRegistry:
-    def __init__(self, client: ComfyClient | None):
+    def __init__(self, client: ComfyClient | None, engine: str = ENGINE_ID):
+        self.engine = engine
+        self.profiles = [p for p in PROFILES.values() if p["engineId"] == engine]
+        self.files = QWEN_FILES if engine == QWEN else MODEL_FILES
+        self.base_profile = PROFILE if engine == ENGINE_ID else self.profiles[0]
+        self.graph = workflow("", 0, "<jobId>", self.profiles[0]["id"])
         self.client = client
         self._lock = threading.Lock()
         self._cached: dict | None = None
@@ -138,9 +221,9 @@ class EngineRegistry:
             self.client.runtime()
             nodes = {
                 node["class_type"]: self.client.node(node["class_type"])
-                for node in GRAPH.values()
+                for node in self.graph.values()
             }
-            for graph_node in GRAPH.values():
+            for graph_node in self.graph.values():
                 name = graph_node["class_type"]
                 node = nodes[name]
                 inputs = node.get("input", {})
@@ -153,25 +236,27 @@ class EngineRegistry:
                 ):
                     return "missing_nodes", [name]
             models = (
-                ("UNETLoader", "unet_name", MODEL),
-                ("CLIPLoader", "clip_name", ENCODER),
-                ("VAELoader", "vae_name", VAE),
+                ("UNETLoader", "unet_name", self.files[0][1]),
+                ("CLIPLoader", "clip_name", self.files[1][1]),
+                ("VAELoader", "vae_name", self.files[2][1]),
             )
             missing = [
                 name
                 for node, argument, name in models
                 if name not in _options(nodes[node], argument)
             ]
-            for folder, name, size in MODEL_FILES:
+            for folder, name, size in self.files:
                 model = self.client.root / "models" / folder / name
                 if not model.is_file() or model.stat().st_size != size:
                     missing.append(name)
             if missing:
                 return "missing_model", sorted(set(missing))
             if (
-                "minimax" not in _options(nodes["CLIPLoader"], "type")
+                self.graph["2"]["inputs"]["type"]
+                not in _options(nodes["CLIPLoader"], "type")
                 or "euler" not in _options(nodes["KSampler"], "sampler_name")
                 or "simple" not in _options(nodes["KSampler"], "scheduler")
+                or "lanczos" not in _options(nodes["ImageScale"], "upscale_method")
             ):
                 return "incompatible_runtime", ["COMFY_WORKFLOW_OPTIONS_CHANGED"]
             return "available", []
@@ -184,37 +269,45 @@ class EngineRegistry:
         except (OSError, TypeError, AttributeError, ValueError, KeyError):
             return "unknown", ["COMFY_REQUIREMENTS_UNVERIFIED"]
 
-    @staticmethod
-    def _manifest(status: str, reasons: list[str]) -> dict:
+    def _manifest(self, status: str, reasons: list[str]) -> dict:
         return {
             "schemaVersion": "1.0",
-            "id": ENGINE_ID,
-            "displayName": "MiniMax H3 Image local",
+            "id": self.engine,
+            "displayName": ENGINE_NAMES[self.engine],
             "mediaTypes": ["image"],
             "modes": ["text_to_image"],
             "status": status,
             "checkedAt": utc_now(),
             "reasons": reasons,
-            "modelRefs": MODEL_REFS,
-            "baseFamily": ENGINE_ID,
-            "workflowId": PROFILE_ID,
-            "workflowHash": graph_hash(GRAPH),
-            "license": "MiniMax H3 Image Community License",
-            "nodeRequirements": [node["class_type"] for node in GRAPH.values()],
+            "modelRefs": [item[1] for item in self.files],
+            "baseFamily": self.engine,
+            "workflowId": self.base_profile["id"],
+            "workflowHash": graph_hash(
+                workflow("", 0, "<jobId>", self.base_profile["id"])
+            ),
+            "license": "Consulte a licença do Qwen-Image 2.1"
+            if self.engine == QWEN
+            else "MiniMax H3 Image Community License",
+            "nodeRequirements": [node["class_type"] for node in self.graph.values()],
             "capabilities": {
                 "nativeMaxDurationSeconds": None,
-                "nativeResolutions": [{"width": WIDTH, "height": HEIGHT}],
-                "aspectRatios": ["16:9"],
+                "nativeResolutions": [
+                    {"width": p["nativeWidth"], "height": p["nativeHeight"]}
+                    for p in self.profiles[:2]
+                ],
+                "aspectRatios": ["16:9", "9:16"],
                 "maxReferences": 0,
                 "supportsLora": False,
-                "estimatedVramBytes": VRAM_MIN,
+                "estimatedVramBytes": QWEN_VRAM_MIN
+                if self.engine == QWEN
+                else VRAM_MIN,
             },
         }
 
     def select(self, options: ImageConsent) -> dict:
         if (
             options.engineSelection.mode == "manual"
-            and options.engineSelection.engineId != ENGINE_ID
+            and options.engineSelection.engineId != self.engine
         ):
             raise WorkspaceError(
                 422,
@@ -222,32 +315,33 @@ class EngineRegistry:
                 "Escolha um motor qualificado para texto em imagem.",
             )
         if (
-            options.profileId != PROFILE_ID
-            or options.aspectRatio != "16:9"
+            options.profileId not in PROFILES
+            or PROFILES[options.profileId]["engineId"] != self.engine
+            or options.aspectRatio != PROFILES[options.profileId]["aspectRatio"]
             or options.referenceAssetIds
         ):
             raise WorkspaceError(
                 422,
                 "PROFILE_UNSUPPORTED",
-                "Este perfil produz uma imagem nativa 2560 × 1440, sem referências.",
+                "Confira o motor, a orientação e o perfil de saída.",
             )
         if options.loraSelections:
             raise WorkspaceError(
                 422,
                 "LORA_NOT_QUALIFIED",
-                "O perfil H3 Image atual não tem LoRAs qualificadas.",
+                "O perfil selecionado não tem LoRAs qualificadas.",
             )
         manifest = self.check()
         if manifest["status"] != "available":
             raise WorkspaceError(
                 409,
                 "ENGINE_UNAVAILABLE",
-                "O H3 Image local está indisponível.",
+                "O gerador selecionado está indisponível.",
                 reason=manifest["reasons"][0],
             )
         return {
-            "engineId": ENGINE_ID,
-            "profileId": PROFILE_ID,
+            "engineId": self.engine,
+            "profileId": options.profileId,
             "selectionReason": "Único motor local qualificado para este perfil."
             if isinstance(options.engineSelection, AutoEngine)
             else "Motor selecionado pelo usuário.",

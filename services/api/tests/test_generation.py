@@ -153,6 +153,7 @@ def test_wait_for_gpu_and_cancel_without_touching_foreign_queue(local_generation
     worker.gpu_probe = lambda _: 1000
     worker.tick()
     assert service.jobs.get(job["jobId"])["stage"] == "INSUFFICIENT_RESOURCES"
+    assert service.jobs.get(job["jobId"])["memory"]["vramFreeMiB"] == 1000
     assert not fake.submissions and not fake.cancellations
     worker.gpu_probe = lambda _: 31000
     worker.tick()
@@ -303,3 +304,23 @@ def test_conversation_mcp_worker_and_verified_library(local_generation, monkeypa
         assert job["status"] == "COMPLETED" and len(fake.submissions) == 1
         assert fake.submissions[0]["prompt"]["4"]["inputs"]["prompt"] == request.prompt
         assert http.get(job["receipt"]["previewUrl"]).content == fake.png
+
+
+def test_sampler_progress_is_scoped_to_running_prompt(local_generation):
+    fake, database, service, worker = local_generation
+    request = make_request(database)
+    identifier = service.jobs.submit(request, service.registry.select(request))["jobId"]
+    worker.tick()
+    jobs = service.jobs
+    jobs.update_live(identifier, str(uuid4()), (3, 6), "wrong")
+    assert "live" not in jobs.get(identifier)
+    jobs.update_live(identifier, identifier, (3, 6), "partial")
+    view = jobs.get(identifier)
+    assert view["progress"] == 0.5 and view["live"]["preview"] == "partial"
+    jobs.update_live(identifier, identifier, (6, 6), None)
+    assert jobs.get(identifier)["progress"] == 0.99
+    fake.succeed(identifier)
+    worker.tick()
+    result = jobs.get(identifier)
+    assert result["status"] == "COMPLETED" and result["progress"] == 1
+    assert "live" not in result

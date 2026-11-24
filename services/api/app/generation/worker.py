@@ -27,18 +27,19 @@ from .cinema_run import (
     guided,
     initial_candidate,
 )
+from .live_preview import LivePreview
 from .comfy import ComfyClient, ComfyError, Runtime
 from .contracts import BACKGROUND_ENGINE_ID
 from .jobs import ACTIVE, QUEUED, Jobs, prompt_identity
 from .registry import (
-    ENGINE_ID,
-    HEIGHT,
+    PROFILES,
+    QWEN,
+    QWEN_FILES,
+    QWEN_VRAM_MIN,
     MODEL_REFS,
     MODEL_REVISION,
-    PROFILE_ID,
     RAM_MIN,
     VRAM_MIN,
-    WIDTH,
     EngineRegistry,
     graph_hash,
     workflow,
@@ -82,12 +83,14 @@ class Worker:
         self.database = database
         self.client = client
         self.registry = EngineRegistry(client)
+        self.qwen = EngineRegistry(client, QWEN)
         self.jobs = Jobs(database)
         self.assets = Assets(database)
         self.id = str(uuid4())
         self.gpu_probe = gpu_probe
         self._last_beat = 0.0
         self._last_kind = "video"
+        self.live = LivePreview()
         self.cinema_registry = cinema_profile.CinemaRegistry(cinema_client)
         self.cinema = CinemaRun(database, cinema_client, encoder=cinema_encoder)
 
@@ -142,6 +145,7 @@ class Worker:
             self.jobs.heartbeat(self.id, os.getpid(), job["id"] if job else None)
             self._last_beat = monotonic()
         if not job:
+            self.live.close()
             return
         self._last_kind = job["media_type"]
         if job["media_type"] == "video" and initial_candidate(job):
@@ -161,7 +165,7 @@ class Worker:
         manifest = (
             self.cinema_registry.check(guided=guided(job))
             if cinema
-            else self.registry.check()
+            else (self.qwen if job["engine_id"] == QWEN else self.registry).check()
         )
         if client is None or manifest["status"] != "available":
             self.jobs.wait(
@@ -191,13 +195,19 @@ class Worker:
         vram_min, ram_min = (
             (cinema_profile.VRAM_MIN, cinema_profile.RAM_MIN)
             if cinema
-            else (VRAM_MIN, RAM_MIN)
+            else (QWEN_VRAM_MIN if job["engine_id"] == QWEN else VRAM_MIN, RAM_MIN)
         )
         if (
             min(free * 1024**2, runtime.vram_free) < vram_min
             or runtime.ram_free < ram_min
         ):
-            self.jobs.wait(identifier, "INSUFFICIENT_RESOURCES")
+            self.jobs.wait_for_memory(
+                identifier,
+                min(free * 1024**2, runtime.vram_free),
+                vram_min,
+                runtime.ram_free,
+                ram_min,
+            )
             return
 
         try:
@@ -216,6 +226,7 @@ class Worker:
         if not self.jobs.dispatch(identifier, self.id):
             return
         try:
+            self.live.attach(client.port, prompt_identity(job))
             client.submit(prompt_identity(job), workflow)
             self.jobs.transition(identifier, ACTIVE, "RUNNING", "COMFY_PENDING")
         except ComfyError as exc:
@@ -243,6 +254,10 @@ class Worker:
             return
         try:
             runtime = client.runtime()
+            self.live.attach(client.port, prompt_id)
+            steps, image = self.live.read("16" if job["media_type"] == "video" else "5")
+            if steps or image:
+                self.jobs.update_live(identifier, prompt_id, steps, image)
             history = client.history(prompt_id)
             if history:
                 self._finish(job, runtime, history)
@@ -311,7 +326,8 @@ class Worker:
         try:
             content = self.client.image(identifier, history)
             with Image.open(io.BytesIO(content), formats=["PNG"]) as image:
-                if image.size != (WIDTH, HEIGHT):
+                profile = _image_profile(job)
+                if image.size != (profile["width"], profile["height"]):
                     raise ValueError
                 image.verify()
             self.jobs.complete(identifier, self._register(job, runtime, content))
@@ -381,8 +397,11 @@ class Worker:
         identifier = job["id"]
         project_id = job["project_id"]
         sha = hashlib.sha256(content).hexdigest()
+        profile = _image_profile(job)
+        qwen = profile["engineId"] == QWEN
+        label = "Qwen-Image 2.1" if qwen else "H3 Image"
         stage = self.assets.stage(
-            project_id, f"H3 Image {identifier[:8]}.png", PNG, len(content)
+            project_id, f"{label} {identifier[:8]}.png", PNG, len(content)
         )
         try:
             with stage.source.open("xb") as target:
@@ -411,14 +430,19 @@ class Worker:
                 "sha256": sha,
                 "bytes": len(content),
                 "mime": "image/png",
-                "width": WIDTH,
-                "height": HEIGHT,
-                "engineId": ENGINE_ID,
+                "width": profile["width"],
+                "height": profile["height"],
+                "nativeWidth": profile["nativeWidth"],
+                "nativeHeight": profile["nativeHeight"],
+                "resize": profile["resize"],
+                "engineId": profile["engineId"],
                 "engineVersion": runtime.version,
-                "modelRevision": MODEL_REVISION,
-                "workflowId": PROFILE_ID,
+                "modelRevision": "5dc5850eb514a3685f6a03a2641728a8f7549c69"
+                if qwen
+                else MODEL_REVISION,
+                "workflowId": profile["id"],
                 "workflowHash": graph_hash(_graph(job)),
-                "modelIdentifiers": MODEL_REFS,
+                "modelIdentifiers": [f[1] for f in QWEN_FILES] if qwen else MODEL_REFS,
                 "loraVersions": [],
                 "seed": json.loads(job["request_json"])["seed"],
                 "createdAt": utc_now(),
@@ -432,6 +456,15 @@ class Worker:
             stage.cleanup()
 
 
+def _image_profile(job: sqlite3.Row) -> dict:
+    return PROFILES[json.loads(job["request_json"])["request"]["profileId"]]
+
+
 def _graph(job: sqlite3.Row) -> dict:
     detail = json.loads(job["request_json"])
-    return workflow(detail["request"]["prompt"], detail["seed"], job["id"])
+    return workflow(
+        detail["request"]["prompt"],
+        detail["seed"],
+        job["id"],
+        detail["request"]["profileId"],
+    )
