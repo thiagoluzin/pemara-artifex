@@ -7,7 +7,7 @@
 - **Domínio/API local:** Python 3.11+ (compatibilidade a confirmar) e FastAPI/Pydantic v2; workers sem UI; serviços não devem crescer em único arquivo enorme.
 - **Persistência:** SQLite WAL e transações, migrações versionadas; arquivos de mídia fora do banco; referências SHA-256.
 - **Execução:** jobs persistentes, journal, fila, leases GPU, cancelamento cooperativo; ComfyUI só em loopback, vídeo via FFmpeg/NVENC.
-- **Chat/IA assistente:** serviço MCP ARTIFEX (recursos e ferramentas validados) + Codex App Server local, login separado e controles de aprovação. O produto funciona sem Codex.
+- **Pedidos e edição conversacional:** Codex App Server local recebe as conversas do ARTIFEX. O Codex usa o MCP ARTIFEX para consultar contexto e executar ações tipadas pela API. A disponibilidade do Codex, o estado dos jobs e a disponibilidade dos motores têm estados próprios.
 - **Runtimes:** ComfyUI instalado pode ser referenciado inicialmente como externo. Nunca alterar o runtime antigo nem mover pesos. Atualizações em runtime DEV isolado.
 
 ## C4 simplificado
@@ -22,7 +22,7 @@ Usuario Windows
          │     ├─ Job Queue + GPU Admission
          │     ├─ Image/Video/Audio Engine Adapters
          │     └─ Timeline/FFmpeg Export Worker
-         └─ Assistant Bridge (Codex App Server) <---> MCP ARTIFEX --> API autorizada
+         └─ Nova criação / Continuação e edição -> Codex App Server -> MCP ARTIFEX -> API autorizada
 
 ARTIFEX Worker -> ComfyUI/Comfy API proxy (loopback) -> GPU/Modelos
 ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
@@ -32,6 +32,7 @@ ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
 
 - A UI **não fala com ComfyUI diretamente** e nunca conhece tokens locais.
 - O Codex **não grava arquivos de mídia nem decide permissões**; solicita ações tipadas ao mesmo domínio que a UI usa.
+- Ajustes de montagem executados pelo domínio criam revisões recuperáveis. A conversa leva os IDs do projeto e da seleção e a revisão atual da montagem.
 - Os adapters **não são donos do projeto**; recebem `GenerationRequest`, entregam `ArtifactReceipt` e erros padronizados.
 - O worker **nunca interpreta prompt livre como comando de sistema**.
 - `capabilities` é gerado pelo runtime detectado + configurações verificadas + status dos modelos, não por texto promocional.

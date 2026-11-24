@@ -2,7 +2,9 @@
 
 ## Regra principal
 
-O usuário aperta Gerar diretamente e a API cria o job. **Codex é um copiloto opcional**, não um elo obrigatório para toda requisição. Quando aberto, ele lê contexto de projeto/take e propõe roteiro, takes, correções, escolhas de modelo, organização e edição. **MCP conecta Codex às ferramentas do ARTIFEX; Codex App Server conecta o app ao próprio agente.**
+O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker envia as gerações qualificadas ao ComfyUI e devolve recibos. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
+
+Cinema, Imago e Sonus oferecem contexto para a conversa. O Codex pergunta quando faltar uma informação necessária. Os julgamentos semânticos tipados do produto seguem a regra Gemini Decision 1 em `AGENTS.md`. A escolha e a capacidade do motor são verificadas no domínio.
 
 **Atenção à versão:** a modalidade histórica “Codex como servidor MCP” foi retirada em 2026; integrar pelo **Codex App Server/SDK** atual e servir um MCP ARTIFEX ao agente. Não construir sobre CLI obsoleta.
 
@@ -21,10 +23,13 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
                           ARTIFEX API
                           | -> projetos / jobs / assets / perfis
                           v
-                          worker e modelos
+                          +-> revisões da timeline / prévia via FFmpeg
+                          +-> fila -> worker -> ComfyUI / motores qualificados
 ```
 
-## MCP ferramentas mínimas (Fase 06)
+## Ferramentas MCP por etapa
+
+A criação ponta a ponta usa o recorte de contexto, criação de pedido e status já na Fase 03. A Fase 04 acrescenta a edição de montagem. A Fase 06 valida a integração completa e a recuperação.
 
 | Nome | Leitura/escrita | Observações |
 |---|---|---|
@@ -38,11 +43,13 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
 | `artifex_propose_revision` | escrita de rascunho | Sugere retake/diff, não aprova |
 | `artifex_create_generation_request` | solicitação controlada | Requer autorização host/usuário e preflight GPU |
 | `artifex_get_job_status` | leitura | Retorna estado real |
-| `artifex_propose_timeline_edit` | escrita de rascunho | Não muda timeline sem aprovação |
+| `artifex_propose_timeline_edit` | escrita de rascunho | Registra as operações sobre uma versão da timeline |
+| `artifex_apply_timeline_edit` | revisão não destrutiva | Aplica o pedido autorizado na revisão esperada e retorna a nova revisão |
 
 ## Aprovações explícitas
 
 - Criar pedido só após confirmação de custo local (GPU) ou cloud (tarifa), e controle de quotas.
+- A aplicação de uma edição depende do pedido autenticado e das permissões do host. A ferramenta recebe `projectId`, `proposalId` e `expectedRevision`. O resultado preserva a versão anterior. Sobrescrita, publicação e operações com custo seguem as respectivas permissões.
 - Publicar, apagar, sobrescrever, instalar pesos, modificar modelo ou ativar clone de voz: sempre operação separada com aprovação humana.
 - `CodexProposal` tem id, autor, descrição, alterações, impacto, status e timestamp.
 - Auditar: tool, argumentos redigidos, autorizador, resultado, `jobId` e assets; não persistir prompts secretos onde não precisa.
@@ -57,11 +64,13 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
 
 ## Uso real esperado
 
-Usuário em projeto pede: “Organize três takes de uma luta; preserve o protagonista, gere primeiro storyboard e peça minha autorização”. Agente consulta bíblias/engines via MCP, escreve proposta e a UI mostra “Aplicar planejamento”. Só após aprovação, backend cria jobs. Resultados entram em Scene/TakeVersion.
+Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.
+
+Na aba **Continuação e edição**, o usuário pode pedir “Corte a pausa antes desta fala e deixe a trilha mais baixa”. A conversa recebe `projectId`, revisão da montagem, cena, seleção e ativos autorizados. O Codex usa as ferramentas de edição para aplicar operações no trecho e apresenta a prévia da revisão. Um pedido para continuar a história pode gerar takes adicionais no ComfyUI e incorporá-los conforme a revisão e as aprovações do projeto.
 
 ## Teste de integração
 
-App funciona com Codex offline; MCP lista projetos; tentativa de path `C:\Windows` rejeitada; agente não consegue remover projeto; proposta não dispara job antes de aprovação; timeout interrompe chat mas não mata job GPU que já esteja em execução.
+Testar pedido em linguagem natural chegando ao App Server, ferramenta MCP registrando o job e worker retornando recibo. Na montagem, verificar escopo do projeto, rejeição de revisão desatualizada e prévia da nova revisão. Ao perder a conexão do Codex, a UI sinaliza a indisponibilidade e permite reabrir o projeto. Jobs em execução continuam e podem ser consultados pela API.
 
 ## Referências
 

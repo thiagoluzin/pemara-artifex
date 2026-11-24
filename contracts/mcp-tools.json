@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Manifest inicial de ferramentas; nenhum modelo pode declarar approval por conta própria. schemas completos por ferramenta na Fase 06.",
+  "description": "Manifest planejado para criação e edição via Codex. O host autoriza os efeitos antes de a API executá-los. A implementação é incremental.",
   "tools": [
     {
       "name": "artifex_list_projects",
@@ -56,6 +56,11 @@
       "name": "artifex_propose_timeline_edit",
       "sideEffect": "draft_only",
       "approvalRequired": false
+    },
+    {
+      "name": "artifex_apply_timeline_edit",
+      "sideEffect": "timeline_revision",
+      "approvalRequired": true
     }
   ]
 }

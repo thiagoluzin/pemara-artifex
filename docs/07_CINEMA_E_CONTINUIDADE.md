@@ -6,6 +6,10 @@
 
 **Na Home:** clicar Cinema abre criação rápida. **Dentro do projeto:** clicar Nova cena ou Novo take. Não obrigar usuário a preencher bíblia inteira para fazer vídeo avulso; oferecer continuação guiada quando projeto cresce.
 
+## Continuação e edição
+
+O usuário abre a montagem no projeto e pede a mudança ao Codex em linguagem natural. A conversa recebe a revisão da timeline, a cena ou o trecho selecionado e as versões de takes que estão na montagem. O Codex aplica cortes, ordem ou ajustes nas faixas por ferramentas tipadas e apresenta a revisão criada para prévia. Quando faltar um take para continuar a cena, o fluxo consulta as referências aprovadas e envia a geração ao ComfyUI pela fila do ARTIFEX, conforme a autorização do pedido. O retorno fica vinculado ao take e ao pedido que o originou.
+
 ## Cena e take
 
 - Cena: objetivo dramático, ação em continuidade, local, horário, estilo e elenco.

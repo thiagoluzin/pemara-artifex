@@ -1,5 +1,9 @@
 # Instruções permanentes para agentes locais (Inkling 2) e Codex
 
+## Pedidos ao Codex e continuação de filmes — ordem do proprietário, 2026-11-24
+
+Todo pedido em linguagem natural de criação, continuação e edição no ARTIFEX chega ao Codex via App Server. O Codex coordena as ferramentas do ARTIFEX via MCP e encaminha a geração qualificada ao ComfyUI pelo domínio e worker. A aba **Continuação e edição** leva ao Codex o contexto do projeto, da montagem e das mídias selecionadas. O Codex executa o pedido no projeto em revisões recuperáveis e usa o ComfyUI quando a continuação precisa de material novo. O app controla as autorizações para operações com impacto e lê o estado dos jobs e da timeline no backend. Esta ordem atualiza os trechos anteriores que tratavam o Codex como opcional nos pedidos. A integração e os limites estão em `docs/09_CODEX_MCP.md`.
+
 1. **Identidade e escopo:** ARTIFEX = produto NOVO. Não criar “Maestro 5.0”. Só reusar componentes legados via adapters auditados, em runtime isolado.
 2. **Usuário primeiro:** modo Simples sempre padrão, controle Avançado recolhido; o botão deve fazer algo real ou estar claramente desativado.
 3. **Fonte da verdade:** `docs/`, `contracts/`, `references/open_source_lock.json`; contratos e evidências antes de integrar código de terceiros.

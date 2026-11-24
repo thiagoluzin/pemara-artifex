@@ -8,10 +8,10 @@
 ├────────────┬──────────────────────────────────────┬───────────────────────────────┤
 │ Início     │ [Hero ARTIFEX — frase curta]         │ Nova criação                  │
 │ Projetos   │                                      │ [Vídeo] [Foto] [Áudio]        │
-│ Biblioteca │ [ Cinema ] [ Imago ] [ Sonus ]        │ Prompt / referências          │
-│ Modelos    │                                      │ Estilo · duração · formato    │
-│ Perfis     │ Projetos recentes  [Ver todos]       │ Qualidade · Motor            │
-│ Recursos   │ [project A] [project B] [project C]  │ [Avançado ▾] [Gerar]         │
+│ Biblioteca │ [ Cinema ] [ Imago ] [ Sonus ]        │ Pedido em linguagem natural  │
+│ Modelos    │                                      │ [Enviar ao Codex]            │
+│ Perfis     │ Projetos recentes                    │ Estado da conversa           │
+│ Recursos   │ [projeto A] [projeto B] [projeto C]   │ [Avançado ▾]                 │
 │            │                                      │                               │
 └────────────┴──────────────────────────────────────┴───────────────────────────────┘
 ```
@@ -21,14 +21,14 @@ Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia c
 ## Mobile/narrow desktop
 
 - Em 900–1100px, painel Nova criação vira drawer/aba ao clicar; cartões fluem 1–2 colunas.
-- Em 390px, sidebar vira drawer, prompt ocupa largura, duração/formato em controles empilhados e CTA sempre acessível sem scroll horizontal.
+- Em 390px, a navegação fica recolhida em um menu e o campo de pedido ocupa a largura do painel. A tela mantém o scroll vertical sem transbordar na horizontal.
 - Não esconder acesso ao Codex dentro de ícone sem rótulo: botão “Assistente” acessível.
 
 ## Componentes e contratos (nomes sugeridos)
 
 - `AppShell`: topbar, sidebar colapsável, layout responsivo, theme.
 - `CreativeModeCard`: ícone, title, resumo, selecção ativa.
-- `QuickCreatePanel`: tipo atual (`video/image/audio`), campos contextuais e confirmação.
+- `QuickCreatePanel`: pedido em linguagem natural, contexto atual (`video/image/audio`) e estado da conversa com o Codex.
 - `EnginePicker`: opções reais com estado `available/unknown/unavailable`, mensagens corretivas.
 - `StyleProfileGallery`: filtros realismo/anime/CGI/videogame/etc.
 - `AdvancedSettings`: apenas valores que a capacidade específica permite; colapsado por padrão.
@@ -37,7 +37,7 @@ Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia c
 - `ProjectWorkspace`: cenas, takes, versões, personagens, biblioteca e timeline.
 - `TakeViewer`: player, timecode, marcações de problema, versões, comparador, aprovação.
 - `JobProgress`: queued/waiting/running/verifying/done/failed; estimativas só quando confiáveis.
-- `CodexAssistant`: drawer com stream, propostas, pré-visualização de alteração e autorização.
+- `CodexAssistant`: conversa em Nova criação e na aba Continuação e edição, com resposta, propostas, prévia da revisão e autorização quando exigida.
 - `AudioWorkspace`: música, narração, voz e SFX com waveform e player.
 
 ## Microinterações
@@ -47,7 +47,7 @@ Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia c
 - Voltar a um projeto reabre a aba/cena ativa e restabelece seleção sem descartar dados.
 - “Novo take” guarda versão/dados antes de render, e “Cancelar” não elimina trabalhos de outros usuários/processos.
 - Toasters breves com link “Detalhes”, sem erro sumir antes da pessoa ler.
-- “Gerar” desabilitado quando engine indisponível. Se for teste de UI, botão informa “modo demonstração, não conectado”.
+- “Enviar ao Codex” fica desabilitado enquanto a ponte estiver indisponível. A conversa conectada informa quando o motor necessário estiver indisponível.
 
 ## Estados por componente
 

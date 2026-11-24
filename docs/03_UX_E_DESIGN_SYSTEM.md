@@ -27,30 +27,30 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 - Área hero discreta com mensagem curta. Evitar textão e imagem com marca de personagem de terceiros; usar mídia licenciada/original.
 - Trio de cartões Cinema, Imago, Sonus com imagem representativa opcional e CTA acessível.
 - Abaixo: Projetos recentes (miniaturas clicáveis, nome, categoria, data, número real de cenas). Estado vazio com ação “Criar projeto”.
-- Painel Nova criação à direita em desktop; contexto muda conforme seleção de Cinema/Imago/Sonus; campos básicos visíveis, avançados sob acordeão.
+- Painel Nova criação à direita em desktop. Um campo recebe o pedido em linguagem natural e o botão Enviar ao Codex encaminha a conversa. Cinema, Imago e Sonus mudam o contexto e o exemplo. Os controles de preferência ficam sob Avançado.
 - Status GPU/fila discreto em Recursos; não abrir painel de métricas ao iniciar.
 
 ## Caminho iniciante: vídeo
 
-**Vídeo → Prompt → Estilo (Realismo/Anime/CGI/Videogame/Cartoon/Quadrinhos) → Duração → Formato → Qualidade → Motor Auto ou específico → Referências opcionais → Gerar.**
+**Vídeo → descreva a cena em suas palavras → Enviar ao Codex.** O Codex usa as referências escolhidas e consulta a capacidade do motor.
 
 Campos: `styleProfileId`, `durationSeconds`, `aspectRatio`, `qualityTier`, `engineId`, `referenceAssetIds`, `projectId`. Mostrar duração máxima por take, diferença entre duração total da sequência e capacidade nativa; 30/60 s pode exigir múltiplos takes. Não oferecer opção impossível sem explicação.
 
 ## Caminho iniciante: foto
 
-**Foto → Prompt → Formato → Qualidade → Estilo → Motor → Gerar**. Na área de resultado: variar, usar como personagem/cenário, editar com máscara, ampliar, salvar no projeto, comparar original.
+**Imagem → peça a imagem ou a alteração → Enviar ao Codex.** Na área de resultado, o usuário pode comparar com a fonte e reutilizar a imagem como referência de personagem ou cenário.
 
 ## Caminho iniciante: áudio
 
-**Áudio → Música / Narração / Converter voz / Clonar voz / SFX / Sonorizar vídeo → campos relevantes → Gerar**. Presets de idioma, instrumental/vocal, letra, duração, emoção. Solicitar consentimento afirmativo para amostra de voz real de terceiro.
+**Áudio → descreva a música, a narração ou o som → Enviar ao Codex.** Preferências de idioma, voz, letra e duração podem vir no pedido. Solicitar consentimento afirmativo para amostra de voz real de terceiro.
 
 ## Tela projeto
 
 - Header: nome, tipo, formato, status, botão Nova cena/take.
-- Abas: Visão, Episódios/Cenas, Personagens e locais, Biblioteca, Montagem, Histórico.
+- Abas: Visão, Episódios/Cenas, Personagens e locais, Biblioteca, Continuação e edição, Histórico.
 - Scene board: cartões com ordem, estado, referência, duração, previews e variantes por take.
 - Viewer: fonte, vídeo, play/pause, scrub, marcação com frame/timecode, comparar 2–4 versões, aprovar/rejeitar (motivo), pedir correção ao Codex.
-- Timeline em página específica, não na Home; faixas: vídeo, diálogos/vozes, música, SFX. Arrastar cortes e exportar MP4.
+- Em **Continuação e edição**, conversa e timeline compartilham o projeto aberto, a versão de montagem e a seleção atual. Pedidos de edição aplicados criam outra revisão para prévia. As faixas de vídeo, voz, música e efeitos também têm controles manuais.
 
 ## Elementos de acessibilidade
 

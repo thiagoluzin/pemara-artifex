@@ -1,5 +1,5 @@
 # PROMPT — FASE 06: Codex/Artifex MCP
 
-Leia `docs/09_CODEX_MCP.md`. Criar `services/mcp` com servidor **MCP ARTIFEX** e ferramentas tipadas list/read e propostas. Criar bridge para **Codex App Server** atual, não um servidor Codex MCP obsoleto. Preservar login do usuário externo ao app, sem chaves no UI.
+Leia `docs/09_CODEX_MCP.md`. Complete e valide o **MCP ARTIFEX** e a ponte com o **Codex App Server** que começaram nas fases 01, 03 e 04. Preserve login do usuário e credenciais no host.
 
-Em um projeto aberto, agente pode listar cenas, identificar versões e sugerir retake ou criar draft/plan. O host apresenta mudança para aprovação. Operação de gerar, gastar, clonar voz, deletar ou editar timeline requer autorização por usuário e limites. Não dar shell genérico. Testes de conexão, tool authorization, prompt injection, offline e timeout; Studio continua gerando sem Codex.
+Testar escopo do projeto, aprovação pelo host, propostas, edição versionada, operações com custos, entrada não confiável, timeout e recuperação. Jobs existentes continuam e o projeto pode ser aberto se a conversa ficar indisponível.

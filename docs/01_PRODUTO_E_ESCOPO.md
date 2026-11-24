@@ -2,7 +2,7 @@
 
 ## Proposta
 
-PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas que **não precisam aprender IA técnica**. O cliente escolhe “vídeo”, “foto” ou “áudio”; escolhe estilo, qualidade, formato, duração e motor (Auto ou explícito); insere prompt e referências; gera e salva dentro de um projeto. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
+PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário descreve em suas palavras o vídeo, a imagem ou o áudio que quer criar. O Codex recebe o pedido com o contexto do projeto e coordena as ferramentas que produzem e salvam o resultado. Cinema, Imago e Sonus oferecem atalhos de contexto. Parâmetros técnicos ficam em **Avançado**. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
 
 ## Público
 
@@ -13,12 +13,12 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 ## Navegação principal
 
 - **Início:** três caminhos Cinema, Imago, Sonus; últimos projetos; painel Nova criação contextual.
-- **Projetos:** busca, abrir, duplicar, arquivar; dentro: episódios, cenas, takes, personagens, mídia, montagem.
+- **Projetos:** busca, abrir, duplicar e arquivar. Cada projeto reúne episódios, cenas, takes, personagens, mídia, montagem e a aba **Continuação e edição**.
 - **Biblioteca:** imagens, vídeos, músicas, áudios, referências, versões, filtros, tags, proveniência.
 - **Modelos:** instalado/compatível/offline, família, capacidades e espaço; instalação só com permissão.
 - **Perfis:** estilo visual, cinematografia, movimento, identidade, acabamento, LoRAs.
 - **Recursos:** filas, GPU, histórico técnico, suporte e diagnóstico; sem métricas invadindo a Home.
-- **Codex:** painel/chat opcional lateral ou por atalho, com contexto do projeto/take.
+- **Codex:** conversa no painel Nova criação e na aba Continuação e edição, com contexto de projeto, cena, take ou montagem.
 
 ## Funcionalidades do MVP 1 (obrigatórias)
 
@@ -29,7 +29,7 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 5. Som: pelo menos um adaptador de transcrição/voz ou efeito local após qualificação; placeholder sem ação falsa antes disso.
 6. Visualizador, comparação lado a lado, aprovar/rejeitar, enviar mídia à timeline.
 7. Timeline com vídeo/voz/música/SFX e exportação confiável via FFmpeg, começando simples.
-8. MCP mínimo com ferramentas seguras list/read, e criação de propostas; Codex opcional.
+8. Encaminhar pedidos em linguagem natural ao Codex via App Server. Usar MCP ARTIFEX para consultar contexto, preparar geração e executar edições autorizadas em revisões da timeline.
 9. Catálogo de perfis e LoRAs com compatibilidade baseada em dados, não em heurística apenas nominal.
 10. Modo Simples/Avançado e estados honestos (indisponível, instalável, bloqueado, pronto).
 
@@ -44,7 +44,7 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 
 ## Objetivos de aceitação
 
-- Usuário inicia nova criação em até três decisões principais após escolher módulo.
+- Usuário inicia nova criação descrevendo o pedido em um único campo. O Codex solicita dados adicionais quando forem necessários para executar.
 - Abre um projeto e encontra os mesmos takes e configurações ao reiniciar.
 - Tarefas com falha mostram erro/como corrigir; não retornam "sucesso" com vídeo inexistente.
 - Alterações não destrutivas mantêm original.

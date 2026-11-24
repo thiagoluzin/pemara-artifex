@@ -11,15 +11,16 @@
 ## Fase 00 (fundação)
 
 - `npm run typecheck`, `npm run build`, `pytest -q` (quando projetos criados) passam.
-- Home mostra azul #12355B, laranja #FF6A00, branco; modos Cinema/Imago/Sonus alternam formulários simples.
-- Nenhum botão gera mídia fictícia; engine offline mostra disponibilidade incorreta? **Teste deve falhar**.
+- Home mostra azul #12355B, laranja #FF6A00 e branco. Cinema, Imago e Sonus alteram o contexto do campo de pedido ao Codex e preservam os rascunhos da sessão.
+- Enviar ao Codex fica desabilitado enquanto a ponte estiver indisponível. A Home mostra o estado retornado pela API.
 - API /health e /capabilities respondem versão, checkedAt e status.
 - Portas loopback e nenhuma escrita em diretórios Maestro.
 
 ## Fase 01 (UX)
 
 - 1440x900, 1280x720, 390x844 sem scroll horizontal; foco e teclado íntegros; acessibilidade básica.
-- Nova criação com vídeo: duração 5/10/15 e 30/60 tratados como sequência quando necessário.
+- O pedido em linguagem natural chega ao Codex via App Server. A interface apresenta resposta, falha de conexão e recuperação sem perder o rascunho.
+- Nova criação com vídeo pode pedir duração 5/10/15 ou 30/60, tratando durações maiores como sequência quando necessário.
 - Foto: formatos, resolução, estilo. Áudio: música/narração/clone/SFX sem controles irrelevantes.
 - Modo avançado recolhido por padrão; mudanças não quebram rascunho.
 
@@ -37,12 +38,14 @@
 - UI exibe resolução nativa vs acabamento/crop.
 - Durante competição de VRAM, status WAITING_FOR_RESOURCES; não desaloja trabalho legítimo.
 - Arquivo resultante tem hash/ffprobe e histórico, seed/workflow/version.
+- Um pedido feito ao Codex atravessa o MCP, entra na fila e recebe o recibo do motor qualificado.
 
 ## Fase 04 (Cinema)
 
 - Criar personagem e referências, episódio, cena, take, três versões, aprovar uma e rejeitar outra; mudanças não destrutivas.
 - Reabrir projeto recupera ordem, decisões e parâmetros exatos.
 - Montar 2 vídeos + música/SFX existentes em timeline e exportar MP4 válido com áudio e ffprobe.
+- Na aba Continuação e edição, o Codex faz um corte solicitado por conversa e apresenta uma nova revisão. A versão anterior da timeline continua acessível.
 
 ## Fase 05 (Sonus)
 
@@ -52,7 +55,7 @@
 
 ## Fase 06 (Codex MCP)
 
-- Studio funciona sem Codex; Codex consulta dados e propõe takes; **não inicia render antes da autorização**.
+- Codex encaminha o pedido com a autorização do host. O projeto e os jobs existentes podem ser consultados se o App Server ficar indisponível.
 - Ferramenta MCP aceita somente project IDs legítimos; rejeita caminhos arbitrários, comandos, campos extras.
 - Falha de Codex não cancela worker em execução.
 
