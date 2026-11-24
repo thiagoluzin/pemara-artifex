@@ -34,8 +34,16 @@ def open_home(page):
     expect(page.get_by_role("heading", name="O que vamos criar?")).to_be_visible()
 
 
+def use_demo_projects(page):
+    page.route(
+        re.compile(r"/v1/projects\?limit=6$"),
+        lambda route: route.fulfill(json={"items": [], "nextCursor": None}),
+    )
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900), (1280, 720), (390, 844)])
 def test_layout_and_real_capability_response(page, width, height):
+    use_demo_projects(page)
     page.set_viewport_size({"width": width, "height": height})
     with page.expect_response("**/v1/capabilities") as capability:
         open_home(page)
@@ -102,6 +110,7 @@ def test_context_changes_by_keyboard_and_preserves_each_draft(page):
 
 
 def test_search_focus_filter_and_demo_details(page):
+    use_demo_projects(page)
     open_home(page)
     page.keyboard.press("Control+k")
     field = page.get_by_role("searchbox")
@@ -124,9 +133,10 @@ def test_mobile_menu_opens_and_navigates(page):
     expect(nav).to_be_hidden()
     menu.press("Enter")
     expect(nav).to_be_visible()
-    expect(nav.get_by_role("button", name="Biblioteca (indisponível)")).to_be_disabled()
+    expect(nav.get_by_role("link", name="Biblioteca")).to_be_visible()
     nav.get_by_role("link", name="Projetos").press("Enter")
-    expect(page.get_by_role("region", name="Projetos recentes")).to_be_focused()
+    expect(page.get_by_role("heading", name="Projetos", exact=True)).to_be_visible()
+    expect(page.get_by_role("main")).to_be_focused()
     expect(nav).to_be_hidden()
 
 

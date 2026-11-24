@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+export class WorkspaceApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message)
+  }
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof WorkspaceApiError ? error.message : 'A API local está indisponível. Verifique a conexão e tente novamente.'
+}
+
+export function apiUrl(path: string, params: Record<string, string | number | null | undefined> = {}) {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== null && value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return query.size ? `${path}?${query}` : path
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}) {
+  const response = await fetch(path, { cache: 'no-store', ...options })
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new WorkspaceApiError(response.status, body?.error?.code ?? 'LOCAL_API_ERROR',
+      body?.error?.message ?? 'A operação falhou. Tente novamente.')
+  }
+  if (body === null) throw new Error('Resposta vazia da API local')
+  return body as T
+}
+
+export function useWorkspaceResource<T>(url: string | null) {
+  const [state, setState] = useState<{ url: string; data?: T; error?: string }>()
+  const [attempt, setAttempt] = useState(0)
+  const reload = useCallback(() => setAttempt((current) => current + 1), [])
+
+  useEffect(() => {
+    if (!url) return
+    const controller = new AbortController()
+    async function load(path: string) {
+      for (let remaining = 1; remaining >= 0; remaining -= 1) {
+        try {
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
+          const data = await apiRequest<T>(path, { signal })
+          if (!controller.signal.aborted) setState({ url: path, data })
+          return
+        } catch (error) {
+          if (controller.signal.aborted) return
+          const rejected = error instanceof WorkspaceApiError && error.status < 500
+          if (rejected || !remaining) {
+            setState({ url: path, error: errorMessage(error) })
+            return
+          }
+        }
+      }
+    }
+    void load(url)
+    return () => controller.abort()
+  }, [url, attempt])
+
+  const current = state?.url === url ? state : undefined
+  return { data: current?.data, error: current?.error, loading: !!url && !current, reload }
+}
+
+export function useWorkspaceAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<WorkspaceApiError>()
+  const pending = useRef(false)
+  const retry = useRef<{ key: string; id: string } | undefined>(undefined)
+
+  async function run<T>(key: string, send: (requestId: string) => Promise<T>): Promise<T | undefined> {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError(undefined)
+    const attempt = retry.current?.key === key ? retry.current : { key, id: crypto.randomUUID() }
+    try {
+      const result = await send(attempt.id)
+      retry.current = undefined
+      return result
+    } catch (error) {
+      const known = error instanceof WorkspaceApiError ? error : undefined
+      retry.current = !known || known.status >= 500 || known.status === 408 ? attempt : undefined
+      setError(known ?? new WorkspaceApiError(0, 'NETWORK', errorMessage(error)))
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  function json<T>(path: string, method: 'POST' | 'PATCH', payload: Record<string, unknown>) {
+    return run<T>(`${method} ${path} ${JSON.stringify(payload)}`, (requestId) => apiRequest(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, requestId }),
+    }))
+  }
+
+  return { busy, error, run, json }
+}

@@ -1,0 +1,137 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { IconAudio, IconImage, IconLayers } from '../components/icons'
+import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import { Feedback, PageControls } from './Shared'
+import { ASSET_KINDS } from './types'
+import type { Asset, Page, ProjectCard, ProjectDetail } from './types'
+
+const ACCEPTED = '.png,.jpeg,.jpg,.webp,.mp4,.wav,.mp3'
+const MAX_BYTES = 256 * 1024 * 1024
+const BYTE_FORMAT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+
+function sizeLabel(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  return bytes < 1024 ** 2 ? `${BYTE_FORMAT.format(bytes / 1024)} KiB` : `${BYTE_FORMAT.format(bytes / 1024 ** 2)} MiB`
+}
+
+function AssetPreview({ asset }: { asset: Asset }) {
+  const [unavailable, setUnavailable] = useState(false)
+  const failed = () => setUnavailable(true)
+  return (
+    <section className="workspace-panel asset-preview" aria-label="Arquivo selecionado">
+      <h2>{asset.filename}</h2>
+      {!unavailable && asset.previewUrl && asset.kind === 'image' && <img src={asset.previewUrl} alt={asset.filename} onError={failed} />}
+      {!unavailable && asset.previewUrl && asset.kind === 'video' && <video aria-label={asset.filename} src={asset.previewUrl}
+        poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" onError={failed} />}
+      {!unavailable && asset.previewUrl && asset.kind === 'audio' && <audio aria-label={asset.filename} src={asset.previewUrl} controls preload="metadata" onError={failed} />}
+      {(unavailable || !asset.previewUrl) && <p className="workspace-empty">Prévia indisponível para este arquivo.</p>}
+      <dl className="asset-metadata">
+        <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}</dd>
+        <dt>Tamanho</dt><dd>{sizeLabel(asset.sizeBytes)}</dd>
+        {asset.width !== null && asset.height !== null && <><dt>Dimensões</dt><dd>{asset.width} × {asset.height}</dd></>}
+        {asset.durationSeconds !== null && <><dt>Duração</dt><dd>{BYTE_FORMAT.format(asset.durationSeconds)} s</dd></>}
+        <dt>SHA-256</dt><dd><code>{asset.sha256}</code></dd>
+      </dl>
+    </section>
+  )
+}
+
+export function LibraryView({ projectId, onChange }: { projectId?: string; onChange: () => void }) {
+  const [kind, setKind] = useState('')
+  const [cursor, setCursor] = useState<string>()
+  const [selection, setSelection] = useState<string>()
+  const [showImport, setShowImport] = useState(false)
+  const [file, setFile] = useState<File>()
+  const [receipt, setReceipt] = useState<Asset>()
+  const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?status=all&limit=100')
+  const projectChoices = projects.data?.items.map(({ project }) => project) ?? []
+  const listedProject = projectChoices.find((project) => project.id === projectId)
+  const opened = useWorkspaceResource<ProjectDetail>(projectId && !projects.loading && !listedProject ? `/v1/projects/${projectId}` : null)
+  const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId, kind, cursor }))
+  const action = useWorkspaceAction()
+  const asset = resource.data?.items.find((item) => item.id === selection)
+    ?? (receipt && receipt.id === selection && (!kind || kind === receipt.kind) ? receipt : undefined)
+  const currentProject = listedProject ?? opened.data?.project
+  const missingFromList = currentProject && !listedProject
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!file || file.size < 1 || file.size > MAX_BYTES || !projectId || !currentProject || currentProject.archivedAt) return
+    const form = event.currentTarget
+    const created = await action.run<Asset>(`upload ${projectId} ${file.name} ${file.size} ${file.lastModified}`, (requestId) => apiRequest(
+      apiUrl('/v1/assets', { projectId, requestId, filename: file.name }),
+      { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } },
+    ))
+    if (created) {
+      setReceipt(created)
+      setSelection(created.id)
+      setKind('')
+      setCursor(undefined)
+      form.reset()
+      setFile(undefined)
+      resource.reload()
+      onChange()
+    }
+  }
+
+  return (
+    <>
+      <header className="workspace-header">
+        <div>
+          {projectId && <a className="workspace-back" href={`#projetos/${projectId}`}>Voltar ao projeto</a>}
+          <h1>Biblioteca</h1>
+          {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
+        </div>
+        {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}
+          onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
+      </header>
+      <div className="workspace-panel workspace-filters">
+        <label className="field">Projeto<select value={projectId ?? ''} onChange={(event) => {
+          window.location.hash = event.target.value ? `#biblioteca/${event.target.value}` : '#biblioteca'
+        }}>
+          <option value="">Todos os projetos</option>
+          {missingFromList && <option value={currentProject.id}>{currentProject.name}</option>}
+          {projectChoices.map((project) => <option key={project.id} value={project.id}>{project.name}{project.archivedAt ? ' (arquivado)' : ''}</option>)}
+        </select></label>
+        <label className="field">Tipo de mídia<select value={kind} onChange={(event) => { setKind(event.target.value); setCursor(undefined); setSelection(undefined) }}>
+          <option value="">Todos os tipos</option>
+          {Object.entries(ASSET_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+      </div>
+      <Feedback loading={projects.loading || opened.loading} error={projects.error ?? opened.error} onRetry={() => { projects.reload(); opened.reload() }} />
+      {showImport && currentProject && !currentProject.archivedAt && (
+        <form className="workspace-panel workspace-form" aria-label="Importar mídia" onSubmit={(event) => void submit(event)}>
+          <fieldset disabled={action.busy}>
+            <label className="field">Arquivo de mídia<input name="media" type="file" accept={ACCEPTED} required onChange={(event) => setFile(event.target.files?.[0])} /></label>
+            <p className="item-meta">PNG, JPEG, WebP, MP4 H.264, WAV ou MP3. Até 256 MiB por arquivo.</p>
+            <button className="btn-primary" type="submit" disabled={!file || file.size < 1 || file.size > MAX_BYTES}>{action.busy ? 'Importando e verificando…' : 'Registrar na biblioteca'}</button>
+          </fieldset>
+          <Feedback error={file?.size && file.size > MAX_BYTES ? 'O arquivo supera 256 MiB.' : action.error?.message} />
+          {receipt && <p className="item-meta" role="status">Arquivo registrado.</p>}
+        </form>
+      )}
+      <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
+      {resource.data && (resource.data.items.length === 0 ? (
+        <p className="workspace-empty">{projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
+      ) : (
+        <div className="library-grid">
+          <ul className="asset-grid" aria-label="Arquivos da biblioteca">
+            {resource.data.items.map((item) => <li key={item.id}>
+              <button type="button" className="asset-card" aria-pressed={selection === item.id} onClick={() => setSelection(item.id)}>
+                <span className="asset-cover">
+                  {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" width={384} height={216} />
+                    : item.kind === 'audio' ? <IconAudio /> : item.kind === 'image' ? <IconImage /> : <IconLayers />}
+                </span>
+                <strong>{item.filename}</strong><span className="item-meta">{ASSET_KINDS[item.kind]} · {sizeLabel(item.sizeBytes)}</span>
+              </button>
+            </li>)}
+          </ul>
+          {asset && <AssetPreview key={asset.id} asset={asset} />}
+        </div>
+      ))}
+      <PageControls back={cursor ? () => { setCursor(undefined); setSelection(undefined) } : undefined}
+        next={resource.data?.nextCursor ? () => { setCursor(resource.data?.nextCursor ?? undefined); setSelection(undefined) } : undefined} />
+    </>
+  )
+}

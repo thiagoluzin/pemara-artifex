@@ -11,6 +11,7 @@
     "typecheck": "npm --prefix apps/web run typecheck",
     "lint": "npm --prefix apps/web run lint",
     "test": "python -m pytest services/api/tests -q",
-    "test:home": "python -m pytest tests/test_home.py -q"
+    "test:home": "python -m pytest tests/test_home.py -q",
+    "test:workspace": "python -m pytest tests/test_workspace_ui.py -q"
   }
 }

@@ -9,15 +9,16 @@ export interface NavItem {
 interface SidebarProps {
   items: NavItem[]
   menuOpen: boolean
+  activeHref: string
   onNavigate: () => void
 }
 
-export function Sidebar({ items, menuOpen, onNavigate }: SidebarProps) {
+export function Sidebar({ items, menuOpen, activeHref, onNavigate }: SidebarProps) {
   return (
     <nav id="primary-nav" className={`sidebar${menuOpen ? ' expanded' : ''}`} aria-label="Navegação principal">
       {items.map(({ label, icon, href }) => href ? (
         <a key={label} className="sidebar-item" href={href} onClick={onNavigate}
-          aria-current={href === '#inicio' ? 'page' : undefined}>
+          aria-current={href === activeHref ? 'page' : undefined}>
           {icon}<span>{label}</span>
         </a>
       ) : (

@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import type { Page, Project, ProjectCard } from './types'
+import { PROJECT_KINDS, SHORT_DATE } from './types'
+import { Feedback, PageControls } from './Shared'
+
+export function ProjectFields({ project }: { project?: Project }) {
+  return (
+    <>
+      <label className="field">Nome do projeto<input name="name" required maxLength={160} defaultValue={project?.name} /></label>
+      <div className="workspace-form-row">
+        <label className="field">Tipo de projeto<select name="kind" defaultValue={project?.kind ?? 'film'}>
+          {Object.entries(PROJECT_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <label className="field">Proporção<select name="aspectRatio" defaultValue={project?.aspectRatio ?? '16:9'}>
+          {[...new Set(['16:9', '9:16', '1:1', '4:3', '2.39:1', project?.aspectRatio ?? '16:9'])].map((ratio) => <option key={ratio}>{ratio}</option>)}
+        </select></label>
+      </div>
+      <label className="field">Resumo<textarea name="summary" rows={2} maxLength={4000} defaultValue={project?.summary} /></label>
+    </>
+  )
+}
+
+export function ProjectLinks({ items }: { items: ProjectCard[] }) {
+  return (
+    <ul className="workspace-list">
+      {items.map(({ project, sceneCount }) => (
+        <li key={project.id}>
+          <a className="workspace-item-link" href={`#projetos/${project.id}`}>
+            <strong>{project.name}</strong>
+            <span className="item-meta">{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'}</span>
+            <span className="item-date">{project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function ProjectsView({ search, onChange }: { search: string; onChange: () => void }) {
+  const [archived, setArchived] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [page, setPage] = useState<{ search: string; cursor: string }>()
+  const cursor = page?.search === search ? page.cursor : undefined
+  const resource = useWorkspaceResource<Page<ProjectCard>>(apiUrl('/v1/projects', { search, cursor, status: archived ? 'archived' : 'active' }))
+  const action = useWorkspaceAction()
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = Object.fromEntries(new FormData(event.currentTarget))
+    const project = await action.json<Project>('/v1/projects', 'POST', data)
+    if (project) {
+      onChange()
+      window.location.hash = `#projetos/${project.id}`
+    }
+  }
+
+  return (
+    <>
+      <header className="workspace-header">
+        <h1>Projetos</h1>
+        <button className="btn-primary" type="button" aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? 'Fechar formulário' : 'Novo projeto'}</button>
+      </header>
+      {creating && <form className="workspace-panel workspace-form" onSubmit={(event) => void create(event)} aria-label="Novo projeto">
+        <fieldset disabled={action.busy}>
+          <ProjectFields />
+          <button className="btn-primary" type="submit">{action.busy ? 'Salvando…' : 'Criar projeto'}</button>
+        </fieldset>
+        <Feedback error={action.error?.message} />
+      </form>}
+
+      <section className="workspace-panel" aria-label="Lista de projetos">
+        <div className="workspace-tabs" role="group" aria-label="Estado dos projetos">
+          <button type="button" className="workspace-tab" aria-pressed={!archived} onClick={() => { setArchived(false); setPage(undefined) }}>Ativos</button>
+          <button type="button" className="workspace-tab" aria-pressed={archived} onClick={() => { setArchived(true); setPage(undefined) }}>Arquivados</button>
+        </div>
+        <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
+        {resource.data && (resource.data.items.length
+          ? <ProjectLinks items={resource.data.items} />
+          : <p className="workspace-empty">{search ? 'Nenhum projeto encontrado para esta busca.' : archived ? 'Nenhum projeto arquivado.' : 'Crie um projeto para organizar suas cenas e mídias.'}</p>)}
+        <PageControls back={cursor ? () => setPage(undefined) : undefined} next={resource.data?.nextCursor ? () => {
+          setPage({ search, cursor: resource.data!.nextCursor! })
+        } : undefined} />
+      </section>
+    </>
+  )
+}

@@ -57,8 +57,8 @@ export function TopBar({ searchValue, onSearchChange, onSearchSubmit, menuOpen, 
           type="search"
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Buscar projetos de exemplo"
-          aria-label="Buscar projetos de exemplo"
+          placeholder="Buscar projetos"
+          aria-label="Buscar projetos"
           aria-keyshortcuts="Control+K Meta+K"
         />
         <kbd aria-hidden="true">Ctrl K</kbd>

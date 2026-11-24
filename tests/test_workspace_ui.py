@@ -1,0 +1,211 @@
+"""Jornada no Edge com uma sessão ARTIFEX inicializada em uma raiz de testes."""
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+WEB_PORT = os.environ.get("ARTIFEX_WORKSPACE_TEST_PORT")
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(
+    not WEB_PORT,
+    reason="Defina ARTIFEX_WORKSPACE_TEST_PORT para uma sessão de testes isolada",
+)
+
+
+def _add(region, kind, title):
+    region.get_by_role("button", name=f"Adicionar {kind}", exact=True).press("Enter")
+    region.get_by_label(f"Título de {kind}", exact=True).fill(title)
+    region.get_by_role("button", name=f"Criar {kind}", exact=True).press("Enter")
+    expect(region.get_by_role("button", name=title, exact=True)).to_be_visible()
+
+
+def _capture(page, screen):
+    if os.environ.get("ARTIFEX_CAPTURE_WORKSPACE") == "1":
+        width, height = page.viewport_size["width"], page.viewport_size["height"]
+        page.screenshot(
+            path=ROOT / "evidence" / f"fase_02_{screen}_{width}x{height}.png",
+            animations="disabled",
+        )
+
+
+def _no_overflow(page):
+    assert page.evaluate("""() => [document.documentElement, ...document.querySelectorAll(
+        '.workspace, .outline-grid, .outline-column, .library-grid, .workspace-panel'
+    )].every(element => element.scrollWidth <= element.clientWidth + 1)""")
+
+
+def test_project_outline_import_history_backup_and_reload():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto(f"http://127.0.0.1:{WEB_PORT}/")
+        nav = page.get_by_role("navigation", name="Navegação principal")
+        original_draft = page.get_by_label("O que você quer pedir ao Codex?")
+        original_draft.fill("Rascunho enquanto organizo o projeto.")
+        nav.get_by_role("link", name="Projetos", exact=True).press("Enter")
+        page.get_by_role("button", name="Novo projeto", exact=True).press("Enter")
+        page.get_by_label("Nome do projeto").fill("Atlas da Maré")
+        page.get_by_label("Tipo de projeto").select_option("series")
+        page.get_by_label("Resumo").fill(
+            "Uma cartógrafa documenta os sinais de um farol antes da mudança da maré."
+        )
+        page.get_by_role("button", name="Criar projeto", exact=True).press("Enter")
+        expect(
+            page.get_by_role("heading", name="Atlas da Maré", exact=True)
+        ).to_be_visible()
+        project_url = page.url
+        nav.get_by_role("link", name="Início", exact=True).press("Enter")
+        expect(original_draft).to_have_value("Rascunho enquanto organizo o projeto.")
+        page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
+        expect(page).to_have_url(project_url)
+
+        episodes = page.get_by_role("region", name="Episódios", exact=True)
+        scenes = page.get_by_role("region", name="Cenas", exact=True)
+        takes = page.get_by_role("region", name="Takes", exact=True)
+        _add(episodes, "episódio", "A primeira noite")
+        _add(scenes, "cena", "Travessia")
+        _add(takes, "take", "Plano aberto")
+        _add(takes, "take", "Vista do cais")
+        takes.get_by_role("button", name="Mover Vista do cais para cima").press("Enter")
+        expect(takes.locator(".outline-entry").first).to_have_text("Vista do cais")
+        takes.get_by_role("button", name="Editar take").press("Enter")
+        takes.get_by_label("Título de take").fill("Plano do cais")
+        takes.get_by_role("button", name="Salvar take").press("Enter")
+        expect(takes.locator(".outline-entry").first).to_have_text("Plano do cais")
+        _add(scenes, "cena", "Sinais do farol")
+        _add(takes, "take", "Feixe de luz")
+        takes.get_by_role("button", name="Arquivar take").press("Enter")
+        expect(
+            takes.get_by_role("button", name="Feixe de luz", exact=True)
+        ).to_have_count(0)
+        page.get_by_label("Mostrar itens arquivados").check()
+        expect(
+            takes.get_by_role("button", name="Feixe de luz Arquivado")
+        ).to_be_visible()
+        takes.get_by_role("button", name="Restaurar take").press("Enter")
+        expect(
+            takes.get_by_role("button", name="Feixe de luz", exact=True)
+        ).to_be_visible()
+
+        scenes.get_by_role("button", name="Travessia", exact=True).press("Enter")
+        takes.get_by_role("button", name="Plano do cais", exact=True).press("Enter")
+        page.get_by_label("Mostrar itens arquivados").uncheck()
+        _no_overflow(page)
+        _capture(page, "projeto")
+
+        catalog = re.compile(r"/v1/projects\?status=all&limit=100$")
+        attempts = []
+
+        def temporary_catalog_failure(route):
+            attempts.append(route.request.url)
+            if len(attempts) == 1:
+                route.fulfill(
+                    status=503,
+                    json={"error": {"message": "Falha transitória de teste"}},
+                )
+            else:
+                route.continue_()
+
+        page.route(catalog, temporary_catalog_failure)
+        page.get_by_role("link", name="Mídia do projeto").press("Enter")
+        expect(
+            page.get_by_role("heading", name="Biblioteca", exact=True)
+        ).to_be_visible()
+        import_button = page.get_by_role("button", name="Importar mídia", exact=True)
+        expect(import_button).to_be_visible(timeout=24000)
+        assert len(attempts) >= 2
+        page.unroute(catalog, temporary_catalog_failure)
+        import_button.press("Enter")
+        source = ROOT / "apps/web/src/assets/demo/jardim-de-pedra.webp"
+        page.get_by_label("Arquivo de mídia").set_input_files(
+            {
+                "name": "Farol de referência.webp",
+                "mimeType": "image/webp",
+                "buffer": source.read_bytes(),
+            }
+        )
+        page.get_by_role("button", name="Registrar na biblioteca").press("Enter")
+        preview = page.get_by_role("region", name="Arquivo selecionado")
+        expect(
+            preview.get_by_role("heading", name="Farol de referência.webp")
+        ).to_be_visible()
+        expect(preview.locator("code")).to_have_text(
+            hashlib.sha256(source.read_bytes()).hexdigest()
+        )
+        expect(
+            preview.get_by_role("img", name="Farol de referência.webp")
+        ).to_be_visible()
+        page.get_by_role("button", name="Fechar importação").press("Enter")
+        _no_overflow(page)
+        _capture(page, "biblioteca")
+        page.set_viewport_size({"width": 390, "height": 844})
+        _no_overflow(page)
+        _capture(page, "biblioteca")
+
+        reload_events = []
+
+        def log_response(response):
+            if "/v1/assets" in response.url or "/v1/projects" in response.url:
+                reload_events.append((response.url, response.status))
+
+        def log_failure(request):
+            if "/v1/" in request.url:
+                reload_events.append((request.url, request.failure))
+
+        page.on("response", log_response)
+        page.on("requestfailed", log_failure)
+        library_url = page.url
+        page.reload()
+        expect(page).to_have_url(library_url)
+        card = page.get_by_role("button", name="Farol de referência.webp", exact=False)
+        try:
+            expect(card).to_be_visible(timeout=24000)
+        except AssertionError as exc:
+            exc.add_note(f"Leituras após reabrir: {reload_events}")
+            raise
+        card.press("Enter")
+        expect(
+            preview.get_by_role("heading", name="Farol de referência.webp")
+        ).to_be_visible()
+        page.get_by_role("link", name="Voltar ao projeto").press("Enter")
+        episodes.get_by_role("button", name="A primeira noite", exact=True).press(
+            "Enter"
+        )
+        scenes.get_by_role("button", name="Travessia", exact=True).press("Enter")
+        expect(takes.locator(".outline-entry").first).to_have_text("Plano do cais")
+        page.evaluate("window.scrollTo(0, 0)")
+        _no_overflow(page)
+        _capture(page, "projeto")
+
+        page.get_by_role("button", name="Histórico e backup", exact=True).press("Enter")
+        expect(page.get_by_text("Vista do cais → Plano do cais")).to_be_visible()
+        page.get_by_role("button", name="Criar backup local").press("Enter")
+        with page.expect_download() as manifest:
+            page.get_by_role("link", name="Baixar manifesto").press("Enter")
+        saved = json.loads(manifest.value.path().read_text(encoding="utf-8"))
+        assert (
+            len(saved["workspace"]["scenes"]) == 2
+            and len(saved["workspace"]["takes"]) == 3
+        )
+        assert (
+            saved["files"][0]["sha256"]
+            == hashlib.sha256(source.read_bytes()).hexdigest()
+        )
+
+        page.get_by_role("button", name="Arquivar projeto", exact=True).press("Enter")
+        expect(
+            page.get_by_role("button", name="Restaurar projeto", exact=True)
+        ).to_be_visible()
+        page.get_by_role("link", name="Voltar aos projetos").press("Enter")
+        page.get_by_role("button", name="Arquivados", exact=True).press("Enter")
+        page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
+        page.get_by_role("button", name="Restaurar projeto", exact=True).press("Enter")
+        expect(
+            page.get_by_role("button", name="Arquivar projeto", exact=True)
+        ).to_be_visible()
+        browser.close()
