@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ModuleId } from './types'
+import type { GenerationConsent } from './workspace/generation'
 
 export interface Preferences {
   durationSeconds?: number
@@ -16,6 +17,7 @@ interface Snapshot {
   text: string
   error: string | null
   contextReset: boolean
+  jobId?: string | null
 }
 
 export interface ConversationTurn extends Omit<Snapshot, 'status'> {
@@ -24,6 +26,7 @@ export interface ConversationTurn extends Omit<Snapshot, 'status'> {
   prompt: string
   status: TurnStatus | 'unconfirmed'
   received: boolean
+  requestedGeneration?: boolean
 }
 
 const TURNS = '/v1/codex/turns'
@@ -97,6 +100,10 @@ export function useCodexConversation(
       while (!run.signal.aborted) {
         update(turn, { ...view, received: true })
         if (view.status === 'completed') {
+          if (turn.requestedGeneration && !view.jobId) {
+            update(turn, { status: 'failed', error: 'GENERATION_NOT_QUEUED' })
+            return
+          }
           onCompleted(turn)
           return
         }
@@ -123,7 +130,7 @@ export function useCodexConversation(
     }
   }
 
-  function send(module: ModuleId, prompt: string, preferences: Preferences) {
+  function send(module: ModuleId, prompt: string, preferences: Preferences, generation?: GenerationConsent) {
     const previous = turns[module].at(-1)
     if (controller.current || previous?.status === 'unconfirmed') return
     const turn: ConversationTurn = {
@@ -136,6 +143,7 @@ export function useCodexConversation(
       error: null,
       contextReset: false,
       received: false,
+      requestedGeneration: !!generation,
     }
     const previousRequestId = [...turns[module]].reverse().find((entry) => entry.received)?.requestId
     setTurns((state) => ({ ...state, [module]: [...state[module].slice(-11), turn] }))
@@ -144,7 +152,7 @@ export function useCodexConversation(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         conversationId: turn.conversationId, requestId: turn.requestId,
-        previousRequestId, module, prompt, preferences,
+        previousRequestId, module, prompt, preferences, generation,
       }),
     })
   }

@@ -2,6 +2,7 @@
 
 import os
 import re
+from uuid import uuid4
 from pathlib import Path
 
 import pytest
@@ -52,9 +53,18 @@ def test_layout_and_real_capability_response(page, width, height):
         assert capabilities["assistant"]["reason"] == "CODEX_SESSION_READY"
     else:
         assert capabilities["assistant"]["status"] in ("available", "unavailable")
-    assert capabilities["generation"]["status"] == "unavailable"
+    generation = capabilities["generation"]
+    assert generation["status"] in ("available", "unavailable")
+    if os.environ.get("ARTIFEX_EXPECT_LOCAL_IMAGE") == "1":
+        assert generation["reason"] == "LOCAL_IMAGE_READY"
+        assert (generation["profile"]["width"], generation["profile"]["height"]) == (
+            2560,
+            1440,
+        )
     expect(page.locator("#engine-status")).to_have_text(
-        "Motores de geração indisponíveis."
+        "H3 Image local disponível em Imago."
+        if generation["status"] == "available"
+        else "Motores de geração indisponíveis."
     )
     expect(page.get_by_role("button", name="Enviar ao Codex")).to_be_disabled()
     assert page.evaluate("""() => [document.documentElement, ...document.querySelectorAll(
@@ -151,7 +161,7 @@ def test_api_error_can_retry_without_enabling_send(page):
     page.unroute(route_pattern)
     page.get_by_role("button", name="Verificar conexão").press("Enter")
     expect(page.locator("#engine-status")).to_have_text(
-        "Motores de geração indisponíveis."
+        re.compile(r"H3 Image local disponível|Motores de geração indisponíveis")
     )
 
 
@@ -201,11 +211,82 @@ def conversation(page):
                 "text": text,
                 "error": None,
                 "contextReset": False,
+                "jobId": state.get("jobId"),
             },
         )
 
     page.route(re.compile(r"/v1/codex/turns(?:/|$)"), handle_turn)
     return expected_requests, state
+
+
+def test_imago_requires_one_explicit_local_approval(page, conversation):
+    requests, state = conversation
+    project_id, job_id = str(uuid4()), str(uuid4())
+    state.update(jobId=job_id, status="completed", text="Fixture: imagem enfileirada.")
+    mock = capabilities()
+    mock["generation"] = {
+        "status": "available",
+        "reason": "LOCAL_IMAGE_READY",
+        "profile": {
+            "id": "h3_image_2560_v1",
+            "engineId": "minimax_h3_image",
+            "name": "H3 Image",
+            "width": 2560,
+            "height": 1440,
+            "aspectRatio": "16:9",
+        },
+    }
+    page.route("**/v1/capabilities", lambda route: route.fulfill(json=mock))
+    page.route(
+        re.compile(r"/v1/projects\?limit=100$"),
+        lambda route: route.fulfill(
+            json={
+                "items": [
+                    {
+                        "project": {"id": project_id, "name": "Projeto de fixture"},
+                    }
+                ]
+            }
+        ),
+    )
+    page.route(
+        f"**/v1/generations/{job_id}",
+        lambda route: route.fulfill(
+            json={
+                "jobId": job_id,
+                "projectId": project_id,
+                "status": "WAITING_FOR_RESOURCES",
+                "stage": "INSUFFICIENT_RESOURCES",
+                "cancellationRequested": False,
+                "receipt": None,
+                "error": None,
+            }
+        ),
+    )
+    open_home(page)
+    page.get_by_role("button", name="Imagem", exact=True).press("Enter")
+    approve = page.get_by_role("checkbox", name="Autorizar uma imagem local")
+    expect(approve).not_to_be_checked()
+    approve.check()
+    page.get_by_label("O que você quer pedir ao Codex?").fill(
+        "Uma ilustração de teste."
+    )
+    send = page.get_by_role("button", name="Enviar ao Codex")
+    expect(send).to_be_disabled()
+    page.get_by_label("Projeto da imagem").select_option(project_id)
+    send.press("Enter")
+    expect(page.get_by_role("status", name="Estado da geração")).to_have_text(
+        "Aguardando recursos"
+    )
+    expect(approve).not_to_be_checked()
+    assert requests[0]["generation"] == {
+        "projectId": project_id,
+        "profileId": "h3_image_2560_v1",
+        "aspectRatio": "16:9",
+        "engineSelection": {"mode": "auto"},
+        "userApproval": True,
+    }
+    assert len(requests) == 1
 
 
 @pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])

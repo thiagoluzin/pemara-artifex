@@ -24,6 +24,7 @@ import { useWorkspaceResource } from './workspace/api'
 import { ProjectLinks, ProjectsView } from './workspace/ProjectsView'
 import { ProjectWorkspace } from './workspace/ProjectWorkspace'
 import { LibraryView } from './workspace/LibraryView'
+import { ModelsView } from './workspace/GenerationJobs'
 import type { Page, ProjectCard } from './workspace/types'
 import { PROJECT_KINDS } from './workspace/types'
 import './workspace/workspace.css'
@@ -32,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Início', icon: <IconHome />, href: '#inicio' },
   { label: 'Projetos', icon: <IconFolder />, href: '#projetos' },
   { label: 'Biblioteca', icon: <IconLayers />, href: '#biblioteca' },
-  { label: 'Modelos', icon: <IconGrid /> },
+  { label: 'Modelos', icon: <IconGrid />, href: '#modelos' },
   { label: 'Perfis', icon: <IconSliders /> },
   { label: 'Recursos', icon: <IconBox /> },
 ]
@@ -62,7 +63,7 @@ export function App() {
   const mainArea = useRef<HTMLElement>(null)
   const hash = useSyncExternalStore(subscribeHash, currentHash)
   const [area, id] = hash.split('/')
-  const route = area === '#projetos' || area === '#biblioteca' ? area : '#inicio'
+  const route = area === '#projetos' || area === '#biblioteca' || area === '#modelos' ? area : '#inicio'
   const projectId = id && ID.test(id) ? id : undefined
   const previousHash = useRef(hash)
   const recent = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=6')
@@ -123,6 +124,7 @@ export function App() {
         </main>
         {route !== '#inicio' && <main className="workspace" ref={mainArea} tabIndex={-1}>
           {route === '#biblioteca' ? <LibraryView key={projectId ?? 'all'} projectId={projectId} onChange={recent.reload} />
+            : route === '#modelos' ? <ModelsView />
             : projectId ? <ProjectWorkspace key={projectId} projectId={projectId} onChange={recent.reload} />
               : <ProjectsView search={searchValue} onChange={recent.reload} />}
         </main>}

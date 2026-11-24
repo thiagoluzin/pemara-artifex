@@ -5,6 +5,9 @@ import { useCapabilities } from '../useCapabilities'
 import { useCodexConversation } from '../useCodexConversation'
 import type { ConversationTurn, Preferences } from '../useCodexConversation'
 import { AdvancedPreferences } from './AdvancedPreferences'
+import { useWorkspaceResource } from '../workspace/api'
+import type { Page, ProjectCard } from '../workspace/types'
+import { ActiveGeneration } from '../workspace/GenerationJobs'
 
 interface CreatePanelProps {
   module: ModuleId
@@ -37,6 +40,12 @@ const MESSAGES: Record<string, string> = {
   CODEX_REQUEST_TOO_LARGE: 'O pedido excede o tamanho permitido.',
   CODEX_REQUEST_CONFLICT: 'O pedido entrou em conflito com o estado da conversa.',
   CODEX_STATUS_UNCONFIRMED: 'A conexão caiu durante o pedido. Consulte o estado para retomar a conversa.',
+  GENERATION_NOT_QUEUED: 'O Codex encerrou a resposta sem registrar a imagem na fila. O rascunho foi preservado.',
+  GENERATION_UNAVAILABLE: 'A geração local está indisponível.',
+  ENGINE_UNAVAILABLE: 'O H3 Image local está indisponível. Confira o estado em Modelos.',
+  GENERATION_WORKER_UNAVAILABLE: 'O worker local de geração está indisponível.',
+  PROJECT_NOT_FOUND: 'O projeto selecionado não está mais disponível.',
+  ITEM_ARCHIVED: 'Restaure o projeto antes de gerar uma imagem.',
 }
 
 const TURN_MESSAGES = {
@@ -75,6 +84,8 @@ function Transcript({ entries, module }: { entries: ConversationTurn[]; module: 
 export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelProps) {
   const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: '', imago: '', sonus: '' })
   const [preferences, setPreferences] = useState<Record<ModuleId, Preferences>>({ cinema: {}, imago: {}, sonus: {} })
+  const [imageApproved, setImageApproved] = useState(false)
+  const [projectId, setProjectId] = useState('')
   const { state, retry, markUnavailable } = useCapabilities()
   const chat = useCodexConversation((turn) => {
     setDrafts((current) => current[turn.module].trim() === turn.prompt
@@ -84,7 +95,15 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const draft = drafts[module]
   const latest = chat.turns[module].at(-1)
   const busyHere = chat.active === module
+  const profile = module === 'imago' && 'imageProfile' in state ? state.imageProfile : undefined
+  const approveImage = !!profile && imageApproved
+  const wantsImage = module === 'imago' && imageApproved
+  const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
+  const format = preferences[module].format
+  const ratioMatches = !profile || !format || profile.aspectRatio === format
+  const canGenerate = approveImage && ratioMatches && projectChoices.data?.items.some(({ project }) => project.id === projectId)
   const canSend = state.status === 'available' && !chat.active && !!draft.trim() && latest?.status !== 'unconfirmed'
+    && (!wantsImage || !!canGenerate)
   const statusMessage = state.status === 'checking' ? 'Consultando a API local…'
     : state.status === 'error' ? 'Não foi possível consultar a API local do ARTIFEX.'
       : state.status === 'available' ? 'Codex conectado.'
@@ -115,7 +134,13 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
       <Transcript key={module} entries={chat.turns[module]} module={module} />
       <form className="creation-form" onSubmit={(event) => {
         event.preventDefault()
-        if (canSend) chat.send(module, draft.trim(), { ...preferences[module], style: preferences[module].style?.trim() || undefined })
+        if (!canSend) return
+        const consent = canGenerate && profile ? {
+          projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
+          engineSelection: { mode: 'auto' as const }, userApproval: true as const,
+        } : undefined
+        chat.send(module, draft.trim(), { ...preferences[module], style: preferences[module].style?.trim() || undefined }, consent)
+        if (consent) setImageApproved(false)
       }}>
         <div className="field">
           <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
@@ -135,6 +160,22 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           />
         </div>
 
+        {profile && <fieldset className="generation-options" disabled={!!chat.active}>
+          <label className="archive-filter"><input type="checkbox" checked={imageApproved} onChange={(event) => setImageApproved(event.target.checked)} /> Autorizar uma imagem local</label>
+          {approveImage && <>
+            <p className="panel-note">H3 Image em {profile.width} × {profile.height} nativo. O render pode ocupar quase toda a VRAM disponível.</p>
+            <label className="field">Projeto da imagem<select required value={projectId} onChange={(event) => setProjectId(event.target.value)} disabled={!projectChoices.data?.items.length}>
+              <option value="">Selecione um projeto</option>
+              {projectChoices.data?.items.map(({ project }) => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select></label>
+            {projectChoices.loading && <p className="panel-note">Carregando projetos…</p>}
+            {projectChoices.error && <button type="button" className="text-button" onClick={projectChoices.reload}>Recarregar projetos</button>}
+            {projectChoices.data?.items.length === 0 && <a className="text-button" href="#projetos">Criar projeto</a>}
+            {!ratioMatches && <p className="panel-note">Selecione 16:9 em Avançado para usar este perfil.</p>}
+          </>}
+        </fieldset>}
+        {wantsImage && !profile && <button type="button" className="text-button" onClick={() => setImageApproved(false)}>Retirar autorização de imagem</button>}
+
         <button type="submit" className="btn-primary" disabled={!canSend}
           aria-describedby={state.status === 'available' ? 'codex-usage' : 'assistant-status'}
           aria-keyshortcuts="Control+Enter Meta+Enter">Enviar ao Codex</button>
@@ -143,7 +184,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
         <div className="creation-status">
           <p className="panel-note" id="assistant-status" role="status">{statusMessage}</p>
           {(state.status === 'available' || state.status === 'unavailable') && (
-            <p className="panel-note" id="engine-status">{state.generationReady ? 'Motores de geração disponíveis.' : 'Motores de geração indisponíveis.'}</p>
+            <p className="panel-note" id="engine-status">{state.imageProfile ? 'H3 Image local disponível em Imago.' : state.generationReady ? 'Motores de geração disponíveis.' : 'Motores de geração indisponíveis.'}</p>
           )}
           {(state.status === 'error' || (state.status === 'unavailable' && state.reason !== 'CODEX_BRIDGE_NOT_CONFIGURED')) && (
             <button type="button" className="text-button" onClick={retry}>Verificar conexão</button>
@@ -161,11 +202,15 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           {latest?.status === 'unconfirmed' && (
             <button type="button" className="text-button" disabled={!!chat.active} onClick={() => chat.recover(latest)}>Consultar pedido</button>
           )}
+          {module === 'imago' && 'generationReason' in state && state.generationReason && state.generationReason !== 'ADAPTERS_NOT_CONFIGURED' && !profile && (
+            <button type="button" className="text-button" onClick={retry}>Verificar motor local</button>
+          )}
         </div>
 
         <AdvancedPreferences module={module} value={preferences[module]}
           onChange={(value) => setPreferences((current) => ({ ...current, [module]: value }))} />
       </form>
+      {latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />}
     </aside>
   )
 }

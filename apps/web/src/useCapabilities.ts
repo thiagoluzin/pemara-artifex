@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { ImageProfile } from './workspace/generation'
 
 type CapabilityState =
   | { status: 'checking' }
   | { status: 'error' }
-  | { status: 'available' | 'unavailable'; reason: string; generationReady: boolean }
+  | { status: 'available' | 'unavailable'; reason: string; generationReady: boolean; generationReason?: string; imageProfile?: ImageProfile }
 
 export function useCapabilities() {
   const [state, setState] = useState<CapabilityState>({ status: 'checking' })
@@ -39,6 +40,8 @@ export function useCapabilities() {
           status: data.assistant.status,
           reason: data.assistant.reason,
           generationReady: data.generation.status === 'available',
+          generationReason: data.generation.reason,
+          imageProfile: data.generation.profile,
         })
       } catch {
         if (active) setState({ status: 'error' })

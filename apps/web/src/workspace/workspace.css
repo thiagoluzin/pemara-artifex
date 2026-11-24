@@ -142,6 +142,21 @@
 .asset-metadata dt { color: var(--artifex-muted); }
 .asset-metadata dd { margin: 0; overflow-wrap: anywhere; }
 
+.generation-options, .generation-job {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--artifex-border);
+  border-radius: var(--artifex-radius-control);
+  background: var(--artifex-depth);
+}
+.generation-preview { width: min(100%, 384px); }
+.generation-preview img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.generation-receipt { min-width: 0; font-size: 13px; }
+.generation-receipt summary { cursor: pointer; margin-bottom: 6px; }
+
 @media (max-width: 1020px) {
   .outline-grid { grid-template-columns: minmax(0, 1fr); }
 }
