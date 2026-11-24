@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artifex.local/schemas/asset-1.0.json",
+  "title": "ARTIFEX Asset v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "projectId", "kind", "filename", "sha256", "sizeBytes", "mime", "width", "height", "durationSeconds", "previewUrl", "thumbnailUrl", "createdAt"],
+  "properties": {
+    "id": {"type": "string", "format": "uuid"},
+    "projectId": {"type": ["string", "null"], "format": "uuid"},
+    "kind": {"enum": ["image", "video", "audio", "reference", "document"]},
+    "filename": {"type": "string", "minLength": 1, "maxLength": 160},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "sizeBytes": {"type": "integer", "minimum": 0},
+    "mime": {"type": "string"},
+    "width": {"type": ["integer", "null"], "minimum": 1},
+    "height": {"type": ["integer", "null"], "minimum": 1},
+    "durationSeconds": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "previewUrl": {"type": ["string", "null"], "pattern": "^/v1/assets/[a-f0-9-]+/preview$"},
+    "thumbnailUrl": {"type": ["string", "null"], "pattern": "^/v1/assets/[a-f0-9-]+/thumbnail$"},
+    "createdAt": {"type": "string", "format": "date-time"}
+  }
+}
