@@ -17,7 +17,10 @@ const loopback = {
   host: '127.0.0.1',
   strictPort: true,
   proxy: {
-    '^/v1/(health|capabilities)(?:\\?|$)': `http://127.0.0.1:${localPort('ARTIFEX_API_PORT', 8000)}`,
+    '^/v1/(?:health|capabilities|codex/turns(?:/[^?]+)?)(?:\\?|$)': {
+      target: `http://127.0.0.1:${localPort('ARTIFEX_API_PORT', 8000)}`,
+      headers: { 'X-Artifex-Bridge-Token': process.env.ARTIFEX_BRIDGE_TOKEN ?? '' },
+    },
   },
 }
 

@@ -62,6 +62,14 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 - Domínio confirma autorizações, não confiar em `approved: true` enviado pelo modelo.
 - Credenciais Codex autenticadas no perfil do usuário e não copiadas para o frontend. Possíveis limites/custos dependendo da conta; implementar status de login/erro sem bloquear o Studio.
 
+## Transporte disponível na Fase 01
+
+`dev_start.ps1 -EnableCodex` autoriza o transporte nesta sessão de desenvolvimento. O Vite encaminha as requisições com um token em memória e a API valida token, host e origem do navegador. O App Server é um subprocesso do ARTIFEX com JSONL por stdio. `account/read` verifica a sessão ChatGPT local, sem expor a identidade da conta para o navegador.
+
+Cada contexto da Home abre uma conversa temporária no Codex. A ponte abre a conversa em modo somente leitura, desativa as integrações MCP herdadas no subprocesso e usa `turn/start`, eventos de resposta e `turn/interrupt`. O navegador acompanha o estado por consulta à API. O ARTIFEX mantém os rascunhos e o histórico visível na aba aberta. Uma queda do App Server pode exigir nova conversa, indicada no histórico.
+
+A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O clique em **Enviar ao Codex** autoriza o envio do texto pela conta, com uso sujeito à cota do usuário. A Fase 03 conecta o MCP do ARTIFEX e a fila qualificada de geração. [Codex App Server](https://developers.openai.com/codex/app-server)
+
 ## Uso real esperado
 
 Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.

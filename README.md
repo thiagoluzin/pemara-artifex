@@ -2,7 +2,7 @@
 
 Estúdio criativo para Windows com **Cinema**, **Imago**, **Sonus**, **Forma**, **Projetos** e **Codex**. O usuário descreve o que quer em linguagem natural. O Codex recebe o pedido pelo App Server e usa as ferramentas do ARTIFEX para acionar os motores qualificados, incluindo o ComfyUI. Na aba **Continuação e edição**, a conversa usa a montagem aberta e o Codex aplica edições em novas revisões. Preferências técnicas ficam em **Avançado**.
 
-A Fase 00 disponibiliza a Home e a API de desenvolvimento. A Home tem projetos de exemplo identificados como DEMO e mostra a disponibilidade do envio ao Codex. O [roadmap](docs/13_ROADMAP_E_TAREFAS.md) descreve as próximas integrações e seus critérios de aceite.
+A Fase 01 liga a Home ao Codex App Server para conversa em texto. Cinema, Imago e Sonus mantêm contextos, conversas e rascunhos próprios na aba aberta. Os projetos de exemplo têm capas originais identificadas como DEMO. A persistência de projetos e a geração de mídia entram nas próximas etapas do [roadmap](docs/13_ROADMAP_E_TAREFAS.md).
 
 ## Desenvolvimento no Windows
 
@@ -11,6 +11,8 @@ Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local,
 ```powershell
 .\scripts\dev_start.ps1
 ```
+
+A conversa pode ser ativada pelo host com `.\scripts\dev_start.ps1 -EnableCodex`. A API usa a sessão ChatGPT do Codex instalado. Cada clique em **Enviar ao Codex** pode consumir a cota da conta. O painel mostra a conexão do Codex e a disponibilidade dos motores em campos distintos.
 
 A Home usa `http://127.0.0.1:5173` e a API usa `http://127.0.0.1:8000`. Caso essas portas estejam ocupadas, passe outro par, por exemplo `-ApiPort 8016 -WebPort 5178`. O script verifica os serviços antes de anunciar que a sessão está pronta. Os logs ficam em `storage/dev/`.
 
@@ -33,6 +35,8 @@ Com a sessão de desenvolvimento ativa, use as portas efetivas ao executar os te
 $env:ARTIFEX_HOME_TEST_PORT = '5173'
 npm run test:home
 ```
+
+Com a sessão habilitada e autenticada, defina `ARTIFEX_EXPECT_CODEX=1` para exigir prontidão do App Server no teste da Home. Os testes de envio e cancelamento usam fixtures locais.
 
 ## Documentação
 

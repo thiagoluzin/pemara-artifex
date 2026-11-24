@@ -2,7 +2,7 @@
   "name": "pemara-artifex",
   "version": "0.1.0",
   "private": true,
-  "description": "PEMARA ARTIFEX — estúdio criativo local-first (Fase 00)",
+  "description": "PEMARA ARTIFEX — estúdio criativo local-first",
   "type": "module",
   "scripts": {
     "dev:web": "npm --prefix apps/web run dev",

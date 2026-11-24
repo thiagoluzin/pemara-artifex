@@ -39,21 +39,28 @@ def test_layout_and_real_capability_response(page, width, height):
     page.set_viewport_size({"width": width, "height": height})
     with page.expect_response("**/v1/capabilities") as capability:
         open_home(page)
-    assert (
-        capability.value.json()["assistant"]["reason"] == "CODEX_BRIDGE_NOT_CONFIGURED"
-    )
-    expect(page.get_by_role("status")).to_have_text(
-        re.compile("conversa com o Codex ainda está indisponível")
+    capabilities = capability.value.json()
+    if os.environ.get("ARTIFEX_EXPECT_CODEX") == "1":
+        assert capabilities["assistant"]["reason"] == "CODEX_SESSION_READY"
+    else:
+        assert capabilities["assistant"]["status"] in ("available", "unavailable")
+    assert capabilities["generation"]["status"] == "unavailable"
+    expect(page.locator("#engine-status")).to_have_text(
+        "Motores de geração indisponíveis."
     )
     expect(page.get_by_role("button", name="Enviar ao Codex")).to_be_disabled()
     assert page.evaluate("""() => [document.documentElement, ...document.querySelectorAll(
         '.content, .panel, .modules, .projects'
     )].every(element => element.scrollWidth <= element.clientWidth)""")
+    expect(page.locator(".project-card .demo-badge")).to_have_count(3)
+    assert page.locator(".project-thumb").evaluate_all(
+        "images => images.length === 3 && images.every(img => img.complete && img.naturalWidth === 576)"
+    )
 
     if os.environ.get("ARTIFEX_CAPTURE_HOME") == "1" and width in (1440, 390):
         evidence = Path(__file__).resolve().parents[1] / "evidence"
         page.screenshot(
-            path=evidence / f"fase_00_home_{width}x{height}.png", animations="disabled"
+            path=evidence / f"fase_01_home_{width}x{height}.png", animations="disabled"
         )
 
 
@@ -132,7 +139,185 @@ def test_api_error_can_retry_without_enabling_send(page):
     )
     expect(page.get_by_role("button", name="Enviar ao Codex")).to_be_disabled()
     page.unroute(route_pattern)
-    page.get_by_role("button", name="Tentar novamente").press("Enter")
-    expect(page.get_by_role("status")).to_have_text(
-        re.compile("conversa com o Codex ainda está indisponível")
+    page.get_by_role("button", name="Verificar conexão").press("Enter")
+    expect(page.locator("#engine-status")).to_have_text(
+        "Motores de geração indisponíveis."
     )
+
+
+def capabilities(status="available", reason="CODEX_SESSION_READY"):
+    return {
+        "schemaVersion": "1.0",
+        "assistant": {"status": status, "reason": reason},
+        "generation": {"status": "unavailable"},
+    }
+
+
+@pytest.fixture
+def conversation(page):
+    expected_requests = []
+    state = {
+        "status": "running",
+        "text": "O farol",
+        "disconnect": False,
+        "canceled": [],
+    }
+    page.route("**/v1/capabilities", lambda route: route.fulfill(json=capabilities()))
+
+    def handle_turn(route):
+        request = route.request
+        if request.url.endswith("/turns"):
+            expected_requests.append(request.post_data_json)
+            if state["disconnect"]:
+                route.abort("connectionreset")
+                return
+            status, text = "pending", ""
+        else:
+            assert expected_requests, "A UI consultou um pedido não enviado"
+            turn = expected_requests[-1]
+            assert f"/{turn['conversationId']}/{turn['requestId']}" in request.url
+            if request.url.endswith("/cancel"):
+                assert request.method == "POST"
+                state["canceled"].append(turn["requestId"])
+                state.update(status="canceled")
+            else:
+                assert request.method == "GET"
+            status, text = state["status"], state["text"]
+        route.fulfill(
+            status=202 if request.url.endswith("/turns") else 200,
+            json={
+                "requestId": expected_requests[-1]["requestId"],
+                "status": status,
+                "text": text,
+                "error": None,
+                "contextReset": False,
+            },
+        )
+
+    page.route(re.compile(r"/v1/codex/turns(?:/|$)"), handle_turn)
+    return expected_requests, state
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+def test_chat_streams_increments_and_sends_preferences_by_keyboard(
+    page, conversation, width, height
+):
+    page.set_viewport_size({"width": width, "height": height})
+    requests, state = conversation
+    open_home(page)
+    expect(page.locator("#assistant-status")).to_have_text("Codex conectado.")
+    expect(page.locator("#engine-status")).to_have_text(
+        "Motores de geração indisponíveis."
+    )
+
+    advanced = page.locator(".advanced")
+    expect(advanced).not_to_have_attribute("open", "")
+    advanced.locator("summary").press("Enter")
+    page.get_by_label("Duração desejada").select_option("30")
+    page.get_by_label("Proporção desejada").select_option("16:9")
+    page.get_by_label("Estilo desejado").fill("Suspense")
+    advanced.locator("summary").press("Enter")
+    draft = page.get_by_label("O que você quer pedir ao Codex?")
+    draft.fill("Crie uma cena curta de um farol.")
+    draft.press("Control+Enter")
+    draft.press("Control+Enter")
+
+    transcript = page.get_by_role("list", name="Conversa de cinema")
+    expect(transcript).to_contain_text("O farol")
+    expect(page.get_by_role("status", name="Estado do pedido")).to_have_text(
+        "Codex está respondendo…"
+    )
+    expect(page.get_by_role("button", name="Enviar ao Codex")).to_be_disabled()
+    assert len(requests) == 1
+    assert requests[0]["preferences"] == {
+        "durationSeconds": 30,
+        "format": "16:9",
+        "style": "Suspense",
+    }
+    assert requests[0]["module"] == "cinema"
+
+    state.update(
+        status="completed",
+        text="O farol acende quando a última embarcação cruza a baía.",
+    )
+    expect(transcript).to_contain_text(state["text"])
+    expect(draft).to_have_value("")
+    expect(page.get_by_role("status", name="Estado do pedido")).to_have_text(
+        "Resposta concluída."
+    )
+    assert page.evaluate(
+        "document.documentElement.scrollWidth === document.documentElement.clientWidth"
+    )
+
+    if os.environ.get("ARTIFEX_CAPTURE_HOME") == "1":
+        evidence = Path(__file__).resolve().parents[1] / "evidence"
+        if width == 390:
+            page.locator("#panel-title").evaluate(
+                "heading => heading.scrollIntoView({block: 'start'})"
+            )
+        page.screenshot(
+            path=evidence / f"fase_01_conversa_{width}x{height}.png",
+            animations="disabled",
+        )
+
+
+def test_chat_can_cancel_and_keep_draft(page, conversation):
+    requests, state = conversation
+    open_home(page)
+    draft = page.get_by_label("O que você quer pedir ao Codex?")
+    draft.fill("Rascunho que deve continuar disponível.")
+    page.get_by_role("button", name="Enviar ao Codex").click()
+    expect(page.get_by_role("status", name="Estado do pedido")).to_have_text(
+        "Codex está respondendo…"
+    )
+    page.get_by_role("button", name="Cancelar pedido").press("Enter")
+    expect(page.get_by_role("status", name="Estado do pedido")).to_have_text(
+        "Pedido cancelado. O rascunho foi preservado."
+    )
+    assert state["canceled"] == [requests[0]["requestId"]]
+    expect(draft).to_have_value("Rascunho que deve continuar disponível.")
+    page.get_by_role("button", name="Áudio", exact=True).click()
+    expect(draft).to_have_value("")
+    expect(page.get_by_role("list", name="Conversa de cinema")).to_have_count(0)
+
+
+def test_chat_recovers_unconfirmed_submit_without_sending_again(page, conversation):
+    requests, state = conversation
+    state["disconnect"] = True
+    open_home(page)
+    draft = page.get_by_label("O que você quer pedir ao Codex?")
+    draft.fill("Um pedido que chegou antes de cair a conexão.")
+    send = page.get_by_role("button", name="Enviar ao Codex")
+    send.click()
+    recover = page.get_by_role("button", name="Consultar pedido")
+    expect(recover).to_be_visible()
+    expect(draft).to_have_value("Um pedido que chegou antes de cair a conexão.")
+    expect(send).to_be_disabled()
+    state.update(status="completed", text="Resposta recuperada da mesma conversa.")
+    recover.press("Space")
+    expect(page.get_by_role("list", name="Conversa de cinema")).to_contain_text(
+        state["text"]
+    )
+    assert len(requests) == 1
+
+
+def test_sign_in_required_preserves_draft_when_rechecking(page):
+    pattern = "**/v1/capabilities"
+    page.route(
+        pattern,
+        lambda route: route.fulfill(
+            json=capabilities("unavailable", "CODEX_LOGIN_REQUIRED")
+        ),
+    )
+    open_home(page)
+    expect(page.locator("#assistant-status")).to_contain_text("Entre no Codex")
+    draft = page.get_by_label("O que você quer pedir ao Codex?")
+    draft.fill("Pedido guardado enquanto verifico a conta.")
+    send = page.get_by_role("button", name="Enviar ao Codex")
+    expect(send).to_be_disabled()
+
+    page.unroute(pattern)
+    page.route(pattern, lambda route: route.fulfill(json=capabilities()))
+    page.get_by_role("button", name="Verificar conexão").click()
+    expect(send).to_be_enabled()
+    expect(draft).to_have_value("Pedido guardado enquanto verifico a conta.")

@@ -11,6 +11,7 @@ export interface DemoProject {
   name: string
   kind: string
   description: string
+  thumbnail: string
   scenes: number
   updatedAt: string
   isDemo: true

@@ -8,6 +8,9 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 |---|---|---|---|
 | GET | `/v1/health` | API está respondendo | NÃO declarar motor pronto |
 | GET | `/v1/capabilities` | Capacidades verificadas da instalação | Inclui `checkedAt`, `status`, `reasons` |
+| POST | `/v1/codex/turns` | Iniciar pedido em texto | Responde 202 com o estado do pedido e protege repetição pelo `requestId` |
+| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado e texto incremental | Exige os dois identificadores da conversa |
+| POST | `/v1/codex/turns/{conversationId}/{requestId}/cancel` | Solicitar cancelamento | Só altera o pedido identificado. O resultado final vem do App Server |
 | GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
 | GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
 | GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
@@ -56,7 +59,13 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 
 **Observação:** exemplo de payload, não confirmação de disponibilidade de nenhum motor. O esquema completo encontra-se em `contracts/generation-request.schema.json`.
 
-Na Fase 00, `/v1/capabilities` informa `assistant.status: unavailable` com `reason: CODEX_BRIDGE_NOT_CONFIGURED` e `generation.status: unavailable` com `reason: ADAPTERS_NOT_CONFIGURED`. `engines` lista candidatos com `status: unknown` enquanto o ARTIFEX aguarda qualificação. `engineCount` conta os candidatos listados.
+Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason: CODEX_SESSION_READY` quando a ponte ativada confirma a conta ChatGPT no App Server. Um código de indisponibilidade descreve falhas de configuração, instalação, conexão ou login. `generation` reporta `ADAPTERS_NOT_CONFIGURED`. `engines` lista candidatos com `status: unknown` enquanto o ARTIFEX aguarda qualificação. `engineCount` conta os candidatos listados.
+
+## Pedidos em texto ao Codex
+
+`POST /v1/codex/turns` recebe `conversationId` e `requestId` como UUIDs v4, `module` com `cinema`, `imago` ou `sonus`, e `prompt` de até 24 mil caracteres. `previousRequestId` é opcional. `preferences` aceita `durationSeconds` para vídeo e áudio, `format` para a proporção de vídeo ou imagem e `style` para qualquer módulo. O OpenAPI documenta os campos e a API valida o tamanho do corpo antes de interpretar o JSON.
+
+O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
 
 ## Máquina de estados de geração
 

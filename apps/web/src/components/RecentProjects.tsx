@@ -11,10 +11,11 @@ export function RecentProjects({ projects }: { projects: DemoProject[] }) {
         {projects.map((project) => (
           <details key={project.id} className="project-card">
             <summary>
-              <span className="demo-badge">DEMO</span>
-              <span className="project-name">{project.name}</span>
-              <span className="project-meta">
-                {project.kind} · {project.scenes} cenas
+              <img className="project-thumb" src={project.thumbnail} alt="" width={576} height={288} />
+              <span className="project-summary">
+                <span className="demo-badge">DEMO</span>
+                <span className="project-name">{project.name}</span>
+                <span className="project-meta">{project.kind} · {project.scenes} cenas</span>
               </span>
             </summary>
             <p className="project-meta">{project.description}</p>

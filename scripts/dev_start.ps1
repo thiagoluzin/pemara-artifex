@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1024, 65535)][int]$ApiPort = 8000,
-    [ValidateRange(1024, 65535)][int]$WebPort = 5173
+    [ValidateRange(1024, 65535)][int]$WebPort = 5173,
+    [switch]$EnableCodex
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +45,8 @@ $lock = Open-ArtifexDevLock
 $processes = @()
 $previousApiPort = $env:ARTIFEX_API_PORT
 $previousWebPort = $env:ARTIFEX_WEB_PORT
+$previousCodexEnabled = $env:ARTIFEX_CODEX_ENABLED
+$previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
 try {
     foreach ($entry in Get-ArtifexDevSession) {
         if (Get-ArtifexDevProcess $entry) { throw 'Já existe uma sessão ARTIFEX. Use dev_stop.ps1 para encerrá-la.' }
@@ -59,6 +62,13 @@ try {
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
+    if ($EnableCodex) {
+        $env:ARTIFEX_CODEX_ENABLED = '1'
+        $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    } else {
+        $env:ARTIFEX_CODEX_ENABLED = '0'
+        $env:ARTIFEX_BRIDGE_TOKEN = $null
+    }
 
     $api = Start-Process -FilePath $python -ArgumentList 'services/api/run_dev.py' `
         -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'api.log') `
@@ -86,5 +96,7 @@ try {
 } finally {
     $env:ARTIFEX_API_PORT = $previousApiPort
     $env:ARTIFEX_WEB_PORT = $previousWebPort
+    $env:ARTIFEX_CODEX_ENABLED = $previousCodexEnabled
+    $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
     $lock.Dispose()
 }

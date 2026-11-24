@@ -271,6 +271,15 @@ button, input, textarea { font: inherit; }
 
 .project-card summary::-webkit-details-marker { display: none; }
 .project-card summary:hover .project-name { text-decoration: underline; }
+.project-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: var(--artifex-radius-control);
+}
+.project-summary { display: grid; gap: 4px; }
 .project-name { font-weight: 600; }
 .project-meta {
   font-size: 13px;
@@ -331,15 +340,25 @@ button, input, textarea { font: inherit; }
   font-weight: 600;
 }
 
-.field textarea {
+.creation-form, .preference-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.creation-status { display: grid; gap: 4px; }
+.preference-fields { margin-top: 12px; }
+
+.field textarea, .field input, .field select {
   display: block;
   width: 100%;
-  min-height: 108px;
   padding: 11px;
   background: var(--artifex-depth);
   color: inherit;
   border: 1px solid var(--artifex-border);
   border-radius: var(--artifex-radius-control);
+}
+.field textarea {
+  min-height: 108px;
   resize: vertical;
 }
 
@@ -370,7 +389,7 @@ button, input, textarea { font: inherit; }
 }
 
 .text-button {
-  align-self: start;
+  justify-self: start;
   padding: 3px 0;
   border: 0;
   background: transparent;
@@ -378,6 +397,30 @@ button, input, textarea { font: inherit; }
   text-decoration: underline;
   cursor: pointer;
 }
+.text-button:disabled { opacity: 0.7; cursor: wait; }
+
+.transcript {
+  margin: 0;
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+  max-height: 270px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  list-style: none;
+  border: 1px solid var(--artifex-border);
+  border-radius: var(--artifex-radius-control);
+  background: var(--artifex-depth);
+}
+.transcript li + li { padding-top: 10px; border-top: 1px solid var(--artifex-border); }
+.conversation-message {
+  margin: 0 0 9px;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.conversation-message:last-child { margin-bottom: 0; }
+.conversation-message strong { display: block; color: var(--artifex-muted); font-size: 12px; }
 
 .advanced {
   padding-top: 12px;
@@ -448,6 +491,7 @@ button, input, textarea { font: inherit; }
   .hero { min-height: 104px; }
   .modules, .projects { grid-template-columns: minmax(0, 1fr); }
   .modules { gap: 8px; }
+  .project-card summary { grid-template-columns: 94px minmax(0, 1fr); align-items: center; gap: 12px; }
   .module-card {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;

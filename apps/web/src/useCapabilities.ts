@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react'
 
-type CapabilityState = 'checking' | 'unavailable' | 'error'
+type CapabilityState =
+  | { status: 'checking' }
+  | { status: 'error' }
+  | { status: 'available' | 'unavailable'; reason: string; generationReady: boolean }
 
 export function useCapabilities() {
-  const [status, setStatus] = useState<CapabilityState>('checking')
+  const [state, setState] = useState<CapabilityState>({ status: 'checking' })
   const [attempt, setAttempt] = useState(0)
 
   function retry() {
-    setStatus('checking')
+    setState({ status: 'checking' })
     setAttempt((value) => value + 1)
+  }
+
+  function markUnavailable(reason: string) {
+    setState((current) => 'generationReady' in current
+      ? { ...current, status: 'unavailable', reason } : current)
   }
 
   useEffect(() => {
     const controller = new AbortController()
-    const deadline = window.setTimeout(() => controller.abort(), 5000)
+    const deadline = window.setTimeout(() => controller.abort(), 18000)
     let active = true
 
     async function check() {
@@ -21,13 +29,19 @@ export function useCapabilities() {
         const response = await fetch('/v1/capabilities', { signal: controller.signal, cache: 'no-store' })
         if (!response.ok) throw new Error('API indisponível')
         const data = await response.json()
-        if (data?.schemaVersion !== '1.0' || data.assistant?.status !== 'unavailable'
-          || data.generation?.status !== 'unavailable') {
+        if (data?.schemaVersion !== '1.0'
+          || !['available', 'unavailable'].includes(data.assistant?.status)
+          || typeof data.assistant?.reason !== 'string'
+          || !['available', 'unavailable'].includes(data.generation?.status)) {
           throw new Error('Contrato de capacidades incompatível')
         }
-        if (active) setStatus('unavailable')
+        if (active) setState({
+          status: data.assistant.status,
+          reason: data.assistant.reason,
+          generationReady: data.generation.status === 'available',
+        })
       } catch {
-        if (active) setStatus('error')
+        if (active) setState({ status: 'error' })
       } finally {
         window.clearTimeout(deadline)
       }
@@ -41,5 +55,5 @@ export function useCapabilities() {
     }
   }, [attempt])
 
-  return { status, retry }
+  return { state, retry, markUnavailable }
 }
