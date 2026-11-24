@@ -1,49 +1,68 @@
+import { useLayoutEffect, useRef } from 'react'
+
 interface TopBarProps {
   searchValue: string
   onSearchChange: (value: string) => void
+  onSearchSubmit: () => void
+  menuOpen: boolean
+  onMenuToggle: () => void
 }
 
-export function TopBar({ searchValue, onSearchChange }: TopBarProps) {
+export function TopBar({ searchValue, onSearchChange, onSearchSubmit, menuOpen, onMenuToggle }: TopBarProps) {
+  const input = useRef<HTMLInputElement>(null)
+
+  useLayoutEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        input.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
+
   return (
     <header className="topbar">
-      <a className="brand" href="#" aria-label="PEMARA ARTIFEX — Início">
+      <button
+        type="button"
+        className="menu-toggle"
+        aria-controls="primary-nav"
+        aria-expanded={menuOpen}
+        aria-label="Menu principal"
+        onClick={onMenuToggle}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      <a className="brand" href="#inicio" aria-label="PEMARA ARTIFEX — Início">
         <span className="brand-mark" aria-hidden="true">A</span>
         <span>
+          <span className="brand-tag">PEMARA</span>
           <span className="brand-name">ARTIFEX</span>
-          <span className="brand-tag">Creative Intelligence</span>
         </span>
       </a>
 
-      <label className="search">
+      <form className="search" role="search" onSubmit={(event) => {
+        event.preventDefault()
+        onSearchSubmit()
+      }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
         <input
+          ref={input}
           type="search"
           value={searchValue}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Buscar projetos, modelos, recursos…"
-          aria-label="Buscar"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Buscar projetos de exemplo"
+          aria-label="Buscar projetos de exemplo"
+          aria-keyshortcuts="Control+K Meta+K"
         />
-        <kbd>Ctrl K</kbd>
-      </label>
-
-      <div className="topbar-actions">
-        <button type="button" className="icon-btn" aria-label="Notificações" title="Notificações">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-          </svg>
-        </button>
-        <button type="button" className="icon-btn" aria-label="Ajuda" title="Ajuda">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
-            <path d="M12 17h.01" />
-          </svg>
-        </button>
-      </div>
+        <kbd aria-hidden="true">Ctrl K</kbd>
+      </form>
     </header>
   )
 }

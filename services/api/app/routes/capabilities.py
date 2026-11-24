@@ -41,6 +41,14 @@ def capabilities() -> dict:
         "schemaVersion": "1.0",
         "checkedAt": _now_iso(),
         "environment": settings.environment,
+        "assistant": {
+            "status": "unavailable",
+            "reason": "CODEX_BRIDGE_NOT_CONFIGURED",
+        },
+        "generation": {
+            "status": "unavailable",
+            "reason": "ADAPTERS_NOT_CONFIGURED",
+        },
         "engineCount": len(_ENGINE_CANDIDATES),
         "engines": _ENGINE_CANDIDATES,
     }

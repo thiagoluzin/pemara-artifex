@@ -56,6 +56,8 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 
 **Observação:** exemplo de payload, não confirmação de disponibilidade de nenhum motor. O esquema completo encontra-se em `contracts/generation-request.schema.json`.
 
+Na Fase 00, `/v1/capabilities` informa `assistant.status: unavailable` com `reason: CODEX_BRIDGE_NOT_CONFIGURED` e `generation.status: unavailable` com `reason: ADAPTERS_NOT_CONFIGURED`. `engines` lista candidatos com `status: unknown` enquanto o ARTIFEX aguarda qualificação. `engineCount` conta os candidatos listados.
+
 ## Máquina de estados de geração
 
 `DRAFT → VALIDATING → QUEUED → WAITING_FOR_RESOURCES → RUNNING → VERIFYING → COMPLETED`.

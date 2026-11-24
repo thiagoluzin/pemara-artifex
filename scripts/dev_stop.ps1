@@ -1,29 +1,24 @@
-﻿# ARTIFEX — encerra API + frontend de desenvolvimento iniciados por dev_start.ps1.
-# Só encerra processos que escutam nas portas 8000 e 5173 (não toca em Maestro/ComfyUI).
-
 [CmdletBinding()]
 param()
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'dev_session.ps1')
 
-Write-Host '=== ARTIFEX dev stop ==='
-
-foreach ($port in @(8000, 5173)) {
-    $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-    if (-not $conn) {
-        Write-Host "[INFO] Porta $port livre — nada a encerrar."
-        continue
-    }
-    $procIds = $conn | Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($procId in $procIds) {
-        $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
-        if ($proc) {
-            Write-Host "[INFO] Encerrando PID $procId ($($proc.ProcessName)) na porta $port ..."
-            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-            Write-Host "[OK] PID $procId encerrado."
+$lock = Open-ArtifexDevLock
+try {
+    $stopped = 0
+    foreach ($entry in Get-ArtifexDevSession) {
+        $process = Get-ArtifexDevProcess $entry
+        if ($process -and -not $process.HasExited) {
+            Stop-Process -InputObject $process
+            Wait-Process -InputObject $process -Timeout 5
+            $stopped++
         }
     }
+    if (Test-Path -LiteralPath $artifexSessionFile) {
+        Remove-Item -LiteralPath $artifexSessionFile
+    }
+    Write-Output "Processos da sessão ARTIFEX encerrados: $stopped"
+} finally {
+    $lock.Dispose()
 }
-
-Write-Host ''
-Write-Host 'Pronto. Maestro/ComfyUI (8188) não foram tocados.'

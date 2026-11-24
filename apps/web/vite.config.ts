@@ -5,15 +5,30 @@ import path from 'node:path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-// Dev server em loopback apenas. Porta 5173 é livre (verificado no preflight).
-// design/tokens.css (fonte única dos tokens) vive fora da raiz do app.
+function localPort(name: string, fallback: number): number {
+  const port = Number(process.env[name] ?? fallback)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error(`${name} deve ser uma porta entre 1024 e 65535`)
+  }
+  return port
+}
+
+const loopback = {
+  host: '127.0.0.1',
+  strictPort: true,
+  proxy: {
+    '^/v1/(health|capabilities)(?:\\?|$)': `http://127.0.0.1:${localPort('ARTIFEX_API_PORT', 8000)}`,
+  },
+}
+
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '127.0.0.1',
-    port: 5173,
+    ...loopback,
+    port: localPort('ARTIFEX_WEB_PORT', 5173),
     fs: {
-      allow: [path.resolve(__dirname, '../..')],
+      allow: [__dirname, path.resolve(__dirname, '../../design')],
     },
   },
+  preview: loopback,
 })

@@ -14,18 +14,17 @@ export function ModuleCard({ module, active, onSelect, icon }: ModuleCardProps) 
       type="button"
       className={`module-card${active ? ' active' : ''}`}
       aria-pressed={active}
+      aria-controls="create-panel"
       onClick={() => onSelect(module.id)}
     >
       <span className="module-icon" aria-hidden="true">{icon}</span>
-      <h2>{module.label}</h2>
-      <p>{module.description}</p>
-      <span className="module-cta">
-        {module.cta}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-          <path d="M5 12h14" />
-          <path d="m13 6 6 6-6 6" />
-        </svg>
+      <span className="module-copy">
+        <span className="module-title">{module.label}</span>
+        <span className="module-description">{module.description}</span>
       </span>
+      <svg className="module-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M5 12h14m-6-6 6 6-6 6" />
+      </svg>
     </button>
   )
 }

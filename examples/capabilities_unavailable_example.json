@@ -2,6 +2,8 @@
   "schemaVersion": "1.0",
   "checkedAt": "2026-11-24T00:00:00Z",
   "environment": "EXAMPLE_NOT_RUNTIME",
+  "assistant": {"status": "unavailable", "reason": "CODEX_BRIDGE_NOT_CONFIGURED"},
+  "generation": {"status": "unavailable", "reason": "ADAPTERS_NOT_CONFIGURED"},
   "engineCount": 2,
   "engines": [
     {

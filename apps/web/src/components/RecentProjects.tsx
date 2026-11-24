@@ -1,37 +1,25 @@
 import type { DemoProject } from '../types'
 
-interface RecentProjectsProps {
-  projects: DemoProject[]
-  note: string
-  onSelect: (id: string) => void
-}
+const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
 
-export function RecentProjects({ projects, note, onSelect }: RecentProjectsProps) {
+export function RecentProjects({ projects }: { projects: DemoProject[] }) {
   return (
-    <section aria-labelledby="recent-title">
-      <div className="section-title">
-        <h2 id="recent-title">Projetos recentes</h2>
-        <button type="button" className="link" onClick={() => onSelect('__all__')}>
-          Ver todos
-        </button>
-      </div>
-      <p className="demo-note">{note}</p>
+    <section id="projetos" className="recent-projects" tabIndex={-1} aria-labelledby="recent-title">
+      <h2 id="recent-title">Projetos recentes</h2>
+      {projects.length === 0 && <p className="project-meta" role="status">Nenhum projeto de exemplo encontrado.</p>}
       <div className="projects">
         {projects.map((project) => (
-          <button
-            key={project.id}
-            type="button"
-            className="project-card"
-            onClick={() => onSelect(project.id)}
-            aria-label={`Abrir projeto ${project.name} (DEMO)`}
-          >
-            <span className="project-thumb" aria-hidden="true">DEMO</span>
-            <span className="project-name">{project.name}</span>
-            <span className="project-meta">
-              {project.kind} · {project.scenes} cenas · {project.updatedAt}
-            </span>
-            <span className="demo-badge">DEMO</span>
-          </button>
+          <details key={project.id} className="project-card">
+            <summary>
+              <span className="demo-badge">DEMO</span>
+              <span className="project-name">{project.name}</span>
+              <span className="project-meta">
+                {project.kind} · {project.scenes} cenas
+              </span>
+            </summary>
+            <p className="project-meta">{project.description}</p>
+            <time className="project-meta" dateTime={project.updatedAt}>{shortDate.format(new Date(project.updatedAt))}</time>
+          </details>
         ))}
       </div>
     </section>

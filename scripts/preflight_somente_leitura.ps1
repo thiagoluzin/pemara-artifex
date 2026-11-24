@@ -8,11 +8,13 @@ foreach ($name in $commands) {
     if ($tool) { Write-Host ('[OK] ' + $name + ' => ' + $tool.Source) }
     else { Write-Host ('[AUSENTE] ' + $name) }
 }
-try {
-    $stats = Invoke-RestMethod -Method Get -Uri 'http://127.0.0.1:8188/system_stats' -TimeoutSec 2
-    Write-Host '[INFO] ComfyUI respondeu no loopback (isso NÃO certifica compatibilidade dos modelos).'
-} catch {
-    Write-Host '[INFO] ComfyUI não respondeu em 8188; sem iniciar nem encerrar processos.'
+foreach ($port in 8188, 8000, 5173) {
+    $listeners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
+    if ($listeners) {
+        $listeners | Select-Object LocalAddress, LocalPort, OwningProcess | Format-Table -AutoSize
+    } else {
+        Write-Host "[INFO] Porta $port sem listener."
+    }
 }
-Write-Host ('[INFO] Arquitetura: ' + [Environment]::Is64BitOperatingSystem)
-Write-Host '[INFO] Nenhum arquivo/serviço foi modificado.'
+Write-Host 'Confirme a saúde e a versão do ComfyUI pelo MCP comfyui-local (server_info e system_stats).'
+Write-Host ('[INFO] Windows de 64 bits: ' + [Environment]::Is64BitOperatingSystem)

@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "dev:web": "npm --prefix apps/web run dev",
-    "dev:api": "python -m uvicorn app.main:app --app-dir services/api --host 127.0.0.1 --port 8000 --reload",
+    "dev:api": "python services/api/run_dev.py",
     "build": "npm --prefix apps/web run build",
     "typecheck": "npm --prefix apps/web run typecheck",
     "lint": "npm --prefix apps/web run lint",
-    "test": "python -m pytest services/api/tests -q"
+    "test": "python -m pytest services/api/tests -q",
+    "test:home": "python -m pytest tests/test_home.py -q"
   }
 }
