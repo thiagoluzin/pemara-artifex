@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**24/11/2026. Cinema editado pelo Codex real e Imago disponível na sessão principal.** No Edge, o pedido enviado ao App Server pela aba Continuação e edição retirou a abertura fixa e criou a revisão 5 da ceramista. A revisão 4 continua acessível. A prévia de 100 quadros foi exportada com áudio e reproduzida até o fim. A avaliação artística aguarda o proprietário. O perfil H3 Image está disponível na sessão 5180, com o runtime dedicado em 8196. O checkpoint de implementação `2c22446` passou em 62 testes da API e 14 do Edge em cópia limpa. [Recibo de validação](fase_04_codex_real_20261124.json) · [Prévia da revisão 5](http://127.0.0.1:5180/v1/projects/6c3ff403-cc77-471a-849e-1ec9e9eafc02/timeline/exports/8fd2d71c-2712-4c33-91aa-8ee84b12dc9e/media)
+
 **24/11/2026. Fase 04 implementada e validada localmente.** Cinema tem versões de takes, comparação de vídeo, personagens e marcações. A timeline grava cortes e recupera revisões. O teste com App Server simulado aplicou um corte e exportou um MP4 real com áudio. [Evidências](fase_04.md)
 
 **24/11/2026. Fase 03 concluída com teste real.** Um pedido em Imago passou pelo Codex, pelo MCP do ARTIFEX e pela fila do ComfyUI dedicado. O job entregou uma imagem H3 de 2560 × 1440 na Biblioteca, com recibo, SHA-256 e workflow conferidos. [Evidências](fase_03.md)

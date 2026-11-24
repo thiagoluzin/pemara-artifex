@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-24",
+  "checkpoint": "2c22446976f88716ae781ae4b2fe6fde40504f51",
+  "webPort": 5180,
+  "imagePort": 8196,
+  "videoPort": 8197,
+  "runtime": {
+    "assistant": "CODEX_SESSION_READY",
+    "generation": "LOCAL_IMAGE_READY",
+    "cinemaGeneration": "LOCAL_VIDEO_READY",
+    "newImageRequested": false
+  },
+  "cleanCheckout": {
+    "apiTestsPassed": 62,
+    "edgeTestsPassed": 14,
+    "build": "passed",
+    "ruff": "passed",
+    "blueprint": "passed",
+    "eslintWarnings": 2
+  },
+  "edit": {
+    "request": {
+      "conversationId": "fccfe6cd-1601-4a59-bfb4-018111a05ffc",
+      "requestId": "14ffba4d-b88b-4d11-8cf7-e62b43c27fc8",
+      "prompt": "Retire os dois segundos de imagem fixa da abertura. Faça o vídeo selecionado começar no quadro zero da montagem, mantendo seus pontos de entrada e saída na fonte e deixando o clipe de áudio na posição e com o volume atuais. Aplique a edição em uma nova revisão.",
+      "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+      "revision": 4
+    },
+    "status": "completed",
+    "result": {
+      "timelineId": "f98b96e2-28ce-4f69-b431-638109e074fe",
+      "projectId": "6c3ff403-cc77-471a-849e-1ec9e9eafc02",
+      "clipId": "9248edb4-f5cc-4609-a0cb-074eac5627d0",
+      "revision": 5,
+      "previousRevision": 4
+    },
+    "openingFramesRemoved": 48,
+    "sourceInFrame": 24,
+    "sourceOutFrameExclusive": 124,
+    "previousRevisionReadBack": true,
+    "audioClipUnchanged": true
+  },
+  "export": {
+    "id": "8fd2d71c-2712-4c33-91aa-8ee84b12dc9e",
+    "revision": 5,
+    "contentKind": "live_action",
+    "status": "COMPLETED",
+    "cancelRequested": false,
+    "error": null,
+    "receipt": {
+      "sha256": "c9c44af9b288083d47047bb686944a6dc260f2e6f8d7cf4c4f50c153f55eb755",
+      "bytes": 246413,
+      "width": 1088,
+      "height": 608,
+      "fps": 24,
+      "frames": 100,
+      "durationSeconds": 4.166667,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "contentKind": "live_action",
+      "timelineId": "f98b96e2-28ce-4f69-b431-638109e074fe",
+      "revision": 5,
+      "sourceHashes": {
+        "1ab5d821-888b-4f2b-b95b-e72327b2b816": "0d4782bf0fa35577e34a298db6517623e85df9227c6514f17dee95501b1d85ee",
+        "2af7fdde-8316-4388-833e-b5dbe69d4e4e": "e9daa073e2346e7271d238289f2ae2b66780242ed0b7f4fbccd7c6c7c63c2794"
+      }
+    },
+    "previewUrl": "/v1/projects/6c3ff403-cc77-471a-849e-1ec9e9eafc02/timeline/exports/8fd2d71c-2712-4c33-91aa-8ee84b12dc9e/media",
+    "createdAt": "2026-11-24T18:03:10.315382Z"
+  },
+  "verification": {
+    "servedAndLocalBytesMatchReceipt": true,
+    "fullDecode": "passed",
+    "edgePlaybackEnded": true,
+    "humanReview": "pending"
+  }
+}
