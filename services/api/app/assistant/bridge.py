@@ -10,7 +10,7 @@ from pathlib import Path
 from time import monotonic
 from uuid import UUID
 
-from app.generation.contracts import GenerationRequest
+from app.generation.contracts import LocalGeneration
 from app.generation.service import GenerationService
 from app.timeline.assistant import TimelineAgent
 from app.timeline.contracts import TimelineApproval
@@ -42,7 +42,7 @@ MODULE_LABELS = {
 }
 INSTRUCTIONS = (
     "Você conversa com o usuário do ARTIFEX sobre criação de vídeo, imagem e áudio. "
-    "Responda em português do Brasil. Gere uma imagem apenas quando a mensagem incluir autorização ARTIFEX. "
+    "Responda em português do Brasil. Gere mídia quando a mensagem incluir autorização ARTIFEX. "
     "Use a ferramenta artifex_create_generation_request com o authorizationId da mensagem. "
     "Ela retorna o job real. Reporte o estado comprovado, sem aguardar o render e sem afirmar conclusão antes do job. "
     "Em pedidos autorizados de montagem, consulte o contexto da timeline, proponha uma alteração tipada e aplique a proposta. "
@@ -63,7 +63,7 @@ class Turn:
     thread_id: str | None = None
     turn_id: str | None = None
     context_reset: bool = False
-    generation: GenerationRequest | None = None
+    generation: LocalGeneration | None = None
     timeline_edit: TimelineApproval | None = None
 
     def update_text(
@@ -258,7 +258,9 @@ class CodexBridge:
         if len(conversation.turns) >= MAX_TURNS:
             conversation.turns.popitem(last=False)
 
-        turn = Turn(payload.requestId, fingerprint, generation=payload.image_request())
+        turn = Turn(
+            payload.requestId, fingerprint, generation=payload.generation_request()
+        )
         turn.timeline_edit = payload.timelineEdit
         conversation.turns[payload.requestId] = turn
         self.recent.append(now)
@@ -532,11 +534,22 @@ def _turn_text(payload: TurnRequest) -> str:
             f"Autorização ARTIFEX para editar o clipe selecionado, authorizationId={payload.requestId}. "
             "Chame artifex_get_timeline_context, artifex_propose_timeline_edit e artifex_apply_timeline_edit. "
             "Use índices de quadro na taxa indicada e fim exclusivo. Use a revisão confirmada do contexto. "
+            "Se o usuário pedir para tirar a abertura fixa e openingStill estiver presente, use cut_opening_still no vídeo selecionado. "
+            "Para uma mancha de luz no fundo de câmera fixa, indique Corrigir mancha no fundo na montagem. "
+            "Para alterar a atuação ou a virada dentro do vídeo, indique Refazer take. "
+            "Relate as operações realmente aplicadas e os pedidos visuais ainda pendentes. "
             "Aplique apenas a mudança solicitada. Informe a revisão devolvida pelo último tool."
         )
-    if payload.generation:
+    if payload.generation or payload.videoGeneration:
+        media = (
+            "um vídeo H3 local com verificação automática"
+            if payload.videoGeneration
+            else "uma imagem H3 local"
+        )
+        if payload.videoGeneration and payload.videoGeneration.retakeRequested:
+            media = "um novo take H3 local para revisão visual do vídeo selecionado"
         context.append(
-            f"Autorização ARTIFEX confirmada pelo host para uma imagem H3 local. "
+            f"Autorização ARTIFEX confirmada pelo host para {media}. "
             f"Chame artifex_create_generation_request com authorizationId={payload.requestId}. "
             "O projeto e o pedido original estão fixados no host. Informe o estado retornado pela ferramenta."
         )

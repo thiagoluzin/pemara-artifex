@@ -178,7 +178,6 @@ for line in sys.stdin:
 
         authorization = re.search(r"authorizationId=([a-f0-9-]{36})", prompt)
         if authorization and "artifex_get_timeline_context" in prompt:
-            assert "Corte o primeiro segundo deste clipe." in prompt
             with mcp_session() as (_, invoke):
                 scope = {"authorizationId": authorization[1]}
 
@@ -191,17 +190,24 @@ for line in sys.stdin:
 
                 context = tool("artifex_get_timeline_context")
                 clip = context["clip"]
+                if "Retire a imagem fixa de abertura." in prompt:
+                    assert context["openingStill"]["nextClipId"] == clip["id"]
+                    assert (
+                        context["openingStill"]["durationFrames"] == 2 * context["fps"]
+                    )
+                    assert context["occupiedRanges"][0]["mediaKind"] == "image"
+                    operation = {"op": "cut_opening_still", "clipId": clip["id"]}
+                else:
+                    assert "Corte o primeiro segundo deste clipe." in prompt
+                    operation = {
+                        "op": "trim",
+                        "clipId": clip["id"],
+                        "sourceInFrame": clip["sourceInFrame"] + int(context["fps"]),
+                        "sourceOutFrame": clip["sourceOutFrame"],
+                    }
                 proposed = tool(
                     "artifex_propose_timeline_edit",
-                    operations=[
-                        {
-                            "op": "trim",
-                            "clipId": clip["id"],
-                            "sourceInFrame": clip["sourceInFrame"]
-                            + int(context["fps"]),
-                            "sourceOutFrame": clip["sourceOutFrame"],
-                        }
-                    ],
+                    operations=[operation],
                 )
                 arguments = dict(
                     proposalId=proposed["proposalId"],

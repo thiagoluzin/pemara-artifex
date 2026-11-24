@@ -7,6 +7,10 @@ from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import UUID4, ValidationError
 
+from app.generation.cinema_profile import (
+    ENGINE_ID as VIDEO_ENGINE,
+    PROFILE as VIDEO_PROFILE,
+)
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
 from app.generation.registry import ENGINE_ID, PROFILE
 from app.routes.local_access import WorkspaceRoute
@@ -21,12 +25,19 @@ internal = APIRouter(include_in_schema=False)
 def list_engines(
     request: Request, mediaType: Literal["image", "video", "audio"] | None = None
 ) -> dict:
-    engine = request.app.state.generation.registry.check()
-    return {"items": [engine] if mediaType in (None, "image") else []}
+    service = request.app.state.generation
+    items = []
+    if mediaType in (None, "image"):
+        items.append(service.registry.check())
+    if mediaType in (None, "video"):
+        items.append(service.cinema.check())
+    return {"items": items}
 
 
 @router.get("/engines/{engine_id}")
 def get_engine(request: Request, engine_id: str) -> dict:
+    if engine_id == VIDEO_ENGINE:
+        return request.app.state.generation.cinema.check()
     if engine_id != ENGINE_ID:
         raise WorkspaceError(
             404, "ENGINE_NOT_FOUND", "Motor indisponível no catálogo do ARTIFEX."
@@ -36,11 +47,13 @@ def get_engine(request: Request, engine_id: str) -> dict:
 
 @router.get("/profiles")
 def list_profiles(request: Request, engineId: str | None = None) -> dict:
-    return {
-        "items": [PROFILE]
-        if engineId in (None, ENGINE_ID) and request.app.state.generation.enabled
-        else []
-    }
+    service = request.app.state.generation
+    items = (
+        [PROFILE] if engineId in (None, ENGINE_ID) and service.registry.client else []
+    )
+    if engineId in (None, VIDEO_ENGINE) and service.cinema.client:
+        items.append(VIDEO_PROFILE)
+    return {"items": items}
 
 
 @router.get("/loras")

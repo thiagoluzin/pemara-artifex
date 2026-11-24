@@ -76,7 +76,7 @@ def add_assets(client, project_id, media):
     return assets
 
 
-def timeline_fixture(http, media):
+def timeline_fixture(http, media, *, opening_frames=24):
     project = create_project(http)
     project_id = project["id"]
     path = f"/v1/projects/{project_id}/timeline"
@@ -95,13 +95,13 @@ def timeline_fixture(http, media):
                     trackId=tracks["video"],
                     assetId=assets[0]["id"],
                     startFrame=0,
-                    sourceOutFrame=24,
+                    sourceOutFrame=opening_frames,
                 ),
                 dict(
                     op="add",
                     trackId=tracks["video"],
                     assetId=assets[1]["id"],
-                    startFrame=24,
+                    startFrame=opening_frames,
                     sourceOutFrame=72,
                 ),
                 dict(
@@ -118,22 +118,29 @@ def timeline_fixture(http, media):
     return project_id, path, assets, edit.json()
 
 
+@pytest.mark.parametrize("cut_opening", [False, True], ids=["trim", "fixed_opening"])
 def test_timeline_prompt_routes_through_mcp_and_exports_revision(
-    tmp_path, monkeypatch, media
+    tmp_path, monkeypatch, media, cut_opening
 ):
     database = Database(tmp_path / "data")
     service = GenerationService(database, EngineRegistry(None))
     agent = TimelineAgent(database)
     worker = Exports(database, Assets(database))
     with serve_artifex(database, service, monkeypatch, timeline_agent=agent) as http:
-        project_id, path, assets, before = timeline_fixture(http, media)
+        project_id, path, assets, before = timeline_fixture(
+            http, media, opening_frames=48 if cut_opening else 24
+        )
         video = next(
             clip for clip in before["clips"] if clip["assetId"] == assets[1]["id"]
         )
         request = new_request(
             conversationId=str(uuid4()),
             module="cinema",
-            prompt="Corte o primeiro segundo deste clipe.",
+            prompt=(
+                "Retire a imagem fixa de abertura."
+                if cut_opening
+                else "Corte o primeiro segundo deste clipe."
+            ),
             timelineEdit=dict(
                 projectId=project_id,
                 timelineId=before["id"],
@@ -171,12 +178,22 @@ def test_timeline_prompt_routes_through_mcp_and_exports_revision(
         assert http.get(path, params={"revision": 2}).json()["timeline"] == before
         current = http.get(path).json()["timeline"]
         assert current["durationFrames"] == 72
-        assert (
-            next(clip for clip in current["clips"] if clip["id"] == video["id"])[
-                "sourceInFrame"
-            ]
-            == 24
-        )
+        after = next(clip for clip in current["clips"] if clip["id"] == video["id"])
+        if cut_opening:
+            assert current["openingStill"] is None
+            assert after == {**video, "startFrame": 0}
+            assert len(current["clips"]) == 2
+            assert (
+                next(
+                    clip
+                    for clip in before["clips"]
+                    if clip["assetId"] == assets[2]["id"]
+                )
+                in current["clips"]
+            )
+            assert http.get(assets[0]["previewUrl"]).content == media[0][1]
+        else:
+            assert after["sourceInFrame"] == 24
         assert (
             http.patch(
                 path,
@@ -205,7 +222,8 @@ def test_timeline_prompt_routes_through_mcp_and_exports_revision(
         assert output["status"] == "COMPLETED", output
         receipt = output["receipt"]
         assert receipt["sourceHashes"] == {
-            asset["id"]: asset["sha256"] for asset in assets
+            asset["id"]: asset["sha256"]
+            for asset in (assets[1:] if cut_opening else assets)
         }
         assert receipt["frames"] == 72 and receipt["durationSeconds"] == 3
         assert receipt["videoCodec"] == "h264" and receipt["audioCodec"] == "aac"

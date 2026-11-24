@@ -19,7 +19,7 @@ from app.workspace.errors import WorkspaceError
 
 from .contracts import CreateTakeVersion, PutCharacter, ReviewTakeVersion, TakeMarker
 from .media import probe, verified_source
-from .store import project_asset
+from .store import insert_take_version, project_asset
 
 
 def require_take(
@@ -252,7 +252,7 @@ class CinemaBoard:
                     (take_id,),
                 ).fetchone()
                 parent = latest["id"] if latest else None
-            identifier, now = str(uuid4()), utc_now()
+            now = utc_now()
             data = {
                 "sha256": asset["sha256"],
                 "model": (receipt or {}).get("engineId"),
@@ -268,17 +268,8 @@ class CinemaBoard:
                     "assetId": asset["id"],
                 },
             }
-            conn.execute(
-                """INSERT INTO take_versions(id,take_id,parent_version_id,asset_id,parameters_json,created_at)
-                   VALUES (?,?,?,?,?,?)""",
-                (
-                    identifier,
-                    take_id,
-                    parent,
-                    asset["id"],
-                    json.dumps(data, ensure_ascii=False),
-                    now,
-                ),
+            identifier = insert_take_version(
+                conn, take_id, parent, asset["id"], data, now
             )
             result = _version_view(
                 conn, project_id, _version(conn, take_id, identifier)

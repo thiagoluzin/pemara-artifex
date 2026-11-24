@@ -86,7 +86,7 @@ async def submit_turn(request: Request, response: Response) -> TurnSnapshot:
         if not bridge.mcp or not bridge.timeline_agent:
             raise AssistantError(409, "TIMELINE_EDIT_UNAVAILABLE")
         await run_in_threadpool(bridge.timeline_agent.prepare, payload.timelineEdit)
-    if generation := payload.image_request():
+    if generation := payload.generation_request():
         if not bridge.mcp or not bridge.generation:
             raise AssistantError(409, "GENERATION_UNAVAILABLE")
         await run_in_threadpool(bridge.generation.prepare, generation)

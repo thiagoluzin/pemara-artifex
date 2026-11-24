@@ -44,13 +44,23 @@ async def capabilities(request: Request, response: Response) -> dict:
     bridge = request.app.state.codex
     service = request.app.state.generation
     engine_status = {"status": "unavailable", "reason": "ADAPTERS_NOT_CONFIGURED"}
+    cinema_status = {
+        "status": "unavailable",
+        "reason": "VIDEO_RUNTIME_NOT_CONFIGURED",
+        "configured": False,
+    }
     engines = _ENGINE_CANDIDATES
     if is_from_host(request):
         if service.enabled:
-            assistant, engine_status = await asyncio.gather(
-                bridge.check(), run_in_threadpool(service.availability)
+            assistant, engine_status, cinema_status = await asyncio.gather(
+                bridge.check(),
+                run_in_threadpool(service.availability),
+                run_in_threadpool(service.cinema_availability),
             )
-            engines = [await run_in_threadpool(service.registry.check)]
+            engines = [
+                await run_in_threadpool(service.registry.check),
+                await run_in_threadpool(service.cinema.check),
+            ]
         else:
             assistant = await bridge.check()
     else:
@@ -61,6 +71,7 @@ async def capabilities(request: Request, response: Response) -> dict:
         "environment": settings.environment,
         "assistant": assistant,
         "generation": engine_status,
+        "cinemaGeneration": cinema_status,
         "engineCount": len(engines),
         "engines": engines,
     }

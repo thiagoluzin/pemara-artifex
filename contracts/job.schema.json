@@ -68,12 +68,59 @@
     "cancellationRequested": {
       "type": "boolean"
     },
+    "mediaType": {"enum": ["image", "video"]},
+    "backgroundRepair": {
+      "type": "object",
+      "required": ["clipId", "timelineId"],
+      "oneOf": [{"required": ["area"]}, {"required": ["automatic"]}],
+      "properties": {
+        "clipId": {"type": "string", "format": "uuid"},
+        "timelineId": {"type": "string", "format": "uuid"},
+        "automatic": {"const": true},
+        "area": {"type": "object"}
+      }
+    },
+    "backgroundAnalysis": {"type": "object"},
+    "attempt": {"type": "integer", "minimum": 1, "maximum": 2},
+    "maxAttempts": {"type": "integer", "minimum": 1, "maximum": 2},
+    "rejectedAttempts": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["attempt", "review"],
+        "properties": {
+          "attempt": {"type": "integer", "minimum": 1, "maximum": 2},
+          "review": {"type": "object", "required": ["sha256", "fps", "frames", "long_holds", "color_drifts"]},
+          "correctionPrompt": {"type": "string"},
+          "retryScheduled": {"type": "boolean"}
+        }
+      }
+    },
     "receipt": {
       "type": ["object", "null"],
       "required": ["artifactId", "jobId", "kind", "sha256", "bytes", "mime", "engineId", "engineVersion", "workflowHash", "createdAt", "humanReviewStatus"],
       "properties": {
         "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "workflowHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "replacesAssetId": {"type": "string", "format": "uuid"},
+        "backgroundRepair": {
+          "type": "object",
+          "required": ["clipId", "timelineId", "sourceSha256", "frames", "audioTracks"],
+          "oneOf": [
+            {"required": ["area", "box", "changedLumaPixelFrames"]},
+            {"required": ["automatic", "correctedFrames", "trackedFrames", "frameRanges"]}
+          ]
+        },
+        "application": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": {"enum": ["APPLIED", "STALE"]},
+            "revision": {"type": "integer", "minimum": 1},
+            "previousRevision": {"type": "integer", "minimum": 1}
+          }
+        },
+        "workflowHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
         "humanReviewStatus": {"enum": ["PENDING", "APPROVED", "REJECTED"]}
       }
     },

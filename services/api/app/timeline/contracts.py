@@ -11,6 +11,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.generation.contracts import BackgroundArea
+
 FPS = 24
 MAX_FRAMES = FPS * 600
 MAX_CLIPS = 40
@@ -70,15 +72,56 @@ class RemoveClip(StrictModel):
     clipId: UUID4
 
 
+class CutOpeningStill(StrictModel):
+    op: Literal["cut_opening_still"]
+    clipId: UUID4
+
+
+class ReplaceTake(StrictModel):
+    op: Literal["replace_take"]
+    clipId: UUID4
+    takeVersionId: UUID4
+
+
+class ApplyBackgroundRepair(StrictModel):
+    op: Literal["apply_background_repair"]
+    clipId: UUID4
+    jobId: UUID4
+    sha256: Digest
+
+
 Operation = Annotated[
-    AddClip | TrimClip | MoveClip | SetVolume | RemoveClip, Field(discriminator="op")
+    AddClip
+    | TrimClip
+    | MoveClip
+    | SetVolume
+    | RemoveClip
+    | CutOpeningStill
+    | ReplaceTake
+    | ApplyBackgroundRepair,
+    Field(discriminator="op"),
 ]
-CodexOperation = Annotated[TrimClip | MoveClip | SetVolume, Field(discriminator="op")]
+CodexOperation = Annotated[
+    TrimClip | MoveClip | SetVolume | CutOpeningStill, Field(discriminator="op")
+]
 
 
 class EditTimeline(Command):
     expectedRevision: Revision
     operations: Annotated[list[Operation], Field(min_length=1, max_length=20)]
+
+
+class QueueBackgroundRepair(Command):
+    expectedRevision: Revision
+    clipId: UUID4
+    firstFrameAssetId: UUID4
+    lastFrameAssetId: UUID4
+    area: BackgroundArea
+    contentKind: ContentKind
+
+
+class QueueAutomaticBackground(StrictModel):
+    expectedRevision: Revision
 
 
 class RestoreTimeline(Command):

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from time import sleep
 
+from app.workspace.errors import WorkspaceError
 from app.workspace.files import DataFiles
 
 APPLICATION_ID = 0x41525446
@@ -29,9 +32,21 @@ class Database:
     def __init__(self, root: Path):
         self.files = DataFiles(root)
 
+    def _check_sidecar(self, name: str) -> None:
+        if os.name == "nt":
+            # NTFS can report a delete-pending WAL file outside the data root
+            # during the last connection's close. Revalidate the entire path.
+            for delay in (0.002, 0.008):
+                try:
+                    self.files.path(name)
+                    return
+                except WorkspaceError:
+                    sleep(delay)
+        self.files.path(name)
+
     def _connect(self) -> sqlite3.Connection:
         for suffix in ("-wal", "-shm", "-journal"):
-            self.files.path(f"artifex.sqlite{suffix}")
+            self._check_sidecar(f"artifex.sqlite{suffix}")
         connection = sqlite3.connect(
             self.files.path("artifex.sqlite"), isolation_level=None, timeout=5
         )

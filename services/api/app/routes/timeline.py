@@ -14,6 +14,8 @@ from app.timeline.contracts import (
     EditTimeline,
     ExportTimeline,
     PutCharacter,
+    QueueAutomaticBackground,
+    QueueBackgroundRepair,
     RestoreTimeline,
     ReviewTakeVersion,
     TakeMarker,
@@ -50,6 +52,37 @@ def restore_timeline(
     request: Request, project_id: UUID4, payload: RestoreTimeline
 ) -> dict:
     return request.app.state.timelines.change(str(project_id), payload)
+
+
+@router.get("/timeline/background-repairs")
+def background_repair(
+    request: Request, project_id: UUID4, clipId: UUID4, assetId: UUID4
+) -> dict:
+    service = request.app.state.generation
+    return {
+        "ready": service.background_ready(),
+        "job": service.jobs.background_for_clip(
+            str(project_id), str(clipId), str(assetId)
+        ),
+    }
+
+
+@router.post("/timeline/background-repairs", status_code=202)
+def queue_background_repair(
+    request: Request, project_id: UUID4, payload: QueueBackgroundRepair
+) -> dict:
+    return request.app.state.generation.queue_background_repair(
+        str(project_id), payload
+    )
+
+
+@router.post("/timeline/background-repairs/automatic", status_code=202)
+def queue_automatic_background(
+    request: Request, project_id: UUID4, payload: QueueAutomaticBackground
+) -> dict:
+    return request.app.state.timelines.queue_automatic_background(
+        str(project_id), payload.expectedRevision
+    )
 
 
 @router.get("/cinema")

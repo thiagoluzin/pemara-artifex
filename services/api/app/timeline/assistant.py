@@ -5,7 +5,6 @@ import sqlite3
 from threading import Lock
 from uuid import UUID
 
-from app.persistence.assets import asset_view
 from app.persistence.database import Database, utc_now
 from app.persistence.workspace_queries import require_active, require_project
 from app.workspace.errors import WorkspaceError
@@ -20,9 +19,9 @@ from .contracts import (
 from .store import (
     _apply,
     _clip,
+    _view,
     apply_revision,
     end_frame,
-    project_asset,
     require_timeline,
     require_timeline_revision,
     snapshot,
@@ -31,11 +30,11 @@ from .store import (
 TIMELINE_TOOLS = {
     "artifex_get_timeline_context": (
         TimelineContextInput,
-        "Consulta a revisão e o clipe selecionado para edição. Os intervalos usam quadros na taxa fps informada.",
+        "Consulta o clipe, os tipos de mídia na faixa e a abertura de imagens fixas imediatamente antes do vídeo selecionado. Os intervalos usam quadros na taxa fps informada.",
     ),
     "artifex_propose_timeline_edit": (
         TimelineProposalInput,
-        "Valida uma alteração no clipe autorizado. Aceita trim (intervalo de origem com fim exclusivo), move e volume. Devolve proposalId.",
+        "Valida uma alteração no clipe autorizado. Aceita trim (intervalo de origem com fim exclusivo), move, volume e cut_opening_still (retira as imagens iniciais antes do vídeo selecionado e antecipa a faixa de vídeo). Devolve proposalId.",
     ),
     "artifex_apply_timeline_edit": (
         TimelineApplyInput,
@@ -114,7 +113,9 @@ class TimelineAgent:
     def _context(self, approval: TimelineApproval) -> dict:
         with self.database.transaction() as conn:
             project, timeline, state, clip = self._selection(conn, approval)
-            media = asset_view(project_asset(conn, project["id"], clip["assetId"]))
+            view = _view(conn, state)
+            assets = {asset["id"]: asset for asset in view["assets"]}
+            media = assets[clip["assetId"]]
             take = None
             if clip["takeVersionId"]:
                 row = conn.execute(
@@ -129,6 +130,7 @@ class TimelineAgent:
                         "title": row["title"],
                         "scene": row["scene_title"],
                     }
+            opening = view["openingStill"]
             return {
                 "projectId": project["id"],
                 "timelineId": timeline["id"],
@@ -138,10 +140,17 @@ class TimelineAgent:
                 "take": take,
                 "media": {
                     key: media[key]
-                    for key in ("id", "kind", "filename", "durationSeconds")
+                    for key in ("id", "kind", "filename", "durationSeconds", "sha256")
                 },
+                "openingStill": opening
+                if opening and opening["nextClipId"] == clip["id"]
+                else None,
                 "occupiedRanges": [
-                    {"startFrame": item["startFrame"], "endFrame": end_frame(item)}
+                    {
+                        "startFrame": item["startFrame"],
+                        "endFrame": end_frame(item),
+                        "mediaKind": assets[item["assetId"]]["kind"],
+                    }
                     for item in state["clips"]
                     if item["trackId"] == clip["trackId"] and item["id"] != clip["id"]
                 ],

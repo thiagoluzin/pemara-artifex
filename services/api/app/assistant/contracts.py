@@ -11,7 +11,13 @@ from pydantic import (
     model_validator,
 )
 
-from app.generation.contracts import AuthorizedImage, GenerationRequest
+from app.generation.contracts import (
+    AuthorizedCinema,
+    AuthorizedImage,
+    CinemaRequest,
+    GenerationRequest,
+    LocalGeneration,
+)
 from app.timeline.contracts import TimelineApproval
 
 Module = Literal["cinema", "imago", "sonus"]
@@ -38,11 +44,14 @@ class TurnRequest(BaseModel):
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     preferences: Preferences = Field(default_factory=Preferences)
     generation: AuthorizedImage | None = None
+    videoGeneration: AuthorizedCinema | None = None
     timelineEdit: TimelineApproval | None = None
 
     @model_validator(mode="after")
     def check_context(self) -> TurnRequest:
-        if self.timelineEdit and (self.module != "cinema" or self.generation):
+        if self.timelineEdit and (
+            self.module != "cinema" or self.generation or self.videoGeneration
+        ):
             raise ValueError("Um pedido de edição trata de uma revisão da montagem.")
         if self.module == "imago" and self.preferences.durationSeconds is not None:
             raise ValueError("Imago aceita preferências de imagem")
@@ -55,9 +64,24 @@ class TurnRequest(BaseModel):
             raise ValueError(
                 "A autorização de imagem precisa corresponder ao contexto Imago"
             )
+        if self.videoGeneration and (
+            self.module != "cinema"
+            or self.preferences.format not in (None, "16:9")
+            or self.videoGeneration.firstFrameAssetId
+            == self.videoGeneration.lastFrameAssetId
+        ):
+            raise ValueError(
+                "O Cinema precisa de dois quadros distintos do mesmo plano fixo"
+            )
         return self
 
-    def image_request(self) -> GenerationRequest | None:
+    def generation_request(self) -> LocalGeneration | None:
+        if self.videoGeneration is not None:
+            return CinemaRequest(
+                requestId=self.requestId,
+                prompt=self.prompt,
+                **self.videoGeneration.model_dump(exclude={"userApproval"}),
+            )
         if self.generation is None:
             return None
         return GenerationRequest(

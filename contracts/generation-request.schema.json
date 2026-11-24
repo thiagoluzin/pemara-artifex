@@ -9,10 +9,7 @@
     "requestId",
     "projectId",
     "mediaType",
-    "intent",
-    "prompt",
-    "engineSelection",
-    "qualityTier"
+    "intent"
   ],
   "properties": {
     "schemaVersion": {
@@ -37,6 +34,8 @@
       "enum": [
         "text_to_video",
         "image_to_video",
+        "first_last_frame",
+        "background_repair",
         "reference_to_video",
         "video_extend",
         "text_to_image",
@@ -131,6 +130,44 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$"
       }
     },
+    "firstFrameAssetId": {"type": "string", "format": "uuid"},
+    "lastFrameAssetId": {"type": "string", "format": "uuid"},
+    "candidateAssetId": {"type": ["string", "null"], "format": "uuid"},
+    "retakeRequested": {"type": "boolean", "default": false},
+    "backgroundRepair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clipId", "timelineId"],
+      "oneOf": [{"required": ["area"]}, {"required": ["automatic"]}],
+      "properties": {
+        "clipId": {"type": "string", "format": "uuid"},
+        "timelineId": {"type": "string", "format": "uuid"},
+        "automatic": {"const": true},
+        "area": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "top", "right", "bottom"],
+          "properties": {
+            "left": {"type": "integer", "minimum": 0, "maximum": 1000},
+            "top": {"type": "integer", "minimum": 0, "maximum": 1000},
+            "right": {"type": "integer", "minimum": 0, "maximum": 1000},
+            "bottom": {"type": "integer", "minimum": 0, "maximum": 1000}
+          }
+        }
+      }
+    },
+    "contentKind": {"enum": ["live_action", "mixed", "animation"]},
+    "automaticRetakes": {"enum": [0, 1]},
+    "pacing": {"enum": ["continuous", "preserve_holds"], "default": "continuous"},
+    "guide": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["assetId", "frame"],
+      "properties": {
+        "assetId": {"type": "string", "format": "uuid"},
+        "frame": {"type": "integer", "minimum": 1, "maximum": 122}
+      }
+    },
     "loraSelections": {
       "type": "array",
       "maxItems": 8,
@@ -214,11 +251,62 @@
   },
   "allOf": [
     {
+      "if": {"properties": {"intent": {"const": "background_repair"}}},
+      "then": {
+        "required": ["candidateAssetId", "backgroundRepair", "automaticRetakes"],
+        "properties": {
+          "backgroundRepair": {"required": ["automatic"]},
+          "candidateAssetId": {"type": "string"},
+          "automaticRetakes": {"const": 0},
+          "mediaType": {"const": "video"},
+          "guide": false
+        }
+      },
+      "else": {"required": ["prompt"]}
+    },
+    {
+      "if": {"required": ["retakeRequested"], "properties": {"retakeRequested": {"const": true}}},
+      "then": {
+        "required": ["candidateAssetId", "automaticRetakes"],
+        "properties": {
+          "candidateAssetId": {"type": "string"},
+          "automaticRetakes": {"const": 0},
+          "mediaType": {"const": "video"},
+          "intent": {"const": "first_last_frame"}
+        }
+      }
+    },
+    {
+      "if": {"required": ["backgroundRepair"], "properties": {"backgroundRepair": {"required": ["area"]}}},
+      "then": {
+        "required": ["candidateAssetId", "automaticRetakes"],
+        "properties": {
+          "candidateAssetId": {"type": "string"},
+          "automaticRetakes": {"const": 0},
+          "retakeRequested": {"const": false},
+          "guide": {"type": "null"},
+          "intent": {"const": "first_last_frame"}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"intent": {"const": "first_last_frame"}}},
+      "then": {
+        "properties": {"mediaType": {"const": "video"}},
+        "required": ["firstFrameAssetId", "lastFrameAssetId", "contentKind", "automaticRetakes"]
+      },
+      "else": {
+        "if": {"properties": {"intent": {"not": {"const": "background_repair"}}}},
+        "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}
+      }
+    },
+    {
       "if": {
         "properties": {
           "mediaType": {
             "const": "video"
-          }
+          },
+          "intent": {"not": {"enum": ["first_last_frame", "background_repair"]}}
         },
         "required": [
           "mediaType"

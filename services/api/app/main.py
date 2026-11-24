@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.assistant.bridge import CodexBridge
 from app.assistant.contracts import AssistantError
 from app.config import settings
+from app.generation.cinema_profile import CinemaRegistry
 from app.generation.comfy import ComfyClient
 from app.generation.registry import EngineRegistry
 from app.generation.service import GenerationService
@@ -48,6 +49,11 @@ def create_app(
         database,
         EngineRegistry(
             ComfyClient(settings.comfy_root) if settings.comfy_root else None
+        ),
+        CinemaRegistry(
+            ComfyClient(settings.comfy_root, port=settings.comfy_video_port)
+            if settings.comfy_root
+            else None
         ),
     )
     codex = (
