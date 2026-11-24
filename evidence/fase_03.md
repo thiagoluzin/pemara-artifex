@@ -19,6 +19,7 @@
 | MCP dedicado, `server_info`, `system_stats` e `validate_workflow` | Endpoint e versão conferidos. Grafo de sete nós válido, sem avisos, nós de parceiro ou créditos. O MCP do runtime traz uma lista histórica, por isso o worker consulta `/queue` para admissão. |
 | `Get-FileHash -Algorithm SHA256` | Os três pesos instalados coincidiram com os hashes da bancada H3 local. |
 | Codex App Server instalado, `mcpServerStatus/list` e `mcpServer/tool/call` | Somente as cinco ferramentas do ARTIFEX ficaram acessíveis no subprocesso. A chamada de criação sem autorização ativa alcançou a API e recebeu `GENERATION_APPROVAL_REQUIRED`. |
+| `python -X utf8 storage/dev/fase_03_real_smoke.py --repeat-authorized-turn` | O único pedido autorizado para o novo teste criou um job real. O Edge mostrou o PNG e o recibo. Ao reabrir a Biblioteca, a prévia decodificou em 2560 × 1440. |
 
 | Arquivo usado no perfil | SHA-256 |
 |---|---|
@@ -28,9 +29,25 @@
 
 ## Aceite com GPU
 
-O primeiro pedido real chegou ao Codex. A política do App Server bloqueou a ferramenta de escrita antes da criação do job. A Biblioteca do projeto de validação permaneceu sem uma geração. A correção aplicou a aprovação de ferramentas somente ao MCP do ARTIFEX, com lista de cinco ferramentas e verificação da autorização do turno na API. A correção passou na chamada local do App Server instalado. O teste com uma nova conversa real aguarda autorização para um segundo envio à conta Codex.
+O primeiro pedido real chegou ao Codex. A política do App Server bloqueou a ferramenta antes da criação do job. A correção aplicou aprovação de ferramentas somente ao MCP do ARTIFEX, com lista de cinco ferramentas e verificação da autorização do turno na API.
 
-Na bancada anterior, uma imagem H3 de 2560 × 1440 atingiu cerca de 29–30 GiB de VRAM total da GPU. Nesta fase, a primeira tentativa da conversa atingiu 2.730 MiB nos 32 pontos amostrados, sem atividade de render associada. Os limites de admissão do perfil são 28 GiB de VRAM livre e 32 GiB de RAM disponível.
+Às 10h43 de 24/11/2026, horário de Brasília, o novo pedido autorizado criou o job `6dc0c94b-fd79-49b8-80f9-5bca7c2d358a` para uma fotografia de uma xícara azul-cobalto. A API registrou o fluxo de `QUEUED` até `COMPLETED`, e o MCP dedicado confirmou `completed` para o mesmo prompt. O projeto de teste tem um único job, com um PNG de **2560 × 1440** e 5.375.922 bytes. A cópia da Biblioteca e a prévia HTTP coincidiram byte a byte. O workflow gravado dentro do PNG corresponde ao SHA-256 do recibo. A revisão artística permanece pendente. [Recibo e workflow](fase_03_aceite.json) · [Conversa e recibo](fase_03_imago_1440x900.png) · [Imagem na Biblioteca](fase_03_biblioteca_1440x900.png)
+
+O SHA-256 do PNG é `5c9f546378186ad8fbbf28d13b8f2c20cf57c6aab4a5e10ba39898416a3fb1e6`.
+
+### Medições da execução real
+
+ComfyUI 0.45.0, PyTorch 2.14.0+cu130 e RTX 5090, no runtime dedicado da porta `8196`. O log do ComfyUI registrou **18,35 s**. Do despacho do worker ao recibo foram **19,49 s**, ou **20,60 s** a partir da entrada na fila.
+
+| Métrica | Antes | Pico amostrado | Depois |
+|---|---:|---:|---:|
+| VRAM usada no dispositivo, `nvidia-smi` | 3,34 GiB | 29,54 GiB | — |
+| RAM usada no sistema, `psutil` | 33,71 GiB | 55,21 GiB | — |
+| RAM residente do processo ComfyUI, `psutil` | 0,95 GiB | 20,47 GiB | — |
+| VRAM livre informada pelo ComfyUI, MCP | 30,26 GiB | — | 2,67 GiB |
+| RAM livre no sistema, MCP | 61,86 GiB | — | 40,08 GiB |
+
+Os picos vêm de 42 amostras em uma única execução. A leitura após o job ficou abaixo dos 28 GiB livres exigidos para admitir outro job. Enquanto a leitura permanecer abaixo do limite, a fila aguardará recursos. Foram preservados o runtime e o perfil medido, sem descarregar pesos ou executar outro render.
 
 ## Operação e limites
 

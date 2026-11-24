@@ -1,6 +1,8 @@
 # ARTIFEX — Progresso
 
-**24/11/2026. Fase 03 implementada, com aceite em GPU pendente.** Imago conecta o Codex, o MCP do ARTIFEX e a fila ao ComfyUI dedicado para o perfil H3 Image. Os testes com fixture chegaram ao recibo e à Biblioteca. O primeiro pedido real foi bloqueado na política de ferramenta e a correção passou na chamada local do App Server instalado. [Evidências](fase_03.md)
+**24/11/2026. Fase 03 concluída com teste real.** Um pedido em Imago passou pelo Codex, pelo MCP do ARTIFEX e pela fila do ComfyUI dedicado. O job entregou uma imagem H3 de 2560 × 1440 na Biblioteca, com recibo, SHA-256 e workflow conferidos. [Evidências](fase_03.md)
+
+A próxima etapa do roadmap é a [Fase 04](../prompts/FASE_04_CINEMA.md), que cobre Cinema, a timeline e o fluxo de continuação e edição.
 
 **24/11/2026. Fase 02 concluída.** Projetos, episódios, cenas, takes e mídia persistem no SQLite e na raiz de arquivos do ARTIFEX. Projetos e Biblioteca estão acessíveis na Home. O histórico guarda as revisões e o backup copia os originais com SHA-256 verificado. Os 43 testes passaram. [Evidências e capturas](fase_02.md)
 
