@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import hmac
-
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import UUID4, ValidationError
 
 from app.assistant.bridge import CodexBridge
 from app.assistant.contracts import AssistantError, TurnRequest, TurnSnapshot
-from app.config import settings
+from app.routes.local_access import is_from_host
 
 router = APIRouter(prefix="/codex", tags=["codex"])
 MAX_REQUEST_BYTES = 256 * 1024
@@ -23,19 +21,6 @@ PUBLIC_ERRORS = {
     "CODEX_BUSY": "Já existe um pedido em andamento na ponte do Codex.",
     "CODEX_RATE_LIMIT": "Aguarde um minuto para enviar outro pedido.",
 }
-
-
-def is_from_host(request: Request) -> bool:
-    host_origin = f"http://{request.headers.get('host', '')}"
-    origin = request.headers.get("origin")
-    token = request.headers.get("x-artifex-bridge-token", "")
-    return (
-        bool(settings.bridge_token)
-        and hmac.compare_digest(settings.bridge_token.encode(), token.encode())
-        and host_origin in settings.allowed_origins
-        and request.headers.get("sec-fetch-site") in (None, "same-origin")
-        and (origin == host_origin or (origin is None and request.method == "GET"))
-    )
 
 
 def authorized_bridge(request: Request, response: Response) -> CodexBridge:

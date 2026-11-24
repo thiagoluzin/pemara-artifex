@@ -2,7 +2,8 @@
 param(
     [ValidateRange(1024, 65535)][int]$ApiPort = 8000,
     [ValidateRange(1024, 65535)][int]$WebPort = 5173,
-    [switch]$EnableCodex
+    [switch]$EnableCodex,
+    [string]$DataRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,6 +48,7 @@ $previousApiPort = $env:ARTIFEX_API_PORT
 $previousWebPort = $env:ARTIFEX_WEB_PORT
 $previousCodexEnabled = $env:ARTIFEX_CODEX_ENABLED
 $previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
+$previousDataRoot = $env:ARTIFEX_DATA_ROOT
 try {
     foreach ($entry in Get-ArtifexDevSession) {
         if (Get-ArtifexDevProcess $entry) { throw 'Já existe uma sessão ARTIFEX. Use dev_stop.ps1 para encerrá-la.' }
@@ -62,12 +64,12 @@ try {
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
+    $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
     if ($EnableCodex) {
         $env:ARTIFEX_CODEX_ENABLED = '1'
-        $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     } else {
         $env:ARTIFEX_CODEX_ENABLED = '0'
-        $env:ARTIFEX_BRIDGE_TOKEN = $null
     }
 
     $api = Start-Process -FilePath $python -ArgumentList 'services/api/run_dev.py' `
@@ -98,5 +100,6 @@ try {
     $env:ARTIFEX_WEB_PORT = $previousWebPort
     $env:ARTIFEX_CODEX_ENABLED = $previousCodexEnabled
     $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
+    $env:ARTIFEX_DATA_ROOT = $previousDataRoot
     $lock.Dispose()
 }

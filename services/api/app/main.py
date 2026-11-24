@@ -2,26 +2,42 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.assistant.bridge import CodexBridge
 from app.assistant.contracts import AssistantError
 from app.config import settings
-from app.routes import assistant, capabilities, health
+from app.persistence.assets import Assets
+from app.persistence.backups import Backups
+from app.persistence.database import Database
+from app.persistence.projects import Projects
+from app.routes import assets, assistant, capabilities, health, local_access, projects
+from app.workspace.errors import WorkspaceError
 
 
-def create_app(bridge: CodexBridge | None = None) -> FastAPI:
+def create_app(
+    bridge: CodexBridge | None = None, *, data_root: Path | None = None
+) -> FastAPI:
     codex = (
         bridge
         if bridge is not None
         else CodexBridge(settings.codex_enabled and bool(settings.bridge_token))
     )
+    database = Database(data_root if data_root is not None else settings.data_root)
+    library = Assets(database)
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(api: FastAPI):
+        database.initialize()
+        library.recover()
+        api.state.upload_slots = asyncio.Semaphore(2)
+        api.state.backup_slot = asyncio.Semaphore(1)
         try:
             yield
         finally:
@@ -34,6 +50,10 @@ def create_app(bridge: CodexBridge | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     api.state.codex = codex
+    api.state.projects = Projects(database)
+    api.state.assets = library
+    api.state.backups = Backups(database, library)
+    api.state.write_budget = local_access.WriteBudget()
     api.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
@@ -42,9 +62,13 @@ def create_app(bridge: CodexBridge | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     api.add_exception_handler(AssistantError, assistant.assistant_error)
+    api.add_exception_handler(WorkspaceError, local_access.workspace_error)
+    api.add_exception_handler(RequestValidationError, local_access.validation_error)
     api.include_router(health.router, prefix="/v1")
     api.include_router(capabilities.router, prefix="/v1")
     api.include_router(assistant.router, prefix="/v1")
+    api.include_router(projects.router, prefix="/v1")
+    api.include_router(assets.router, prefix="/v1")
     return api
 
 

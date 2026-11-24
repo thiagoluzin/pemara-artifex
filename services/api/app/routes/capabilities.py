@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Request, Response
 
 from app.config import settings
-from app.routes.assistant import is_from_host
+from app.routes.local_access import is_from_host
 
 router = APIRouter(tags=["capabilities"])
 

@@ -59,7 +59,7 @@ def wait_for(client, data, when):
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "bridge_token", TOKEN)
     fixture_path = Path(__file__).parent / "fixtures" / "app_server.py"
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
@@ -72,7 +72,9 @@ def session(monkeypatch):
 
     def factory(account="chatgpt"):
         bridge = CodexBridge(True, lambda: (*fixture_command, account))
-        return TestClient(create_app(bridge), base_url=ORIGIN), bridge
+        return TestClient(
+            create_app(bridge, data_root=tmp_path), base_url=ORIGIN
+        ), bridge
 
     return factory
 

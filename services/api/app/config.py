@@ -6,6 +6,7 @@ Loopback apenas. Nenhum segredo é lido de arquivos versionados.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 
 class Settings:
@@ -19,6 +20,10 @@ class Settings:
     environment: str = os.environ.get("ARTIFEX_ENV", "DEV")
     codex_enabled: bool = os.environ.get("ARTIFEX_CODEX_ENABLED") == "1"
     bridge_token: str = os.environ.get("ARTIFEX_BRIDGE_TOKEN", "")
+    data_root: Path = Path(
+        os.environ.get("ARTIFEX_DATA_ROOT")
+        or Path(__file__).resolve().parents[3] / "storage" / "data"
+    )
 
     @property
     def allowed_origins(self) -> list[str]:
