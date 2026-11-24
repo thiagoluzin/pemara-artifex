@@ -1,0 +1,153 @@
+"""Subprocesso local com os envelopes JSONL do Codex App Server."""
+
+import json
+import sys
+from threading import Lock, Timer
+
+from app.assistant.process import DISABLED_FEATURES
+
+write_lock = Lock()
+threads = {}
+active = {}
+account_type = sys.argv[1]
+legacy_enabled = "mcp_servers.legacy.enabled=false" not in sys.argv[2:]
+
+
+def write(message):
+    with write_lock:
+        print(json.dumps(message), flush=True)
+
+
+def result(message, value):
+    write({"id": message["id"], "result": value})
+
+
+def notify(method, **params):
+    write({"method": method, "params": params})
+
+
+def completed(thread_id, turn_id, status, items=None, error=None):
+    notify(
+        "turn/completed",
+        threadId=thread_id,
+        turn={
+            "id": turn_id,
+            "status": status,
+            "items": items or [],
+            "error": error,
+        },
+    )
+
+
+def finish_reply(thread_id, turn_id, text):
+    item = {"id": "message", "type": "agentMessage", "text": text}
+    notify("item/completed", threadId=thread_id, turnId=turn_id, item=item)
+    completed(thread_id, turn_id, "completed", [item])
+
+
+for line in sys.stdin:
+    msg = json.loads(line)
+    params = msg.get("params", {})
+    method = msg.get("method")
+    if method == "initialize":
+        result(msg, {"userAgent": "fixture-app-server"})
+    elif method == "config/read":
+        result(
+            msg,
+            {
+                "config": {
+                    "model_provider": "openai",
+                    "web_search": "disabled",
+                    "features": dict.fromkeys(DISABLED_FEATURES, False),
+                    "mcp_servers": {"legacy": {"enabled": legacy_enabled}},
+                }
+            },
+        )
+    elif method == "account/read":
+        if account_type == "none":
+            result(msg, {"account": None, "requiresOpenaiAuth": True})
+        else:
+            result(msg, {"account": {"type": account_type, "email": "PRIVATE_ACCOUNT"}})
+    elif method == "thread/start":
+        assert (
+            not legacy_enabled
+            and params["ephemeral"]
+            and params["approvalPolicy"] == "never"
+        )
+        assert params["sandbox"] == "read-only"
+        thread_id = f"thread-{len(threads) + 1}"
+        threads[thread_id] = 0
+        result(
+            msg,
+            {
+                "thread": {"id": thread_id, "ephemeral": True, "path": None},
+                "approvalPolicy": "never",
+                "sandbox": {"type": "readOnly", "networkAccess": False},
+                "modelProvider": "openai",
+            },
+        )
+    elif method == "turn/start":
+        thread_id = params["threadId"]
+        threads[thread_id] += 1
+        turn_id = f"turn-{threads[thread_id]}"
+        active[thread_id] = turn_id
+        prompt = params["input"][0]["text"]
+        assert prompt.startswith("Contexto selecionado no ARTIFEX:")
+
+        # O App Server pode emitir eventos antes da confirmação da chamada.
+        notify(
+            "turn/started",
+            threadId=thread_id,
+            turn={"id": turn_id, "status": "inProgress"},
+        )
+        notify(
+            "item/agentMessage/delta",
+            threadId="other-thread",
+            turnId=turn_id,
+            itemId="ignored",
+            delta="PRIVATE_OTHER_THREAD",
+        )
+        notify(
+            "item/agentMessage/delta",
+            threadId=thread_id,
+            turnId="other-turn",
+            itemId="ignored",
+            delta="PRIVATE_OTHER_TURN",
+        )
+        notify(
+            "item/agentMessage/delta",
+            threadId=thread_id,
+            turnId=turn_id,
+            itemId="message",
+            delta="O farol",
+        )
+        result(msg, {"turn": {"id": turn_id, "status": "inProgress"}})
+
+        if "Fixture de queda" in prompt:
+            break
+        if "Fixture de limite" in prompt:
+            completed(
+                thread_id,
+                turn_id,
+                "failed",
+                error={
+                    "message": "PRIVATE_DIAGNOSTIC",
+                    "codexErrorInfo": "usageLimitExceeded",
+                },
+            )
+        elif "Fixture de cancelamento" not in prompt:
+            preference = (
+                " Preferência de 30 s recebida."
+                if "Duração desejada: 30 s." in prompt
+                else ""
+            )
+            text = f"O farol acende. Resposta {threads[thread_id]}.{preference}"
+            timer = Timer(0.8, finish_reply, [thread_id, turn_id, text])
+            timer.daemon = True
+            timer.start()
+    elif method == "turn/interrupt":
+        assert active[params["threadId"]] == params["turnId"]
+        result(msg, {})
+        completed(params["threadId"], params["turnId"], "interrupted")
+    elif method == "thread/unsubscribe":
+        result(msg, {"status": "unsubscribed"})

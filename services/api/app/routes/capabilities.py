@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 
 from app.config import settings
+from app.routes.assistant import is_from_host
 
 router = APIRouter(tags=["capabilities"])
 
@@ -36,15 +37,15 @@ def _now_iso() -> str:
 
 
 @router.get("/capabilities")
-def capabilities() -> dict:
+async def capabilities(request: Request, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    bridge = request.app.state.codex
+    assistant = await bridge.check() if is_from_host(request) else bridge.availability()
     return {
         "schemaVersion": "1.0",
         "checkedAt": _now_iso(),
         "environment": settings.environment,
-        "assistant": {
-            "status": "unavailable",
-            "reason": "CODEX_BRIDGE_NOT_CONFIGURED",
-        },
+        "assistant": assistant,
         "generation": {
             "status": "unavailable",
             "reason": "ADAPTERS_NOT_CONFIGURED",

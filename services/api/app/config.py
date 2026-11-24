@@ -17,6 +17,8 @@ class Settings:
     port: int = int(os.environ.get("ARTIFEX_API_PORT", "8000"))
     web_port: int = int(os.environ.get("ARTIFEX_WEB_PORT", "5173"))
     environment: str = os.environ.get("ARTIFEX_ENV", "DEV")
+    codex_enabled: bool = os.environ.get("ARTIFEX_CODEX_ENABLED") == "1"
+    bridge_token: str = os.environ.get("ARTIFEX_BRIDGE_TOKEN", "")
 
     @property
     def allowed_origins(self) -> list[str]:

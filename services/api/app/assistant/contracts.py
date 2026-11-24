@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import (
+    UUID4,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+Module = Literal["cinema", "imago", "sonus"]
+TurnStatus = Literal[
+    "pending", "running", "cancelling", "completed", "canceled", "failed"
+]
+
+
+class Preferences(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    durationSeconds: Annotated[int, Field(strict=True, ge=1, le=600)] | None = None
+    format: Literal["16:9", "9:16", "1:1", "4:3"] | None = None
+    style: Annotated[str, StringConstraints(min_length=1, max_length=120)] | None = None
+
+
+class TurnRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    conversationId: UUID4
+    requestId: UUID4
+    previousRequestId: UUID4 | None = None
+    module: Module
+    prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
+    preferences: Preferences = Field(default_factory=Preferences)
+
+    @model_validator(mode="after")
+    def check_context(self) -> TurnRequest:
+        if self.module == "imago" and self.preferences.durationSeconds is not None:
+            raise ValueError("Imago aceita preferências de imagem")
+        if self.module == "sonus" and self.preferences.format is not None:
+            raise ValueError("Sonus aceita preferências de áudio")
+        return self
+
+
+class TurnSnapshot(BaseModel):
+    requestId: UUID4
+    status: TurnStatus
+    text: str
+    error: str | None = None
+    contextReset: bool = False
+
+
+class AssistantError(Exception):
+    def __init__(self, status: int, code: str):
+        super().__init__(code)
+        self.status = status
+        self.code = code
