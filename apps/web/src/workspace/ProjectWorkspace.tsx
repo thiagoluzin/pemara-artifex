@@ -6,6 +6,8 @@ import { OutlineColumn } from './OutlineColumn'
 import type { OutlineValues } from './OutlineColumn'
 import { ProjectFields } from './ProjectsView'
 import { ProjectGenerations } from './GenerationJobs'
+import { CinemaBoard } from './CinemaBoard'
+import { TimelinePanel } from './TimelinePanel'
 import { PROJECT_KINDS, SHORT_DATE } from './types'
 import type { BackupReceipt, ChangeReceipt, HistoryEntry, HistoryPage, OutlineItem, ProjectDetail } from './types'
 
@@ -68,7 +70,7 @@ export function ProjectWorkspace({ projectId, onChange }: { projectId: string; o
   const [sceneId, setScene] = useState<string>()
   const [takeId, setTake] = useState<string>()
   const [showArchived, setShowArchived] = useState(false)
-  const [tab, setTab] = useState<'outline' | 'history' | 'generation'>('outline')
+  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>('outline')
   const [editing, setEditing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
   const detail = resource.data
@@ -135,6 +137,8 @@ export function ProjectWorkspace({ projectId, onChange }: { projectId: string; o
       {changing && <p className="item-meta" role="status">Salvando projeto…</p>}
       <div className="workspace-tabs" role="group" aria-label="Área do projeto">
         <button type="button" className="workspace-tab" aria-pressed={tab === 'outline'} onClick={() => setTab('outline')}>Estrutura</button>
+        <button type="button" className="workspace-tab" aria-pressed={tab === 'cinema'} onClick={() => setTab('cinema')}>Cinema</button>
+        <button type="button" className="workspace-tab" aria-pressed={tab === 'timeline'} onClick={() => setTab('timeline')}>Continuação e edição</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'generation'} onClick={() => setTab('generation')}>Gerações</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>Histórico e backup</button>
       </div>
@@ -153,7 +157,9 @@ export function ProjectWorkspace({ projectId, onChange }: { projectId: string; o
               save={(values, item) => saveItem('takes', values, item)} patch={(item, data) => { void write(`${url}/takes/${item.id}`, 'PATCH', data) }} />
           </div>
         </>
-      ) : tab === 'generation' ? <ProjectGenerations projectId={projectId} /> : <History key={project.revision} projectId={projectId} revision={project.revision} />}
+      ) : tab === 'cinema' ? <CinemaBoard detail={detail} onChange={() => { resource.reload(); onChange() }} />
+        : tab === 'timeline' ? <TimelinePanel detail={detail} onChange={() => { resource.reload(); onChange() }} />
+          : tab === 'generation' ? <ProjectGenerations projectId={projectId} /> : <History key={project.revision} projectId={projectId} revision={project.revision} />}
     </>
   )
 }

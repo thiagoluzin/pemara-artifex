@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ModuleId } from './types'
 import type { GenerationConsent } from './workspace/generation'
+import type { ContinuationConsent, TimelineEditConsent, TimelineEditResult } from './workspace/timelineTypes'
 
 export interface Preferences {
   durationSeconds?: number
@@ -18,6 +19,7 @@ interface Snapshot {
   error: string | null
   contextReset: boolean
   jobId?: string | null
+  timelineResult?: TimelineEditResult | null
 }
 
 export interface ConversationTurn extends Omit<Snapshot, 'status'> {
@@ -27,6 +29,7 @@ export interface ConversationTurn extends Omit<Snapshot, 'status'> {
   status: TurnStatus | 'unconfirmed'
   received: boolean
   requestedGeneration?: boolean
+  requestedTimelineEdit?: boolean
 }
 
 const TURNS = '/v1/codex/turns'
@@ -104,7 +107,11 @@ export function useCodexConversation(
             update(turn, { status: 'failed', error: 'GENERATION_NOT_QUEUED' })
             return
           }
-          onCompleted(turn)
+          if (turn.requestedTimelineEdit && !view.timelineResult) {
+            update(turn, { status: 'failed', error: 'TIMELINE_EDIT_NOT_APPLIED' })
+            return
+          }
+          onCompleted({ ...turn, ...view, received: true })
           return
         }
         if (view.status === 'failed') {
@@ -130,7 +137,8 @@ export function useCodexConversation(
     }
   }
 
-  function send(module: ModuleId, prompt: string, preferences: Preferences, generation?: GenerationConsent) {
+  function send(module: ModuleId, prompt: string, preferences: Preferences, generation?: GenerationConsent,
+    timelineEdit?: TimelineEditConsent, continuation?: ContinuationConsent) {
     const previous = turns[module].at(-1)
     if (controller.current || previous?.status === 'unconfirmed') return
     const turn: ConversationTurn = {
@@ -143,7 +151,8 @@ export function useCodexConversation(
       error: null,
       contextReset: false,
       received: false,
-      requestedGeneration: !!generation,
+      requestedGeneration: !!generation || !!continuation,
+      requestedTimelineEdit: !!timelineEdit,
     }
     const previousRequestId = [...turns[module]].reverse().find((entry) => entry.received)?.requestId
     setTurns((state) => ({ ...state, [module]: [...state[module].slice(-11), turn] }))
@@ -152,7 +161,8 @@ export function useCodexConversation(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         conversationId: turn.conversationId, requestId: turn.requestId,
-        previousRequestId, module, prompt, preferences, generation,
+        previousRequestId, module, prompt, preferences, timelineEdit, generation,
+        ...(continuation ? { videoGeneration: continuation } : {}),
       }),
     })
   }
