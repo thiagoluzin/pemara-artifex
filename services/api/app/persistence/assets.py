@@ -80,11 +80,18 @@ class Assets:
         stage: StagedAsset,
         sha256: str,
         size: int,
+        *,
+        job_id: str | None = None,
     ) -> dict:
         digest = fingerprint(
             "asset.upload",
             project_id,
-            {"filename": stage.filename, "mime": stage.media.mime, "sha256": sha256},
+            {
+                "filename": stage.filename,
+                "mime": stage.media.mime,
+                "sha256": sha256,
+                **({"jobId": job_id} if job_id else {}),
+            },
         )
         with self.database.transaction() as conn:
             previous = replay(conn, request_id, digest)
@@ -124,7 +131,13 @@ class Assets:
                         stage.media.mime,
                         f"{bundle}/{stage.source.name}",
                         json.dumps(metadata),
-                        json.dumps({"type": "upload", "filename": stage.filename}),
+                        json.dumps(
+                            {
+                                "type": "generation" if job_id else "upload",
+                                "filename": stage.filename,
+                                **({"jobId": job_id} if job_id else {}),
+                            }
+                        ),
                         now,
                     ),
                 )

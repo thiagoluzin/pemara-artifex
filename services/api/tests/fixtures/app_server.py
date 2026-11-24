@@ -1,7 +1,11 @@
 """Subprocesso local com os envelopes JSONL do Codex App Server."""
 
 import json
+import os
+import re
+import subprocess
 import sys
+from contextlib import contextmanager
 from threading import Lock, Timer
 
 from app.assistant.process import DISABLED_FEATURES
@@ -11,6 +15,51 @@ threads = {}
 active = {}
 account_type = sys.argv[1]
 legacy_enabled = "mcp_servers.legacy.enabled=false" not in sys.argv[2:]
+servers = {"legacy": {"enabled": legacy_enabled}}
+for argument in sys.argv[2:]:
+    if argument.startswith("mcp_servers.artifex_generation_"):
+        key, raw = argument.split("=", 1)
+        _, name, field = key.split(".")
+        servers.setdefault(name, {})[field] = json.loads(raw)
+
+
+@contextmanager
+def mcp_session():
+    name, spec = next(
+        (name, spec)
+        for name, spec in servers.items()
+        if name.startswith("artifex_generation_")
+    )
+    assert spec["default_tools_approval_mode"] == "approve"
+    with subprocess.Popen(
+        [spec["command"], *spec["args"]],
+        cwd=spec["cwd"],
+        env=os.environ,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    ) as process:
+
+        def invoke(method, params=None):
+            process.stdin.write(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": method,
+                        "params": params or {},
+                    }
+                )
+                + "\n"
+            )
+            process.stdin.flush()
+            return json.loads(process.stdout.readline())["result"]
+
+        invoke("initialize", {"protocolVersion": "2025-11-25"})
+        yield name, invoke
+        process.stdin.close()
+        process.wait(timeout=5)
 
 
 def write(message):
@@ -59,7 +108,7 @@ for line in sys.stdin:
                     "model_provider": "openai",
                     "web_search": "disabled",
                     "features": dict.fromkeys(DISABLED_FEATURES, False),
-                    "mcp_servers": {"legacy": {"enabled": legacy_enabled}},
+                    "mcp_servers": servers,
                 }
             },
         )
@@ -86,6 +135,10 @@ for line in sys.stdin:
                 "modelProvider": "openai",
             },
         )
+    elif method == "mcpServerStatus/list":
+        with mcp_session() as (name, invoke):
+            tools = {tool["name"]: tool for tool in invoke("tools/list")["tools"]}
+        result(msg, {"data": [{"name": name, "tools": tools}], "nextCursor": None})
     elif method == "turn/start":
         thread_id = params["threadId"]
         threads[thread_id] += 1
@@ -122,6 +175,24 @@ for line in sys.stdin:
             delta="O farol",
         )
         result(msg, {"turn": {"id": turn_id, "status": "inProgress"}})
+
+        authorization = re.search(r"authorizationId=([a-f0-9-]{36})", prompt)
+        if authorization:
+            tool = {
+                "name": "artifex_create_generation_request",
+                "arguments": {"authorizationId": authorization[1]},
+            }
+            with mcp_session() as (_, invoke):
+                first = invoke("tools/call", tool)
+                second = invoke("tools/call", tool)
+            assert first == second
+            data = json.loads(first["content"][0]["text"])
+            finish_reply(
+                thread_id,
+                turn_id,
+                f"Fixture MCP: {data.get('jobId') or data['error']['code']}",
+            )
+            continue
 
         if "Fixture de queda" in prompt:
             break

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import UUID4, ValidationError
 
@@ -20,6 +23,7 @@ PUBLIC_ERRORS = {
     "CODEX_REQUEST_UNKNOWN": "O estado deste pedido não está disponível nesta sessão.",
     "CODEX_BUSY": "Já existe um pedido em andamento na ponte do Codex.",
     "CODEX_RATE_LIMIT": "Aguarde um minuto para enviar outro pedido.",
+    "GENERATION_UNAVAILABLE": "A geração local está indisponível nesta sessão.",
 }
 
 
@@ -75,6 +79,10 @@ async def submit_turn(request: Request, response: Response) -> TurnSnapshot:
         payload = TurnRequest.model_validate_json(body)
     except ValidationError as exc:
         raise AssistantError(422, "CODEX_INVALID_REQUEST") from exc
+    if generation := payload.image_request():
+        if not bridge.mcp or not bridge.generation:
+            raise AssistantError(409, "GENERATION_UNAVAILABLE")
+        await run_in_threadpool(bridge.generation.prepare, generation)
     return bridge.submit(payload)
 
 
@@ -82,7 +90,14 @@ async def submit_turn(request: Request, response: Response) -> TurnSnapshot:
 async def get_turn(
     request: Request, response: Response, conversation_id: UUID4, request_id: UUID4
 ) -> TurnSnapshot:
-    return authorized_bridge(request, response).snapshot(conversation_id, request_id)
+    bridge = authorized_bridge(request, response)
+    view = bridge.snapshot(conversation_id, request_id)
+    job_id = (
+        await run_in_threadpool(bridge.job_for_turn, conversation_id, request_id)
+        if bridge.mcp
+        else None
+    )
+    return view.model_copy(update={"jobId": UUID(job_id)}) if job_id else view
 
 
 @router.post("/turns/{conversation_id}/{request_id}/cancel")

@@ -120,12 +120,16 @@ class AppServer:
 
     @classmethod
     async def start(
-        cls, argv: tuple[str, ...], cwd: Path, notify: Callable
+        cls,
+        argv: tuple[str, ...],
+        cwd: Path,
+        notify: Callable,
+        extra_env: dict[str, str] | None = None,
     ) -> AppServer:
         child = await asyncio.create_subprocess_exec(
             *argv,
             cwd=cwd,
-            env=process_environment(),
+            env=process_environment() | (extra_env or {}),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,

@@ -5,9 +5,11 @@ GET /v1/capabilities — resposta honesta: nenhum motor foi verificado nesta fas
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request, Response
+from fastapi.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.routes.local_access import is_from_host
@@ -40,16 +42,25 @@ def _now_iso() -> str:
 async def capabilities(request: Request, response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     bridge = request.app.state.codex
-    assistant = await bridge.check() if is_from_host(request) else bridge.availability()
+    service = request.app.state.generation
+    engine_status = {"status": "unavailable", "reason": "ADAPTERS_NOT_CONFIGURED"}
+    engines = _ENGINE_CANDIDATES
+    if is_from_host(request):
+        if service.enabled:
+            assistant, engine_status = await asyncio.gather(
+                bridge.check(), run_in_threadpool(service.availability)
+            )
+            engines = [await run_in_threadpool(service.registry.check)]
+        else:
+            assistant = await bridge.check()
+    else:
+        assistant = bridge.availability()
     return {
         "schemaVersion": "1.0",
         "checkedAt": _now_iso(),
         "environment": settings.environment,
         "assistant": assistant,
-        "generation": {
-            "status": "unavailable",
-            "reason": "ADAPTERS_NOT_CONFIGURED",
-        },
-        "engineCount": len(_ENGINE_CANDIDATES),
-        "engines": _ENGINE_CANDIDATES,
+        "generation": engine_status,
+        "engineCount": len(engines),
+        "engines": engines,
     }

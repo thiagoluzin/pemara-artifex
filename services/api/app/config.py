@@ -20,6 +20,11 @@ class Settings:
     environment: str = os.environ.get("ARTIFEX_ENV", "DEV")
     codex_enabled: bool = os.environ.get("ARTIFEX_CODEX_ENABLED") == "1"
     bridge_token: str = os.environ.get("ARTIFEX_BRIDGE_TOKEN", "")
+    comfy_root: Path | None = (
+        Path(os.environ["ARTIFEX_COMFYUI_ROOT"]).resolve()
+        if os.environ.get("ARTIFEX_COMFYUI_ROOT")
+        else None
+    )
     data_root: Path = Path(
         os.environ.get("ARTIFEX_DATA_ROOT")
         or Path(__file__).resolve().parents[3] / "storage" / "data"

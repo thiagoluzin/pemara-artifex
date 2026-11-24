@@ -10,6 +10,11 @@ from pathlib import Path
 from time import monotonic
 from uuid import UUID
 
+from app.generation.contracts import GenerationRequest
+from app.generation.service import GenerationService
+
+from .mcp_binding import ArtifexMcp
+
 from .contracts import AssistantError, Module, TurnRequest, TurnSnapshot, TurnStatus
 from .process import (
     DISABLED_FEATURES,
@@ -35,9 +40,10 @@ MODULE_LABELS = {
 }
 INSTRUCTIONS = (
     "Você conversa com o usuário do ARTIFEX sobre criação de vídeo, imagem e áudio. "
-    "Responda em português do Brasil. Este fluxo oferece conversa em texto. "
-    "Informe quando o pedido depender de geração, mídia, edição ou ferramentas que não estão "
-    "conectadas à conversa. Não afirme que executou essas operações."
+    "Responda em português do Brasil. Gere uma imagem apenas quando a mensagem incluir autorização ARTIFEX. "
+    "Use a ferramenta artifex_create_generation_request com o authorizationId da mensagem. "
+    "Ela retorna o job real. Reporte o estado comprovado, sem aguardar o render e sem afirmar conclusão antes do job. "
+    "Para ações indisponíveis ou sem autorização, explique o estado atual."
 )
 
 
@@ -53,6 +59,7 @@ class Turn:
     thread_id: str | None = None
     turn_id: str | None = None
     context_reset: bool = False
+    generation: GenerationRequest | None = None
 
     def update_text(
         self, item_id: object, text: object, *, append: bool = False
@@ -90,10 +97,21 @@ class Conversation:
 
 class CodexBridge:
     def __init__(
-        self, enabled: bool, command: Callable[[], tuple[str, ...]] = executable
+        self,
+        enabled: bool,
+        command: Callable[[], tuple[str, ...]] = executable,
+        *,
+        generation: GenerationService | None = None,
+        port: int = 8000,
     ):
         self.enabled = enabled
         self.command = command
+        self.generation = generation
+        self.mcp = (
+            ArtifexMcp(generation.mcp_token, port)
+            if generation and generation.enabled
+            else None
+        )
         self.server: AppServer | None = None
         self.cwd: Path | None = None
         self.lock = asyncio.Lock()
@@ -160,7 +178,7 @@ class CodexBridge:
         server = await AppServer.start(argv, self.cwd, self._notification)
         try:
             enabled = await self._read_config(server)
-            if enabled:
+            if enabled or self.mcp:
                 await server.close()
                 overrides = tuple(
                     arg
@@ -168,16 +186,21 @@ class CodexBridge:
                     for arg in ("-c", f"mcp_servers.{name}.enabled=false")
                 )
                 server = await AppServer.start(
-                    argv + overrides, self.cwd, self._notification
+                    argv + overrides + (self.mcp.overrides() if self.mcp else ()),
+                    self.cwd,
+                    self._notification,
+                    self.mcp.environment if self.mcp else None,
                 )
-                if await self._read_config(server):
+                if await self._read_config(server, registered=True):
                     raise UnsafeConfig
         except (Exception, asyncio.CancelledError):
             await server.close()
             raise
         return server
 
-    async def _read_config(self, server: AppServer) -> list[str]:
+    async def _read_config(
+        self, server: AppServer, *, registered: bool = False
+    ) -> list[str]:
         config = (await server.call("config/read", {"cwd": str(self.cwd)})).get(
             "config"
         )
@@ -191,7 +214,11 @@ class CodexBridge:
             or any(features.get(name) is not False for name in DISABLED_FEATURES)
         ):
             raise UnsafeConfig
-        return enabled_mcp_servers(config)
+        enabled = enabled_mcp_servers(config)
+        if registered and self.mcp:
+            self.mcp.verify(config, enabled)
+            return []
+        return enabled
 
     def submit(self, payload: TurnRequest) -> TurnSnapshot:
         if not self.enabled:
@@ -224,7 +251,7 @@ class CodexBridge:
         if len(conversation.turns) >= MAX_TURNS:
             conversation.turns.popitem(last=False)
 
-        turn = Turn(payload.requestId, fingerprint)
+        turn = Turn(payload.requestId, fingerprint, generation=payload.image_request())
         conversation.turns[payload.requestId] = turn
         self.recent.append(now)
         self.active = turn
@@ -241,9 +268,19 @@ class CodexBridge:
     def snapshot(self, conversation_id: UUID, request_id: UUID) -> TurnSnapshot:
         return self._turn(conversation_id, request_id).snapshot()
 
+    def job_for_turn(self, conversation_id: UUID, request_id: UUID) -> str | None:
+        turn = self._turn(conversation_id, request_id)
+        return (
+            self.generation.job_id_for(turn.generation)
+            if self.generation and turn.generation
+            else None
+        )
+
     def cancel(self, conversation_id: UUID, request_id: UUID) -> TurnSnapshot:
         turn = self._turn(conversation_id, request_id)
         if turn.status not in TERMINAL:
+            if self.generation and turn.generation:
+                self.generation.close(str(request_id))
             turn.status = "cancelling"
             turn.changed.set()
         return turn.snapshot()
@@ -275,6 +312,8 @@ class CodexBridge:
             if turn.status == "cancelling":
                 turn.finish("canceled")
                 return
+            if self.generation and turn.generation:
+                self.generation.activate(turn.generation)
             result = await server.call(
                 "turn/start",
                 {
@@ -303,9 +342,12 @@ class CodexBridge:
                 reason = "CODEX_CONNECTION_LOST"
             turn.finish("failed", reason)
             await self._reset_transport(turn.runtime)
+        finally:
+            if self.generation and turn.generation:
+                self.generation.close(str(turn.request_id))
 
     async def _start_thread(self, server: AppServer) -> str:
-        if await self._read_config(server):
+        if await self._read_config(server, registered=True):
             raise UnsafeConfig
         result = await server.call(
             "thread/start",
@@ -328,6 +370,10 @@ class CodexBridge:
             or not isinstance(thread.get("id"), str)
         ):
             raise UnsafeConfig
+        if self.mcp:
+            self.mcp.verify_tools(
+                await server.call("mcpServerStatus/list", {"threadId": thread["id"]})
+            )
         return thread["id"]
 
     @staticmethod
@@ -457,6 +503,12 @@ def _turn_text(payload: TurnRequest) -> str:
         context.append(f"Proporção desejada: {preferences.format}.")
     if preferences.style:
         context.append(f"Estilo desejado: {preferences.style}")
+    if payload.generation:
+        context.append(
+            f"Autorização ARTIFEX confirmada pelo host para uma imagem H3 local. "
+            f"Chame artifex_create_generation_request com authorizationId={payload.requestId}. "
+            "O projeto e o pedido original estão fixados no host. Informe o estado retornado pela ferramenta."
+        )
     return "\n".join(context) + "\n\nPedido do usuário:\n" + payload.prompt
 
 

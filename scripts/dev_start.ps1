@@ -3,7 +3,8 @@ param(
     [ValidateRange(1024, 65535)][int]$ApiPort = 8000,
     [ValidateRange(1024, 65535)][int]$WebPort = 5173,
     [switch]$EnableCodex,
-    [string]$DataRoot
+    [string]$DataRoot,
+    [string]$ComfyRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,6 +50,7 @@ $previousWebPort = $env:ARTIFEX_WEB_PORT
 $previousCodexEnabled = $env:ARTIFEX_CODEX_ENABLED
 $previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
 $previousDataRoot = $env:ARTIFEX_DATA_ROOT
+$previousComfyRoot = $env:ARTIFEX_COMFYUI_ROOT
 try {
     foreach ($entry in Get-ArtifexDevSession) {
         if (Get-ArtifexDevProcess $entry) { throw 'Já existe uma sessão ARTIFEX. Use dev_stop.ps1 para encerrá-la.' }
@@ -66,6 +68,13 @@ try {
     $env:ARTIFEX_WEB_PORT = "$WebPort"
     $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
+    if ($ComfyRoot) {
+        $artifexComfyPath = [IO.Path]::GetFullPath($ComfyRoot)
+        if (-not (Test-Path -LiteralPath (Join-Path $artifexComfyPath 'engine/main.py') -PathType Leaf)) {
+            throw 'A raiz ComfyUI dedicada do ARTIFEX não foi encontrada.'
+        }
+        $env:ARTIFEX_COMFYUI_ROOT = $artifexComfyPath
+    }
     if ($EnableCodex) {
         $env:ARTIFEX_CODEX_ENABLED = '1'
     } else {
@@ -82,12 +91,18 @@ try {
         -RedirectStandardError (Join-Path $artifexSessionDir 'web.err.log') -PassThru -WindowStyle Hidden
     $processes += $web
 
+    Wait-ArtifexHealth $api $ApiPort
+    Wait-ArtifexHealth $web $WebPort
+    if ($env:ARTIFEX_COMFYUI_ROOT) {
+        $worker = Start-Process -FilePath $python -ArgumentList 'services/worker/run_generation.py' `
+            -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'worker.log') `
+            -RedirectStandardError (Join-Path $artifexSessionDir 'worker.err.log') -PassThru -WindowStyle Hidden
+        $processes += $worker
+    }
     $entries = foreach ($process in $processes) {
         @{ id = $process.Id; startedAt = $process.StartTime.ToFileTimeUtc().ToString() }
     }
     @{ processes = @($entries) } | ConvertTo-Json | Set-Content -LiteralPath $artifexSessionFile -Encoding UTF8
-    Wait-ArtifexHealth $api $ApiPort
-    Wait-ArtifexHealth $web $WebPort
     Write-Output "ARTIFEX pronto em http://127.0.0.1:$WebPort"
     Write-Output "API em http://127.0.0.1:$ApiPort/v1/health"
 } catch {
@@ -101,5 +116,6 @@ try {
     $env:ARTIFEX_CODEX_ENABLED = $previousCodexEnabled
     $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
     $env:ARTIFEX_DATA_ROOT = $previousDataRoot
+    $env:ARTIFEX_COMFYUI_ROOT = $previousComfyRoot
     $lock.Dispose()
 }

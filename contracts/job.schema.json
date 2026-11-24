@@ -55,6 +55,28 @@
         "null"
       ]
     },
+    "projectId": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "profileId": {
+      "type": ["string", "null"]
+    },
+    "selectionReason": {
+      "type": ["string", "null"]
+    },
+    "cancellationRequested": {
+      "type": "boolean"
+    },
+    "receipt": {
+      "type": ["object", "null"],
+      "required": ["artifactId", "jobId", "kind", "sha256", "bytes", "mime", "engineId", "engineVersion", "workflowHash", "createdAt", "humanReviewStatus"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "workflowHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "humanReviewStatus": {"enum": ["PENDING", "APPROVED", "REJECTED"]}
+      }
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time"

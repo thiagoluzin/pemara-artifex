@@ -12,6 +12,7 @@ APPLICATION_ID = 0x41525446
 MIGRATIONS = (
     Path(__file__).resolve().parents[4] / "contracts" / "sqlite_schema_v1.sql",
     Path(__file__).with_name("migrations") / "0002_projects_library.sql",
+    Path(__file__).with_name("migrations") / "0003_generation.sql",
 )
 
 

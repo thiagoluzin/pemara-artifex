@@ -13,23 +13,47 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.assistant.bridge import CodexBridge
 from app.assistant.contracts import AssistantError
 from app.config import settings
+from app.generation.comfy import ComfyClient
+from app.generation.registry import EngineRegistry
+from app.generation.service import GenerationService
 from app.persistence.assets import Assets
 from app.persistence.backups import Backups
 from app.persistence.database import Database
 from app.persistence.projects import Projects
-from app.routes import assets, assistant, capabilities, health, local_access, projects
+from app.routes import (
+    assets,
+    assistant,
+    capabilities,
+    generation,
+    health,
+    local_access,
+    projects,
+)
 from app.workspace.errors import WorkspaceError
 
 
 def create_app(
-    bridge: CodexBridge | None = None, *, data_root: Path | None = None
+    bridge: CodexBridge | None = None,
+    *,
+    data_root: Path | None = None,
+    generation_service: GenerationService | None = None,
 ) -> FastAPI:
+    database = Database(data_root if data_root is not None else settings.data_root)
+    service = generation_service or GenerationService(
+        database,
+        EngineRegistry(
+            ComfyClient(settings.comfy_root) if settings.comfy_root else None
+        ),
+    )
     codex = (
         bridge
         if bridge is not None
-        else CodexBridge(settings.codex_enabled and bool(settings.bridge_token))
+        else CodexBridge(
+            settings.codex_enabled and bool(settings.bridge_token),
+            generation=service,
+            port=settings.port,
+        )
     )
-    database = Database(data_root if data_root is not None else settings.data_root)
     library = Assets(database)
 
     @asynccontextmanager
@@ -53,6 +77,7 @@ def create_app(
     api.state.projects = Projects(database)
     api.state.assets = library
     api.state.backups = Backups(database, library)
+    api.state.generation = service
     api.state.write_budget = local_access.WriteBudget()
     api.add_middleware(
         CORSMiddleware,
@@ -69,6 +94,8 @@ def create_app(
     api.include_router(assistant.router, prefix="/v1")
     api.include_router(projects.router, prefix="/v1")
     api.include_router(assets.router, prefix="/v1")
+    api.include_router(generation.router, prefix="/v1")
+    api.include_router(generation.internal, prefix="/v1")
     return api
 
 

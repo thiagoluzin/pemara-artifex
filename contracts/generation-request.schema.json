@@ -95,6 +95,11 @@
       ],
       "maxLength": 100
     },
+    "profileId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{1,99}$",
+      "description": "Receita técnica qualificada e versionada do motor."
+    },
     "qualityTier": {
       "enum": [
         "draft",

@@ -11,6 +11,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.generation.contracts import AuthorizedImage, GenerationRequest
+
 Module = Literal["cinema", "imago", "sonus"]
 TurnStatus = Literal[
     "pending", "running", "cancelling", "completed", "canceled", "failed"
@@ -34,6 +36,7 @@ class TurnRequest(BaseModel):
     module: Module
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     preferences: Preferences = Field(default_factory=Preferences)
+    generation: AuthorizedImage | None = None
 
     @model_validator(mode="after")
     def check_context(self) -> TurnRequest:
@@ -41,7 +44,23 @@ class TurnRequest(BaseModel):
             raise ValueError("Imago aceita preferências de imagem")
         if self.module == "sonus" and self.preferences.format is not None:
             raise ValueError("Sonus aceita preferências de áudio")
+        if self.generation and (
+            self.module != "imago"
+            or self.preferences.format not in (None, self.generation.aspectRatio)
+        ):
+            raise ValueError(
+                "A autorização de imagem precisa corresponder ao contexto Imago"
+            )
         return self
+
+    def image_request(self) -> GenerationRequest | None:
+        if self.generation is None:
+            return None
+        return GenerationRequest(
+            requestId=self.requestId,
+            prompt=self.prompt,
+            **self.generation.model_dump(exclude={"userApproval"}),
+        )
 
 
 class TurnSnapshot(BaseModel):
@@ -50,6 +69,7 @@ class TurnSnapshot(BaseModel):
     text: str
     error: str | None = None
     contextReset: bool = False
+    jobId: UUID4 | None = None
 
 
 class AssistantError(Exception):

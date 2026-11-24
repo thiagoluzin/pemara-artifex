@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Manifest planejado para criação e edição via Codex. O host autoriza os efeitos antes de a API executá-los. A implementação é incremental.",
+  "description": "Ferramentas planejadas para criação e edição via Codex. A Fase 03 publica o recorte de geração de imagem. O host autoriza efeitos por turno.",
   "tools": [
     {
       "name": "artifex_list_projects",
@@ -9,6 +9,7 @@
     },
     {
       "name": "artifex_get_project",
+      "phaseAvailable": 3,
       "sideEffect": "none",
       "approvalRequired": false
     },
@@ -24,11 +25,13 @@
     },
     {
       "name": "artifex_list_engines",
+      "phaseAvailable": 3,
       "sideEffect": "none",
       "approvalRequired": false
     },
     {
       "name": "artifex_list_profiles",
+      "phaseAvailable": 3,
       "sideEffect": "none",
       "approvalRequired": false
     },
@@ -44,11 +47,13 @@
     },
     {
       "name": "artifex_create_generation_request",
+      "phaseAvailable": 3,
       "sideEffect": "job_submission",
       "approvalRequired": true
     },
     {
       "name": "artifex_get_job_status",
+      "phaseAvailable": 3,
       "sideEffect": "none",
       "approvalRequired": false
     },
