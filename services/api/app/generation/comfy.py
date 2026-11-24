@@ -12,6 +12,7 @@ COMFY_PORT = 8196
 RUNTIME_VERSION = "0.45.0"
 MAX_JSON = 2 * 1024 * 1024
 MAX_IMAGE = 32 * 1024 * 1024
+MAX_VIDEO = 64 * 1024 * 1024
 
 
 class ComfyError(Exception):
@@ -179,8 +180,21 @@ class ComfyClient:
             self._request("POST", "/queue", {"delete": [entry.prompt_id]})
 
     def image(self, job_id: str, history: dict) -> bytes:
+        return self._saved_output(job_id, history, "7", "png", MAX_IMAGE)
+
+    def video(self, prompt_id: str, history: dict) -> bytes:
+        return self._saved_output(prompt_id, history, "20", "mp4", MAX_VIDEO)
+
+    def _saved_output(
+        self,
+        job_id: str,
+        history: dict,
+        node_id: str,
+        extension: str,
+        maximum: int,
+    ) -> bytes:
         try:
-            images = history["outputs"]["7"]["images"]
+            images = history["outputs"][node_id]["images"]
             if len(images) != 1:
                 raise ValueError
             image = images[0]
@@ -188,7 +202,7 @@ class ComfyClient:
             if (
                 image["type"] != "output"
                 or image["subfolder"].replace("\\", "/") != f"artifex/{job_id}"
-                or not re.fullmatch(r"result_\d{5,}_.png", filename)
+                or not re.fullmatch(rf"result_\d{{5,}}_\.{extension}", filename)
             ):
                 raise ValueError
         except (KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:
@@ -196,7 +210,7 @@ class ComfyClient:
         query = urlencode(
             {"filename": filename, "subfolder": f"artifex/{job_id}", "type": "output"}
         )
-        return self._request("GET", f"/view?{query}", maximum=MAX_IMAGE)
+        return self._request("GET", f"/view?{query}", maximum=maximum)
 
 
 def own_prompt(entry: object, identifier: str) -> bool:

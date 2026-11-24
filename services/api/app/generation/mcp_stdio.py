@@ -41,7 +41,7 @@ TOOLS = {
     ),
     "artifex_create_generation_request": (
         AuthorizationInput,
-        "Enfileira uma única imagem local com a autorização explícita da mensagem. Usa o prompt e o projeto fixados na autorização. Retorna o jobId real.",
+        "Enfileira a mídia local autorizada na mensagem. Usa o prompt, projeto, referências e limite de tentativas fixados pelo host. Retorna o jobId real.",
     ),
     "artifex_get_job_status": (
         JobInput,

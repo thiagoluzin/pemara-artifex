@@ -19,8 +19,17 @@ from app.persistence.database import Database, utc_now
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import PNG
 
+from . import cinema_profile
+from .cinema_run import (
+    CinemaRun,
+    automatic_background,
+    graph as cinema_graph,
+    guided,
+    initial_candidate,
+)
 from .comfy import ComfyClient, ComfyError, Runtime
-from .jobs import ACTIVE, QUEUED, Jobs
+from .contracts import BACKGROUND_ENGINE_ID
+from .jobs import ACTIVE, QUEUED, Jobs, prompt_identity
 from .registry import (
     ENGINE_ID,
     HEIGHT,
@@ -61,7 +70,15 @@ def gpu_free_mib(index: int) -> int | None:
 
 
 class Worker:
-    def __init__(self, database: Database, client: ComfyClient, gpu_probe=gpu_free_mib):
+    def __init__(
+        self,
+        database: Database,
+        client: ComfyClient | None,
+        gpu_probe=gpu_free_mib,
+        *,
+        cinema_client: ComfyClient | None = None,
+        cinema_encoder: str = "h264_nvenc",
+    ):
         self.database = database
         self.client = client
         self.registry = EngineRegistry(client)
@@ -70,6 +87,9 @@ class Worker:
         self.id = str(uuid4())
         self.gpu_probe = gpu_probe
         self._last_beat = 0.0
+        self._last_kind = "video"
+        self.cinema_registry = cinema_profile.CinemaRegistry(cinema_client)
+        self.cinema = CinemaRun(database, cinema_client, encoder=cinema_encoder)
 
     @contextmanager
     def lease(self):
@@ -101,11 +121,33 @@ class Worker:
                 sleep(1.25)
 
     def tick(self) -> None:
-        job = self.jobs.next()
+        choices = tuple(
+            row
+            for row in (
+                self.jobs.next() if self.client else None,
+                self.jobs.next(
+                    "video",
+                    engine_id=None if self.cinema.client else BACKGROUND_ENGINE_ID,
+                ),
+            )
+            if row is not None
+        )
+        job = next((row for row in choices if row["status"] in ACTIVE), None)
+        if job is None and choices:
+            job = next(
+                (row for row in choices if row["media_type"] != self._last_kind),
+                choices[0],
+            )
         if monotonic() - self._last_beat >= 4:
             self.jobs.heartbeat(self.id, os.getpid(), job["id"] if job else None)
             self._last_beat = monotonic()
         if not job:
+            return
+        self._last_kind = job["media_type"]
+        if job["media_type"] == "video" and initial_candidate(job):
+            if job["status"] in QUEUED and not self.jobs.dispatch(job["id"], self.id):
+                return
+            self._verify_cinema(self.jobs.raw(job["id"]), None, None)
             return
         if job["status"] in QUEUED:
             self._dispatch(job)
@@ -114,33 +156,67 @@ class Worker:
 
     def _dispatch(self, job: sqlite3.Row) -> None:
         identifier = job["id"]
-        manifest = self.registry.check()
-        if manifest["status"] != "available":
-            self.jobs.wait(identifier, "ENGINE_UNAVAILABLE")
+        cinema = self.cinema if job["media_type"] == "video" else None
+        client = cinema.client if cinema else self.client
+        manifest = (
+            self.cinema_registry.check(guided=guided(job))
+            if cinema
+            else self.registry.check()
+        )
+        if client is None or manifest["status"] != "available":
+            self.jobs.wait(
+                identifier,
+                "CINEMA_ENGINE_UNAVAILABLE" if cinema else "ENGINE_UNAVAILABLE",
+            )
             return
         try:
-            runtime = self.client.runtime()
-            if self.client.queue():
+            runtime = client.runtime()
+            if client.queue():
                 self.jobs.wait(identifier, "COMFY_QUEUE_BUSY")
                 return
         except ComfyError:
             self.jobs.wait(identifier, "COMFY_QUEUE_UNVERIFIED")
             return
+        if cinema and self.client and client.port != self.client.port:
+            try:
+                if self.client.queue():
+                    self.jobs.wait(identifier, "COMFY_QUEUE_BUSY")
+                    return
+            except ComfyError:
+                pass  # A admissão por memória da GPU continua obrigatória se Imago estiver desligado.
         free = self.gpu_probe(runtime.gpu_index)
         if free is None:
             self.jobs.wait(identifier, "GPU_UNVERIFIED")
             return
+        vram_min, ram_min = (
+            (cinema_profile.VRAM_MIN, cinema_profile.RAM_MIN)
+            if cinema
+            else (VRAM_MIN, RAM_MIN)
+        )
         if (
-            min(free * 1024**2, runtime.vram_free) < VRAM_MIN
-            or runtime.ram_free < RAM_MIN
+            min(free * 1024**2, runtime.vram_free) < vram_min
+            or runtime.ram_free < ram_min
         ):
             self.jobs.wait(identifier, "INSUFFICIENT_RESOURCES")
             return
 
+        try:
+            if cinema:
+                cinema.prepare(job)
+            workflow = cinema_graph(job) if cinema else _graph(job)
+        except (ValueError, OSError, WorkspaceError):
+            self.jobs.transition(
+                identifier,
+                QUEUED,
+                "FAILED",
+                "CINEMA_INPUT_INVALID",
+                error="CINEMA_INPUT_INVALID",
+            )
+            return
         if not self.jobs.dispatch(identifier, self.id):
             return
         try:
-            self.client.submit(identifier, _graph(job))
+            client.submit(prompt_identity(job), workflow)
             self.jobs.transition(identifier, ACTIVE, "RUNNING", "COMFY_PENDING")
         except ComfyError as exc:
             if exc.code == "COMFY_PROMPT_REJECTED":
@@ -152,7 +228,11 @@ class Worker:
 
     def _observe(self, job: sqlite3.Row) -> None:
         identifier = job["id"]
-        if job["prompt_id"] != identifier:
+        prompt_id = prompt_identity(job)
+        client = self.cinema.client if job["media_type"] == "video" else self.client
+        if client is None:
+            return
+        if job["prompt_id"] != prompt_id:
             self.jobs.transition(
                 identifier,
                 ACTIVE,
@@ -162,13 +242,13 @@ class Worker:
             )
             return
         try:
-            runtime = self.client.runtime()
-            history = self.client.history(identifier)
+            runtime = client.runtime()
+            history = client.history(prompt_id)
             if history:
                 self._finish(job, runtime, history)
                 return
             entry = next(
-                (item for item in self.client.queue() if item.prompt_id == identifier),
+                (item for item in client.queue() if item.prompt_id == prompt_id),
                 None,
             )
             if entry:
@@ -176,7 +256,7 @@ class Worker:
                     raise ComfyError("COMFY_JOB_OWNERSHIP_UNVERIFIED")
                 if job["cancel_requested"]:
                     if job["stage"] != "CANCELING":
-                        self.client.cancel(entry)
+                        client.cancel(entry)
                         self.jobs.transition(identifier, ACTIVE, "RUNNING", "CANCELING")
                 else:
                     self.jobs.transition(
@@ -223,6 +303,9 @@ class Worker:
                 error=None if job["cancel_requested"] else "COMFY_EXECUTION_FAILED",
             )
             return
+        if job["media_type"] == "video":
+            self._verify_cinema(job, runtime, history)
+            return
         if not self.jobs.verify(identifier):
             return
         try:
@@ -246,6 +329,53 @@ class Worker:
             self.jobs.transition(
                 identifier, ACTIVE, "FAILED", "FAILED", error="ASSET_REGISTER_FAILED"
             )
+
+    def _verify_cinema(
+        self, job: sqlite3.Row, runtime: Runtime | None, history: dict | None
+    ) -> None:
+        if not self.jobs.verify(job["id"]):
+            return
+        try:
+            if automatic_background(job):
+                self.cinema.repair_automatically(
+                    job,
+                    lambda progress: self.jobs.background_progress(
+                        job["id"], progress, self.id, os.getpid()
+                    ),
+                )
+            else:
+                self.cinema.finish(job, runtime, history)
+        except ComfyError as exc:
+            if exc.code != "COMFY_UNREACHABLE":
+                self.jobs.transition(
+                    job["id"], ACTIVE, "FAILED", "FAILED", error="COMFY_OUTPUT_INVALID"
+                )
+        except (
+            OSError,
+            SyntaxError,
+            ValueError,
+            subprocess.SubprocessError,
+            WorkspaceError,
+        ) as exc:
+            error = (
+                "BACKGROUND_COMPOSITION_FAILED"
+                if job["engine_id"] == BACKGROUND_ENGINE_ID
+                else "COMFY_OUTPUT_INVALID"
+            )
+            if isinstance(exc, WorkspaceError) and exc.code in {
+                "CINEMA_INPUT_INVALID",
+                "CINEMA_CANDIDATE_INVALID",
+                "CINEMA_RETAKE_SOURCE_AUDIO",
+                "CINEMA_RETAKE_UNCHANGED",
+                "BACKGROUND_AREA_UNVERIFIED",
+                "BACKGROUND_REPAIR_NO_CHANGE",
+                "BACKGROUND_SOURCE_INVALID",
+                "BACKGROUND_FORMAT_UNSUPPORTED",
+                "BACKGROUND_TOOLS_UNAVAILABLE",
+                "ASSET_INTEGRITY_MISMATCH",
+            }:
+                error = exc.code
+            self.jobs.transition(job["id"], ACTIVE, "FAILED", error, error=error)
 
     def _register(self, job: sqlite3.Row, runtime: Runtime, content: bytes) -> dict:
         identifier = job["id"]

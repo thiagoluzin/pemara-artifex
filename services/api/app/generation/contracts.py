@@ -2,9 +2,21 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import UUID4, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    UUID4,
+    UUID5,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{1,99}$")]
+BACKGROUND_ENGINE_ID = "artifex_cinema_compositor"
+BACKGROUND_PROFILE_ID = "cinema_background_repair_v1"
+AUTOMATIC_BACKGROUND_PROFILE_ID = "cinema_background_automatic_v1"
 
 
 class StrictModel(BaseModel):
@@ -52,6 +64,114 @@ class GenerationRequest(ImageConsent):
     intent: Literal["text_to_image"] = "text_to_image"
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     qualityTier: Literal["draft", "high", "max"] = "high"
+
+
+class CinemaGuide(StrictModel):
+    assetId: UUID4
+    frame: Annotated[int, Field(strict=True, ge=1, le=122)]
+
+
+class CinemaConsent(StrictModel):
+    projectId: UUID4
+    firstFrameAssetId: UUID4
+    lastFrameAssetId: UUID4
+    candidateAssetId: UUID4 | None = None
+    retakeRequested: StrictBool = False
+    contentKind: Literal["live_action", "mixed", "animation"]
+    automaticRetakes: Literal[0, 1] = 1
+    pacing: Literal["continuous", "preserve_holds"] = "continuous"
+    guide: CinemaGuide | None = None
+
+    @model_validator(mode="after")
+    def check_retake(self) -> CinemaConsent:
+        if self.retakeRequested and (
+            not self.candidateAssetId or self.automaticRetakes
+        ):
+            raise ValueError(
+                "Refazer um take exige a mídia original e uma única geração."
+            )
+        return self
+
+
+class AuthorizedCinema(CinemaConsent):
+    userApproval: Literal[True]
+
+
+Point = Annotated[int, Field(strict=True, ge=0, le=1000)]
+
+
+class BackgroundArea(StrictModel):
+    left: Point
+    top: Point
+    right: Point
+    bottom: Point
+
+    @model_validator(mode="after")
+    def check_area(self) -> BackgroundArea:
+        if self.left >= self.right or self.top >= self.bottom:
+            raise ValueError("Marque uma área de fundo no clipe.")
+        return self
+
+
+class BackgroundRepair(StrictModel):
+    clipId: UUID4
+    timelineId: UUID4
+    area: BackgroundArea
+
+
+class CinemaRequest(CinemaConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["video"] = "video"
+    intent: Literal["first_last_frame"] = "first_last_frame"
+    prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
+    backgroundRepair: BackgroundRepair | None = None
+
+    @model_validator(mode="after")
+    def check_background_repair(self) -> CinemaRequest:
+        if self.backgroundRepair and (
+            not self.candidateAssetId
+            or self.automaticRetakes
+            or self.retakeRequested
+            or self.guide
+        ):
+            raise ValueError("A correção de fundo usa um único take existente.")
+        return self
+
+
+class AutomaticBackgroundScope(StrictModel):
+    timelineId: UUID4
+    clipId: UUID4
+    automatic: Literal[True] = True
+
+
+class AutomaticBackgroundRequest(StrictModel):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID5
+    projectId: UUID4
+    mediaType: Literal["video"] = "video"
+    intent: Literal["background_repair"] = "background_repair"
+    candidateAssetId: UUID4
+    backgroundRepair: AutomaticBackgroundScope
+    automaticRetakes: Literal[0] = 0
+
+
+LocalGeneration = GenerationRequest | CinemaRequest | AutomaticBackgroundRequest
+
+
+def generation_payload(request: LocalGeneration) -> dict:
+    payload = request.model_dump(mode="json")
+    # Keep the fingerprint of requests saved before the pacing option existed.
+    if isinstance(request, CinemaRequest):
+        if request.pacing == "continuous":
+            payload.pop("pacing")
+        if request.guide is None:
+            payload.pop("guide")
+        if not request.retakeRequested:
+            payload.pop("retakeRequested")
+        if request.backgroundRepair is None:
+            payload.pop("backgroundRepair")
+    return payload
 
 
 class AuthorizationInput(StrictModel):

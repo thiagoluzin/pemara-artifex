@@ -25,6 +25,7 @@ class Settings:
         if os.environ.get("ARTIFEX_COMFYUI_ROOT")
         else None
     )
+    comfy_video_port: int = int(os.environ.get("ARTIFEX_COMFYUI_VIDEO_PORT", "8197"))
     data_root: Path = Path(
         os.environ.get("ARTIFEX_DATA_ROOT")
         or Path(__file__).resolve().parents[3] / "storage" / "data"

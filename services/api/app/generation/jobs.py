@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from app.persistence.database import Database, utc_now
 from app.persistence.workspace_queries import (
@@ -15,7 +16,12 @@ from app.persistence.workspace_queries import (
 )
 from app.workspace.errors import WorkspaceError
 
-from .contracts import GenerationRequest
+from .contracts import (
+    AUTOMATIC_BACKGROUND_PROFILE_ID,
+    BACKGROUND_ENGINE_ID,
+    LocalGeneration,
+    generation_payload,
+)
 
 TERMINAL = {"COMPLETED", "FAILED", "CANCELED", "INTERRUPTED"}
 QUEUED = {"QUEUED", "WAITING_FOR_RESOURCES"}
@@ -27,6 +33,17 @@ ERROR_MESSAGES = {
     "COMFY_JOB_OWNERSHIP_UNVERIFIED": "O ARTIFEX não conseguiu confirmar a propriedade desse prompt.",
     "COMFY_OUTPUT_INVALID": "O arquivo entregue pelo ComfyUI não passou na validação do perfil.",
     "ASSET_REGISTER_FAILED": "O arquivo verificado não pôde ser registrado na biblioteca.",
+    "CINEMA_QUALITY_REJECTED": "O Cinema reteve o take por divergências de referência, movimento, luz ou cor após as tentativas autorizadas.",
+    "CINEMA_RETAKE_UNCHANGED": "O resultado corresponde ao arquivo original. O Cinema não registrou uma nova versão.",
+    "CINEMA_RETAKE_SOURCE_AUDIO": "O take original tem áudio incorporado. Separe o áudio antes de refazer a imagem.",
+    "CINEMA_INPUT_INVALID": "Confira se as referências são dois quadros alinhados da mesma cena de câmera fixa.",
+    "CINEMA_CANDIDATE_INVALID": "O perfil automático de Cinema usa take mudo de até 124 quadros a 24 fps.",
+    "BACKGROUND_AREA_UNVERIFIED": "Na área marcada, o Cinema não conseguiu confirmar o fundo nos quadros de referência.",
+    "BACKGROUND_REPAIR_NO_CHANGE": "O Cinema não encontrou diferença de brilho corrigível na área marcada.",
+    "BACKGROUND_SOURCE_INVALID": "A correção local exige um take de câmera fixa em 1088 × 608 e 24 fps, com até 124 quadros.",
+    "BACKGROUND_COMPOSITION_FAILED": "A correção de fundo falhou na composição ou na verificação do vídeo original.",
+    "BACKGROUND_FORMAT_UNSUPPORTED": "O compositor ainda não consegue preservar a geometria ou o timecode deste vídeo.",
+    "BACKGROUND_TOOLS_UNAVAILABLE": "A correção automática precisa do OpenCV, FFmpeg e ffprobe locais.",
 }
 
 
@@ -34,25 +51,36 @@ class Jobs:
     def __init__(self, database: Database):
         self.database = database
 
-    def submit(self, request: GenerationRequest, selection: dict) -> dict:
-        payload = request.model_dump(mode="json")
+    def submit(self, request: LocalGeneration, selection: dict) -> dict:
+        with self.database.transaction(write=True) as conn:
+            return self.submit_locked(conn, request, selection)
+
+    @staticmethod
+    def submit_locked(
+        conn: sqlite3.Connection, request: LocalGeneration, selection: dict
+    ) -> dict:
+        payload = generation_payload(request)
         request_id, project_id = str(request.requestId), str(request.projectId)
         digest = fingerprint("generation", project_id, payload)
-        with self.database.transaction(write=True) as conn:
-            existing = conn.execute(
-                "SELECT * FROM jobs WHERE request_id=?", (request_id,)
-            ).fetchone()
-            if existing:
-                if json.loads(existing["request_json"]).get("fingerprint") != digest:
-                    raise WorkspaceError(
-                        409,
-                        "REQUEST_ID_CONFLICT",
-                        "O identificador já pertence a outro pedido.",
-                    )
-                return job_view(existing)
-            require_active(require_project(conn, project_id))
+        existing = conn.execute(
+            "SELECT * FROM jobs WHERE request_id=?", (request_id,)
+        ).fetchone()
+        if existing:
+            if json.loads(existing["request_json"]).get("fingerprint") != digest:
+                raise WorkspaceError(
+                    409,
+                    "REQUEST_ID_CONFLICT",
+                    "O identificador já pertence a outro pedido.",
+                )
+            return job_view(existing)
+        require_active(require_project(conn, project_id))
+        automatic = selection.get("profileId") == AUTOMATIC_BACKGROUND_PROFILE_ID
+        if not automatic:
             count = conn.execute(
-                "SELECT count(*) FROM jobs WHERE status IN ('QUEUED','WAITING_FOR_RESOURCES','RUNNING','VERIFYING')"
+                """SELECT count(*) FROM jobs
+                   WHERE status IN ('QUEUED','WAITING_FOR_RESOURCES','RUNNING','VERIFYING')
+                   AND json_extract(request_json,'$.selection.profileId') IS NOT ?""",
+                (AUTOMATIC_BACKGROUND_PROFILE_ID,),
             ).fetchone()[0]
             if count >= 12:
                 raise WorkspaceError(
@@ -60,38 +88,53 @@ class Jobs:
                     "GENERATION_QUEUE_FULL",
                     "Aguarde outra geração da fila terminar.",
                 )
-            now = utc_now()
-            identifier = str(uuid4())
-            saved = {
-                "request": payload,
-                "fingerprint": digest,
-                "selection": selection,
-                "seed": secrets.randbits(48),
-            }
-            conn.execute(
-                """INSERT INTO jobs (id, request_id, project_id, media_type, engine_id, status,
-                   request_json, stage, created_at, updated_at) VALUES (?, ?, ?, 'image', ?, 'QUEUED', ?, 'QUEUED', ?, ?)""",
-                (
-                    identifier,
-                    request_id,
-                    project_id,
-                    selection["engineId"],
-                    json.dumps(saved),
-                    now,
-                    now,
-                ),
-            )
-            _event(conn, identifier, "QUEUED", {"engineId": selection["engineId"]}, now)
-            audit(
-                conn,
-                project_id,
-                "generation.authorized",
-                None,
+        now = utc_now()
+        identifier = str(uuid4())
+        saved = {
+            "request": payload,
+            "fingerprint": digest,
+            "selection": selection,
+            "seed": secrets.randbits(48),
+        }
+        conn.execute(
+            """INSERT INTO jobs (id, request_id, project_id, media_type, engine_id, status,
+               request_json, stage, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, 'QUEUED', ?, ?)""",
+            (
                 identifier,
-                {"engineId": selection["engineId"], "scope": "one_local_image"},
+                request_id,
+                project_id,
+                request.mediaType,
+                selection["engineId"],
+                json.dumps(saved),
                 now,
-            )
-            return job_view(_require_job(conn, identifier))
+                now,
+            ),
+        )
+        _event(conn, identifier, "QUEUED", {"engineId": selection["engineId"]}, now)
+        audit(
+            conn,
+            project_id,
+            "generation.authorized",
+            None,
+            identifier,
+            {
+                "engineId": selection["engineId"],
+                "scope": "automatic_background_repair"
+                if automatic
+                else "background_repair"
+                if selection["engineId"] == BACKGROUND_ENGINE_ID
+                else "one_local_image"
+                if request.mediaType == "image"
+                else "cinema_local",
+                **(
+                    {"automaticRetakes": request.automaticRetakes}
+                    if request.mediaType == "video"
+                    else {}
+                ),
+            },
+            now,
+        )
+        return job_view(_require_job(conn, identifier))
 
     def get(self, identifier: str) -> dict:
         with self.database.transaction() as conn:
@@ -113,12 +156,31 @@ class Jobs:
             )
             return [job_view(row) for row in rows]
 
+    def background_for_clip(
+        self, project_id: str, clip_id: str, asset_id: str
+    ) -> dict | None:
+        with self.database.transaction() as conn:
+            require_project(conn, project_id)
+            row = conn.execute(
+                """SELECT * FROM jobs WHERE project_id=? AND engine_id=?
+                   AND json_extract(request_json,'$.request.backgroundRepair.clipId')=?
+                   AND json_extract(request_json,'$.request.candidateAssetId')=?
+                   AND json_extract(request_json,'$.request.backgroundRepair.automatic') IS NOT 1
+                   ORDER BY created_at DESC,id DESC LIMIT 1""",
+                (project_id, BACKGROUND_ENGINE_ID, clip_id, asset_id),
+            ).fetchone()
+            return job_view(row) if row else None
+
     def cancel(self, identifier: str) -> dict:
         with self.database.transaction(write=True) as conn:
             job = _require_job(conn, identifier)
+            automatic = (
+                json.loads(job["request_json"])["selection"].get("profileId")
+                == AUTOMATIC_BACKGROUND_PROFILE_ID
+            )
             if (
                 job["status"] in TERMINAL
-                or job["status"] == "VERIFYING"
+                or (job["status"] == "VERIFYING" and not automatic)
                 or job["cancel_requested"]
             ):
                 return job_view(job)
@@ -137,11 +199,19 @@ class Jobs:
                 _event(conn, identifier, "CANCEL_REQUESTED", {}, now)
             return job_view(_require_job(conn, identifier))
 
-    def next(self) -> sqlite3.Row | None:
+    def next(
+        self, media_type: str = "image", *, engine_id: str | None = None
+    ) -> sqlite3.Row | None:
         with self.database.transaction() as conn:
-            return conn.execute("""SELECT * FROM jobs WHERE status IN ('RUNNING','VERIFYING','QUEUED','WAITING_FOR_RESOURCES')
-                AND media_type='image' ORDER BY CASE WHEN status IN ('RUNNING','VERIFYING') THEN 0 ELSE 1 END,
-                created_at, id LIMIT 1""").fetchone()
+            return conn.execute(
+                """SELECT * FROM jobs WHERE status IN ('RUNNING','VERIFYING','QUEUED','WAITING_FOR_RESOURCES')
+                AND media_type=? AND (? IS NULL OR engine_id=?)
+                ORDER BY CASE WHEN status IN ('RUNNING','VERIFYING') THEN 0
+                    WHEN status='QUEUED' AND json_extract(request_json,'$.selection.profileId') IS NOT ? THEN 1
+                    WHEN status='QUEUED' THEN 2 ELSE 3 END,
+                created_at, id LIMIT 1""",
+                (media_type, engine_id, engine_id, AUTOMATIC_BACKGROUND_PROFILE_ID),
+            ).fetchone()
 
     def raw(self, identifier: str) -> sqlite3.Row:
         with self.database.transaction() as conn:
@@ -160,18 +230,63 @@ class Jobs:
                 _transition(conn, job, "CANCELED", "PROJECT_ARCHIVED", utc_now())
                 return False
             now = utc_now()
+            prompt_id = prompt_identity(job)
             # O prompt recebe a mesma identidade antes do I/O. Uma resposta perdida nunca dispara outro POST.
             conn.execute(
                 "UPDATE jobs SET prompt_id=?, owner_json=?, started_at=? WHERE id=?",
                 (
-                    identifier,
-                    json.dumps({"workerId": worker_id, "promptId": identifier}),
+                    prompt_id,
+                    json.dumps({"workerId": worker_id, "promptId": prompt_id}),
                     now,
                     identifier,
                 ),
             )
             _transition(conn, job, "RUNNING", "SUBMITTING", now)
             return True
+
+    def reject_cinema(self, identifier: str, review: dict, correction: str) -> None:
+        with self.database.transaction(write=True) as conn:
+            job = _require_job(conn, identifier)
+            if job["status"] != "VERIFYING" or job["media_type"] != "video":
+                return
+            request = json.loads(job["request_json"])
+            attempt = request.get("attempt", 0)
+            retry = attempt < request["request"]["automaticRetakes"]
+            rejection = {
+                "attempt": attempt + 1,
+                "review": review,
+                "correctionPrompt": correction,
+                "retryScheduled": retry,
+            }
+            request.setdefault("rejected", []).append(rejection)
+            now = utc_now()
+            _event(
+                conn,
+                identifier,
+                "CINEMA_REJECTED",
+                rejection,
+                now,
+            )
+            if retry:
+                request.update(attempt=attempt + 1, correctionPrompt=correction)
+                conn.execute(
+                    "UPDATE jobs SET request_json=?, prompt_id=NULL, owner_json=NULL WHERE id=?",
+                    (json.dumps(request), identifier),
+                )
+                _transition(conn, job, "QUEUED", "CINEMA_RETAKE_QUEUED", now)
+            else:
+                conn.execute(
+                    "UPDATE jobs SET request_json=? WHERE id=?",
+                    (json.dumps(request), identifier),
+                )
+                _transition(
+                    conn,
+                    job,
+                    "FAILED",
+                    "CINEMA_QUALITY_REJECTED",
+                    now,
+                    error="CINEMA_QUALITY_REJECTED",
+                )
 
     def transition(
         self,
@@ -204,12 +319,23 @@ class Jobs:
             _transition(conn, job, "VERIFYING", "VERIFYING", now)
             return True
 
-    def complete(self, identifier: str, receipt: dict) -> None:
+    def complete(
+        self,
+        identifier: str,
+        receipt: dict,
+        *,
+        apply: Callable[[sqlite3.Connection, dict], dict] | None = None,
+    ) -> None:
         with self.database.transaction(write=True) as conn:
             row = _require_job(conn, identifier)
             if row["status"] not in ACTIVE:
                 return
             now = utc_now()
+            if apply:
+                if row["cancel_requested"]:
+                    _transition(conn, row, "CANCELED", "CANCELED", now)
+                    return
+                receipt = {**receipt, "application": apply(conn, receipt)}
             conn.execute(
                 "UPDATE jobs SET receipt_json=?, progress=1 WHERE id=?",
                 (json.dumps(receipt), identifier),
@@ -225,13 +351,53 @@ class Jobs:
                 now,
             )
 
+    def complete_analysis(self, identifier: str, stage: str, report: dict) -> None:
+        with self.database.transaction(write=True) as conn:
+            row = _require_job(conn, identifier)
+            if row["status"] not in ACTIVE:
+                return
+            if row["cancel_requested"]:
+                _transition(conn, row, "CANCELED", "CANCELED", utc_now())
+                return
+            payload = json.loads(row["request_json"])
+            payload["backgroundAnalysis"] = report
+            conn.execute(
+                "UPDATE jobs SET request_json=?, progress=1 WHERE id=?",
+                (json.dumps(payload), identifier),
+            )
+            _transition(conn, row, "COMPLETED", stage, utc_now())
+
+    def background_progress(
+        self, identifier: str, progress: float, worker_id: str, pid: int
+    ) -> bool:
+        with self.database.transaction(write=True) as conn:
+            row = _require_job(conn, identifier)
+            if row["status"] not in ACTIVE:
+                return False
+            now = utc_now()
+            if row["cancel_requested"]:
+                _transition(conn, row, "CANCELED", "CANCELED", now)
+                return False
+            conn.execute(
+                "UPDATE jobs SET progress=MAX(COALESCE(progress,0),?),updated_at=? WHERE id=?",
+                (progress, now, identifier),
+            )
+            self._heartbeat(conn, worker_id, pid, identifier, now)
+            return True
+
     def heartbeat(self, worker_id: str, pid: int, job_id: str | None) -> None:
         with self.database.transaction(write=True) as conn:
-            conn.execute(
-                """INSERT INTO generation_worker VALUES (1,?,?,?,?) ON CONFLICT(singleton) DO UPDATE SET
-                worker_id=excluded.worker_id, pid=excluded.pid, heartbeat=excluded.heartbeat, job_id=excluded.job_id""",
-                (worker_id, pid, utc_now(), job_id),
-            )
+            self._heartbeat(conn, worker_id, pid, job_id, utc_now())
+
+    @staticmethod
+    def _heartbeat(
+        conn: sqlite3.Connection, worker_id: str, pid: int, job_id: str | None, now: str
+    ) -> None:
+        conn.execute(
+            """INSERT INTO generation_worker VALUES (1,?,?,?,?) ON CONFLICT(singleton) DO UPDATE SET
+            worker_id=excluded.worker_id, pid=excluded.pid, heartbeat=excluded.heartbeat, job_id=excluded.job_id""",
+            (worker_id, pid, now, job_id),
+        )
 
     def worker_ready(self) -> bool:
         with self.database.transaction() as conn:
@@ -249,11 +415,21 @@ class Jobs:
 
 def _require_job(conn: sqlite3.Connection, identifier: str) -> sqlite3.Row:
     row = conn.execute(
-        "SELECT * FROM jobs WHERE id=? AND media_type='image'", (identifier,)
+        "SELECT * FROM jobs WHERE id=? AND media_type IN ('image','video')",
+        (identifier,),
     ).fetchone()
     if row is None:
         raise WorkspaceError(404, "JOB_NOT_FOUND", "Geração não encontrada.")
     return row
+
+
+def prompt_identity(row: sqlite3.Row) -> str:
+    attempt = json.loads(row["request_json"]).get("attempt", 0)
+    return (
+        str(uuid5(NAMESPACE_URL, f"artifex:attempt:{row['id']}:{attempt}"))
+        if attempt
+        else row["id"]
+    )
 
 
 def _event(
@@ -307,11 +483,13 @@ def job_view(row: sqlite3.Row) -> dict:
     receipt = json.loads(row["receipt_json"]) if row["receipt_json"] else None
     request = json.loads(row["request_json"])
     selection = request.get("selection", {})
+    repair = request["request"].get("backgroundRepair")
     return {
         "schemaVersion": "1.0",
         "jobId": row["id"],
         "requestId": row["request_id"],
         "projectId": row["project_id"],
+        "mediaType": row["media_type"],
         "status": row["status"],
         "stage": row["stage"],
         "progress": row["progress"],
@@ -324,5 +502,20 @@ def job_view(row: sqlite3.Row) -> dict:
         "cancellationRequested": bool(row["cancel_requested"]),
         "artifactIds": [receipt["artifactId"]] if receipt else [],
         "receipt": receipt,
+        **({"backgroundRepair": repair} if repair else {}),
+        **(
+            {"backgroundAnalysis": request["backgroundAnalysis"]}
+            if "backgroundAnalysis" in request
+            else {}
+        ),
+        **(
+            {
+                "attempt": request.get("attempt", 0) + 1,
+                "maxAttempts": request["request"]["automaticRetakes"] + 1,
+                "rejectedAttempts": request.get("rejected", []),
+            }
+            if row["media_type"] == "video"
+            else {}
+        ),
         "error": json.loads(row["error_json"]) if row["error_json"] else None,
     }

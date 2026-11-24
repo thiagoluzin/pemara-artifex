@@ -8,6 +8,12 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
+from app.generation.cinema_profile import (
+    GRAPH as VIDEO_GRAPH,
+    GUIDED_GRAPH as VIDEO_GUIDED_GRAPH,
+    GUIDED_MODEL_FILES as VIDEO_GUIDED_MODELS,
+    MODEL_FILES as VIDEO_MODELS,
+)
 from app.generation.registry import ENCODER, GRAPH, HEIGHT, MODEL, VAE, WIDTH
 
 
@@ -25,6 +31,7 @@ class FakeComfy:
         stream = io.BytesIO()
         Image.new("RGB", (WIDTH, HEIGHT), "teal").save(stream, "PNG")
         self.png = stream.getvalue()
+        self.movie = None
         fixture = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -84,7 +91,11 @@ class FakeComfy:
                 elif path.path == "/view":
                     parameters = parse_qs(path.query)
                     assert parameters["subfolder"][0].startswith("artifex/")
-                    self.send(fixture.png)
+                    self.send(
+                        fixture.movie
+                        if parameters["filename"][0].endswith(".mp4")
+                        else fixture.png
+                    )
                 else:
                     self.send_error(404)
 
@@ -126,16 +137,18 @@ class FakeComfy:
         self.server.server_close()
         self.thread.join(timeout=5)
 
-    def succeed(self, identifier, *, invalid_output=False):
+    def succeed(self, identifier, *, invalid_output=False, video=False):
         prompt = next(row for row in self.queue if row[1] == identifier)
         self.queue.remove(prompt)
         self.finished[identifier] = {
             "prompt": prompt,
             "outputs": {
-                "7": {
+                "20" if video else "7": {
                     "images": [
                         {
-                            "filename": "result_00001_.png",
+                            "filename": "result_00001_.mp4"
+                            if video
+                            else "result_00001_.png",
                             "type": "output",
                             "subfolder": "arbitrary"
                             if invalid_output
@@ -149,17 +162,25 @@ class FakeComfy:
 
 
 def _node(name):
-    graph_node = next(item for item in GRAPH.values() if item["class_type"] == name)
+    keys = {
+        key.split(".")[0]
+        for item in (
+            *GRAPH.values(),
+            *VIDEO_GRAPH.values(),
+            *VIDEO_GUIDED_GRAPH.values(),
+        )
+        if item["class_type"] == name
+        for key in item["inputs"]
+    }
     options = {
         "unet_name": [MODEL],
         "clip_name": [ENCODER],
         "vae_name": [VAE],
         "type": ["minimax"],
-        "sampler_name": ["euler"],
+        "sampler_name": ["euler", "res_multistep"],
         "scheduler": ["simple"],
     }
-    required = {
-        key: [options[key]] if key in options else ["FIXTURE"]
-        for key in graph_node["inputs"]
-    }
+    for _, model, _, _, argument in {*VIDEO_MODELS, *VIDEO_GUIDED_MODELS}:
+        options.setdefault(argument, []).append(model)
+    required = {key: [options[key]] if key in options else ["FIXTURE"] for key in keys}
     return {"input": {"required": required}, "api_node": False}

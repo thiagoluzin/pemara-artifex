@@ -2,7 +2,9 @@
 param(
     [ValidateRange(1024, 65535)][int]$ApiPort = 8000,
     [ValidateRange(1024, 65535)][int]$WebPort = 5173,
+    [ValidateRange(1024, 65535)][int]$ComfyVideoPort = 8197,
     [switch]$EnableCodex,
+    [switch]$EnableCinema,
     [string]$DataRoot,
     [string]$ComfyRoot
 )
@@ -43,6 +45,10 @@ function Wait-ArtifexHealth($process, [int]$port) {
 }
 
 if ($ApiPort -eq $WebPort) { throw 'Use portas diferentes para a API e o frontend.' }
+if ($ComfyVideoPort -in @(8188, $ApiPort, $WebPort)) { throw 'Use uma porta de vídeo dedicada ao ARTIFEX.' }
+if ($EnableCinema -and (-not $ComfyRoot -or $ComfyVideoPort -eq 8196)) {
+    throw 'Para iniciar Cinema, informe a raiz do ComfyUI do ARTIFEX e uma porta separada da instância de Imago.'
+}
 $lock = Open-ArtifexDevLock
 $processes = @()
 $previousApiPort = $env:ARTIFEX_API_PORT
@@ -51,12 +57,14 @@ $previousCodexEnabled = $env:ARTIFEX_CODEX_ENABLED
 $previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
 $previousDataRoot = $env:ARTIFEX_DATA_ROOT
 $previousComfyRoot = $env:ARTIFEX_COMFYUI_ROOT
+$previousComfyVideoPort = $env:ARTIFEX_COMFYUI_VIDEO_PORT
 try {
     foreach ($entry in Get-ArtifexDevSession) {
         if (Get-ArtifexDevProcess $entry) { throw 'Já existe uma sessão ARTIFEX. Use dev_stop.ps1 para encerrá-la.' }
     }
     Assert-PortFree $ApiPort
     Assert-PortFree $WebPort
+    if ($EnableCinema) { Assert-PortFree $ComfyVideoPort }
 
     $webRoot = Join-Path $artifexRoot 'apps/web'
     if (-not (Test-Path -LiteralPath (Join-Path $webRoot 'node_modules/vite/bin/vite.js'))) {
@@ -66,6 +74,7 @@ try {
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
+    $env:ARTIFEX_COMFYUI_VIDEO_PORT = "$ComfyVideoPort"
     $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
     if ($ComfyRoot) {
@@ -97,12 +106,51 @@ try {
         -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'exports.log') `
         -RedirectStandardError (Join-Path $artifexSessionDir 'exports.err.log') -PassThru -WindowStyle Hidden
     $processes += $exports
-    if ($env:ARTIFEX_COMFYUI_ROOT) {
-        $worker = Start-Process -FilePath $python -ArgumentList 'services/worker/run_generation.py' `
-            -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'worker.log') `
-            -RedirectStandardError (Join-Path $artifexSessionDir 'worker.err.log') -PassThru -WindowStyle Hidden
-        $processes += $worker
+    if ($EnableCinema) {
+        $cinemaPython = Join-Path $artifexComfyPath 'venv/Scripts/python.exe'
+        $h3Deps = Join-Path $artifexComfyPath 'h3_video_deps'
+        $packs = @('artifex_kj_h3_sage', 'artifex_h3_sage_guard', 'ComfyUI-Spectrum-MiniMax-H3')
+        if (-not (Test-Path -LiteralPath $cinemaPython -PathType Leaf) -or -not (Test-Path -LiteralPath $h3Deps -PathType Container)) {
+            throw 'O runtime dedicado de Cinema precisa das dependências H3 já qualificadas.'
+        }
+        foreach ($pack in $packs) {
+            if (-not (Test-Path -LiteralPath (Join-Path $artifexComfyPath "custom_nodes/$pack") -PathType Container)) {
+                throw "O perfil de vídeo do ARTIFEX precisa do nó $pack."
+            }
+        }
+        $cinemaCache = Join-Path $artifexComfyPath 'state/cache/cinema'
+        $cinemaEnvironment = @{ PYTHONPATH = $h3Deps; PYTHONUTF8 = '1'; HF_HUB_OFFLINE = '1'; TRANSFORMERS_OFFLINE = '1' }
+        foreach ($item in @{ TRITON_CACHE_DIR = 'triton'; TORCHINDUCTOR_CACHE_DIR = 'torchinductor'; CUDA_CACHE_PATH = 'cuda' }.GetEnumerator()) {
+            $cacheDir = Join-Path $cinemaCache $item.Value
+            New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
+            $cinemaEnvironment[$item.Key] = $cacheDir
+        }
+        $argsCinema = @('main.py', '--listen', '127.0.0.1', '--port', "$ComfyVideoPort", '--base-directory', "`"$artifexComfyPath`"",
+            '--offline', '--disable-auto-launch', '--disable-all-custom-nodes', '--disable-dynamic-vram', '--disable-async-offload',
+            '--disable-cuda-graphs', '--reserve-vram', '4', '--whitelist-custom-nodes') + $packs
+        $cinema = Start-Process -FilePath $cinemaPython -ArgumentList $argsCinema -Environment $cinemaEnvironment `
+            -WorkingDirectory (Join-Path $artifexComfyPath 'engine') -RedirectStandardOutput (Join-Path $artifexSessionDir 'cinema.log') `
+            -RedirectStandardError (Join-Path $artifexSessionDir 'cinema.err.log') -PassThru -WindowStyle Hidden
+        $processes += $cinema
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        do {
+            $cinema.Refresh()
+            if ($cinema.HasExited) { throw 'O ComfyUI de Cinema encerrou ao iniciar. Consulte storage/dev/cinema.err.log.' }
+            $listener = Get-NetTCPConnection -LocalPort $ComfyVideoPort -LocalAddress '127.0.0.1' -State Listen -ErrorAction SilentlyContinue
+            if ($listener) { break }
+            Start-Sleep -Milliseconds 200
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if (-not $listener) { throw 'O ComfyUI de Cinema ainda não abriu a porta dedicada.' }
+        if ($listener.OwningProcess -ne $cinema.Id) {
+            $child = Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.OwningProcess)"
+            if ($child.ParentProcessId -ne $cinema.Id) { throw 'A porta do Cinema pertence a outro processo.' }
+            $processes += Get-Process -Id $child.ProcessId -ErrorAction Stop
+        }
     }
+    $worker = Start-Process -FilePath $python -ArgumentList 'services/worker/run_generation.py' `
+        -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'worker.log') `
+        -RedirectStandardError (Join-Path $artifexSessionDir 'worker.err.log') -PassThru -WindowStyle Hidden
+    $processes += $worker
     $entries = foreach ($process in $processes) {
         @{ id = $process.Id; startedAt = $process.StartTime.ToFileTimeUtc().ToString() }
     }
@@ -121,5 +169,6 @@ try {
     $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
     $env:ARTIFEX_DATA_ROOT = $previousDataRoot
     $env:ARTIFEX_COMFYUI_ROOT = $previousComfyRoot
+    $env:ARTIFEX_COMFYUI_VIDEO_PORT = $previousComfyVideoPort
     $lock.Dispose()
 }

@@ -1,31 +1,63 @@
 from __future__ import annotations
 
 import secrets
+import shutil
 from threading import Lock
 
+from app.persistence.assets import Assets
 from app.persistence.database import Database
 from app.persistence.workspace_queries import (
     fingerprint,
     require_active,
     require_project,
 )
+from app.timeline.contracts import QueueBackgroundRepair
+from app.timeline.store import (
+    _clip,
+    require_timeline,
+    require_timeline_revision,
+    snapshot,
+)
 from app.workspace.errors import WorkspaceError
 
-from .contracts import AuthorizationInput, GenerationRequest, JobInput
+from .cinema_inputs import resolve_assets
+from .cinema_profile import (
+    GUIDED_PROFILE,
+    GUIDED_SELECTION,
+    PROFILE as CINEMA_PROFILE,
+    SELECTION as CINEMA_SELECTION,
+    CinemaRegistry,
+)
+from .contracts import (
+    BACKGROUND_ENGINE_ID,
+    BACKGROUND_PROFILE_ID,
+    AuthorizationInput,
+    BackgroundRepair,
+    CinemaRequest,
+    JobInput,
+    LocalGeneration,
+    generation_payload,
+)
 from .jobs import Jobs
 from .registry import PROFILE, EngineRegistry, LoraIndex
 
 
 class GenerationService:
-    def __init__(self, database: Database, registry: EngineRegistry):
+    def __init__(
+        self,
+        database: Database,
+        registry: EngineRegistry,
+        cinema: CinemaRegistry | None = None,
+    ):
         self.database = database
         self.jobs = Jobs(database)
         self.registry = registry
-        self.enabled = registry.client is not None
+        self.cinema = cinema or CinemaRegistry(None)
+        self.enabled = registry.client is not None or self.cinema.client is not None
         self.loras = LoraIndex(registry.client.root if registry.client else None)
         self.mcp_token = secrets.token_urlsafe(32)
         self._lock = Lock()
-        self._approval: GenerationRequest | None = None
+        self._approval: LocalGeneration | None = None
 
     def availability(self) -> dict:
         manifest = self.registry.check()
@@ -39,8 +71,42 @@ class GenerationService:
             "profile": PROFILE,
         }
 
-    def prepare(self, request: GenerationRequest) -> None:
-        self.registry.select(request)
+    def cinema_availability(self) -> dict:
+        manifest = self.cinema.check()
+        configured = self.cinema.client is not None and self.jobs.worker_ready()
+        available = configured and manifest["status"] == "available"
+        return {
+            "configured": configured,
+            "status": "available" if available else "unavailable",
+            "reason": (
+                "LOCAL_VIDEO_READY"
+                if available
+                else manifest["reasons"][0]
+                if manifest["reasons"]
+                else "GENERATION_WORKER_UNAVAILABLE"
+            ),
+            **({"profile": CINEMA_PROFILE} if configured else {}),
+            **(
+                {"guideReady": self.cinema.check(guided=True)["status"] == "available"}
+                if configured
+                else {}
+            ),
+        }
+
+    def _select(self, request: LocalGeneration) -> dict:
+        if not isinstance(request, CinemaRequest):
+            return self.registry.select(request)
+        if self.cinema.client is None:
+            raise WorkspaceError(
+                409,
+                "VIDEO_RUNTIME_NOT_CONFIGURED",
+                "Configure a fila local de vídeo do ARTIFEX.",
+            )
+        resolve_assets(Assets(self.database), request)
+        return GUIDED_SELECTION if request.guide else CINEMA_SELECTION
+
+    def prepare(self, request: LocalGeneration) -> None:
+        self._select(request)
         if not self.jobs.worker_ready():
             raise WorkspaceError(
                 409,
@@ -50,7 +116,56 @@ class GenerationService:
         with self.database.transaction() as conn:
             require_active(require_project(conn, str(request.projectId)))
 
-    def activate(self, request: GenerationRequest) -> None:
+    def background_ready(self) -> bool:
+        return bool(
+            shutil.which("ffmpeg")
+            and shutil.which("ffprobe")
+            and self.jobs.worker_ready()
+        )
+
+    def queue_background_repair(
+        self, project_id: str, payload: QueueBackgroundRepair
+    ) -> dict:
+        with self.database.transaction() as conn:
+            timeline = require_timeline(conn, project_id)
+            require_timeline_revision(timeline, payload.expectedRevision)
+            state = snapshot(conn, timeline)
+            source = _clip(
+                {clip["id"]: clip for clip in state["clips"]}, str(payload.clipId)
+            )
+        request = CinemaRequest(
+            requestId=payload.requestId,
+            projectId=project_id,
+            firstFrameAssetId=payload.firstFrameAssetId,
+            lastFrameAssetId=payload.lastFrameAssetId,
+            candidateAssetId=source["assetId"],
+            contentKind=payload.contentKind,
+            automaticRetakes=0,
+            pacing="preserve_holds",
+            prompt="Correção de luz do fundo na área marcada pelo usuário.",
+            backgroundRepair=BackgroundRepair(
+                timelineId=timeline["id"], clipId=payload.clipId, area=payload.area
+            ),
+        )
+        if existing := self.job_id_for(request):
+            return self.jobs.get(existing)
+        if not self.background_ready():
+            raise WorkspaceError(
+                503,
+                "BACKGROUND_WORKER_UNAVAILABLE",
+                "Aguarde o worker local de correção e as ferramentas de vídeo.",
+            )
+        resolve_assets(Assets(self.database), request)
+        return self.jobs.submit(
+            request,
+            {
+                "engineId": BACKGROUND_ENGINE_ID,
+                "profileId": BACKGROUND_PROFILE_ID,
+                "selectionReason": "Composição localizada sobre o clipe existente.",
+            },
+        )
+
+    def activate(self, request: LocalGeneration) -> None:
         with self._lock:
             self._approval = request
 
@@ -59,11 +174,11 @@ class GenerationService:
             if self._approval and str(self._approval.requestId) == request_id:
                 self._approval = None
 
-    def job_id_for(self, request: GenerationRequest) -> str | None:
+    def job_id_for(self, request: LocalGeneration) -> str | None:
         import json
 
         digest = fingerprint(
-            "generation", str(request.projectId), request.model_dump(mode="json")
+            "generation", str(request.projectId), generation_payload(request)
         )
         with self.database.transaction() as conn:
             row = conn.execute(
@@ -78,9 +193,14 @@ class GenerationService:
 
     def tool(self, name: str, arguments: AuthorizationInput | JobInput | None) -> dict:
         if name == "artifex_list_engines":
-            return {"items": [self.registry.check()]}
+            return {"items": [self.registry.check(), self.cinema.check()]}
         if name == "artifex_list_profiles":
-            return {"items": [PROFILE] if self.enabled else []}
+            profiles = [PROFILE] if self.registry.client else []
+            if self.cinema.client:
+                profiles.append(CINEMA_PROFILE)
+                if self.cinema.check(guided=True)["status"] == "available":
+                    profiles.append(GUIDED_PROFILE)
+            return {"items": profiles}
         with self._lock:
             request = self._approval
             if (
@@ -106,7 +226,7 @@ class GenerationService:
                 return (
                     self.jobs.get(existing)
                     if existing
-                    else self.jobs.submit(request, self.registry.select(request))
+                    else self.jobs.submit(request, self._select(request))
                 )
             if name == "artifex_get_job_status" and isinstance(arguments, JobInput):
                 job = self.jobs.for_request(str(request.requestId))
