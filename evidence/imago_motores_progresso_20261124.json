@@ -1,0 +1,123 @@
+{
+  "validatedProfiles": [
+    "h3_image_2560_v1",
+    "minimax_h3_image_1080p_landscape_v1",
+    "minimax_h3_image_1080p_portrait_v1",
+    "minimax_h3_image_2k_portrait_v1",
+    "minimax_h3_image_4k_landscape_v1",
+    "minimax_h3_image_4k_portrait_v1",
+    "minimax_h3_image_720p_landscape_v1",
+    "minimax_h3_image_720p_portrait_v1",
+    "qwen_image_21_1080p_landscape_v1",
+    "qwen_image_21_1080p_portrait_v1",
+    "qwen_image_21_2k_landscape_v1",
+    "qwen_image_21_2k_portrait_v1",
+    "qwen_image_21_4k_landscape_v1",
+    "qwen_image_21_4k_portrait_v1",
+    "qwen_image_21_720p_landscape_v1",
+    "qwen_image_21_720p_portrait_v1"
+  ],
+  "renders": [
+    {
+      "engine": "qwen_image_21",
+      "jobId": "ff04c300-469b-4125-847f-0ce6a45bc90d",
+      "profileId": "qwen_image_21_4k_landscape_v1",
+      "status": "COMPLETED",
+      "queued": "2026-11-24T18:15:48.050188Z",
+      "started": "2026-11-24T18:16:57.577108Z",
+      "finished": "2026-11-24T18:17:21.626790Z",
+      "receipt": {
+        "artifactId": "7252b0dc-750d-4bf8-b7d6-a7c05b45d131",
+        "jobId": "ff04c300-469b-4125-847f-0ce6a45bc90d",
+        "kind": "image",
+        "sha256": "00dad624df01bbdba2056b4fb0c861d95fc5eef7b5d463941f8cef0181124867",
+        "bytes": 7618737,
+        "mime": "image/png",
+        "width": 3840,
+        "height": 2160,
+        "engineId": "qwen_image_21",
+        "engineVersion": "0.45.0",
+        "modelRevision": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d",
+        "workflowId": "qwen_image_21_4k_landscape_v1",
+        "workflowHash": "5a54826e047bdd40b2eb5cf05d7fc822af511c237f4eaabc2c926c372a832ebf",
+        "modelIdentifiers": [
+          "qwen_image_2.1_int8_convrot.safetensors",
+          "qwen3vl_8b_int8_convrot.safetensors",
+          "qwen_image_2.1_vae_bf16.safetensors"
+        ],
+        "loraVersions": [],
+        "seed": 245397003482759,
+        "createdAt": "2026-11-24T18:17:21.624790Z",
+        "sourceAssetIds": [],
+        "localRelativePath": "projects/2fe3875e-fdf2-4572-ab69-9cecb81293ea/assets/7252b0dc-750d-4bf8-b7d6-a7c05b45d131/source.png",
+        "humanReviewStatus": "PENDING",
+        "previewUrl": "/v1/assets/7252b0dc-750d-4bf8-b7d6-a7c05b45d131/preview",
+        "thumbnailUrl": "/v1/assets/7252b0dc-750d-4bf8-b7d6-a7c05b45d131/thumbnail"
+      }
+    },
+    {
+      "engine": "minimax_h3_image",
+      "jobId": "61c31bda-55b1-484d-affe-9f9956ab7bbb",
+      "profileId": "minimax_h3_image_1080p_portrait_v1",
+      "status": "COMPLETED",
+      "queued": "2026-11-24T18:17:46.789897Z",
+      "started": "2026-11-24T18:31:33.948615Z",
+      "finished": "2026-11-24T18:31:55.415095Z",
+      "receipt": {
+        "artifactId": "3e40b7d2-fc47-43e1-92dc-d91d417659b5",
+        "jobId": "61c31bda-55b1-484d-affe-9f9956ab7bbb",
+        "kind": "image",
+        "sha256": "d819b796604f7964b48bdd828d39bb063e578b8071d2ed7ab6790aa763035d26",
+        "bytes": 3364582,
+        "mime": "image/png",
+        "width": 1080,
+        "height": 1920,
+        "nativeWidth": 1440,
+        "nativeHeight": 2560,
+        "resize": "lanczos",
+        "engineId": "minimax_h3_image",
+        "engineVersion": "0.45.0",
+        "modelRevision": "a70325ac34ca5c0c83df578bb5e02237460c1d8d",
+        "workflowId": "minimax_h3_image_1080p_portrait_v1",
+        "workflowHash": "09a4d9a06c01ff58c68d0779c26deb733a191ca59eeaf0324d70e48cea4fb7fb",
+        "modelIdentifiers": [
+          "minimax_h3_image_pruned_w4a8.safetensors",
+          "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+          "minimax_h3_image_vae_fp16.safetensors"
+        ],
+        "loraVersions": [],
+        "seed": 197381040356876,
+        "createdAt": "2026-11-24T18:31:55.414098Z",
+        "sourceAssetIds": [],
+        "localRelativePath": "projects/2fe3875e-fdf2-4572-ab69-9cecb81293ea/assets/3e40b7d2-fc47-43e1-92dc-d91d417659b5/source.png",
+        "humanReviewStatus": "PENDING",
+        "previewUrl": "/v1/assets/3e40b7d2-fc47-43e1-92dc-d91d417659b5/preview",
+        "thumbnailUrl": "/v1/assets/3e40b7d2-fc47-43e1-92dc-d91d417659b5/thumbnail"
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "minimax_h3_image",
+      "name": "MiniMax H3 Image",
+      "available": true
+    },
+    {
+      "id": "qwen_image_21",
+      "name": "Qwen-Image 2.1",
+      "available": true
+    }
+  ],
+  "cinema": "LOCAL_VIDEO_READY",
+  "progressObservedInEdge": {
+    "engine": "qwen_image_21",
+    "step": 4,
+    "total": 40,
+    "percent": 10
+  },
+  "qwenMeasuredPeakDeviceMiB": 23733,
+  "qwenLowestSystemAvailableGiB": 40.8,
+  "h3MeasuredDeviceMiBAfter": 30385,
+  "h3SystemAvailableGiBAfter": 41.57,
+  "idleDriverFreeMiB": 28452
+}

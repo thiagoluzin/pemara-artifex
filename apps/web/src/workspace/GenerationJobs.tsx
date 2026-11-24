@@ -120,12 +120,12 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
 
 export function useGenerationJob(jobId?: string | null) {
   const resource = useWorkspaceResource<GenerationJob>(jobId ? `/v1/generations/${jobId}` : null)
-  const { data, error, reload } = resource
+  const { snapshot, reload } = resource
   useEffect(() => {
-    if (!data || error || TERMINAL_JOBS.has(data.status)) return
-    const timer = window.setTimeout(reload, 1250)
+    if (!snapshot || (snapshot.data && TERMINAL_JOBS.has(snapshot.data.status))) return
+    const timer = window.setTimeout(reload, snapshot.error ? 4000 : 1250)
     return () => window.clearTimeout(timer)
-  }, [data, error, reload])
+  }, [snapshot, reload])
   return resource
 }
 

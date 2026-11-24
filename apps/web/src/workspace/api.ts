@@ -59,7 +59,7 @@ export function useWorkspaceResource<T>(url: string | null) {
   }, [url, attempt])
 
   const current = state?.url === url ? state : undefined
-  return { data: current?.data, error: current?.error, loading: !!url && !current, reload }
+  return { data: current?.data, error: current?.error, loading: !!url && !current, snapshot: current, reload }
 }
 
 export function useWorkspaceAction() {
