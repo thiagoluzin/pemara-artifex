@@ -1,7 +1,5 @@
--- ARTIFEX initial SQLite model (blueprint; Inkling should implement real migrations).
+-- ARTIFEX, migração inicial. O serviço configura WAL e foreign keys por conexão.
 -- Sem dados pessoais, sem paths absolutos. IDs são gerados na camada de aplicação.
-PRAGMA foreign_keys=ON;
-PRAGMA journal_mode=WAL;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version INTEGER PRIMARY KEY,

@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from app.workspace.files import DataFiles
+
+APPLICATION_ID = 0x41525446
+MIGRATIONS = (
+    Path(__file__).resolve().parents[4] / "contracts" / "sqlite_schema_v1.sql",
+    Path(__file__).with_name("migrations") / "0002_projects_library.sql",
+)
+
+
+def utc_now() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+class Database:
+    def __init__(self, root: Path):
+        self.files = DataFiles(root)
+
+    def _connect(self) -> sqlite3.Connection:
+        for suffix in ("-wal", "-shm", "-journal"):
+            self.files.path(f"artifex.sqlite{suffix}")
+        connection = sqlite3.connect(
+            self.files.path("artifex.sqlite"), isolation_level=None, timeout=5
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def initialize(self) -> None:
+        self.files.root.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as conn:
+            app_id = conn.execute("PRAGMA application_id").fetchone()[0]
+            existing_data = conn.execute(
+                "SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1"
+            ).fetchone()
+            if app_id != APPLICATION_ID and (app_id != 0 or existing_data is not None):
+                raise RuntimeError(
+                    "A raiz de dados contém um SQLite que não pertence ao ARTIFEX."
+                )
+            if conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+                raise RuntimeError("A raiz de dados não suporta o modo WAL do SQLite.")
+
+        with self.transaction(write=True) as conn:
+            conn.execute(f"PRAGMA application_id={APPLICATION_ID}")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+            )
+            versions = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT version FROM schema_migrations ORDER BY version"
+                )
+            ]
+            if len(versions) > len(MIGRATIONS) or versions != list(
+                range(1, len(versions) + 1)
+            ):
+                raise RuntimeError(
+                    "A versão do banco ARTIFEX é incompatível com esta instalação."
+                )
+            for version, path in enumerate(MIGRATIONS, start=1):
+                if version not in versions:
+                    _apply_sql(conn, path.read_text(encoding="utf-8"))
+                    conn.execute(
+                        "INSERT INTO schema_migrations VALUES (?, ?)",
+                        (version, utc_now()),
+                    )
+
+    @contextmanager
+    def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            try:
+                yield conn
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+
+
+def _apply_sql(conn: sqlite3.Connection, sql: str) -> None:
+    # executescript faria COMMIT implícito antes da migração.
+    statement = ""
+    for line in sql.splitlines():
+        if not line.strip() or line.lstrip().startswith("--"):
+            continue
+        statement += line + "\n"
+        if sqlite3.complete_statement(statement):
+            conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise RuntimeError("Migração SQLite incompleta.")
