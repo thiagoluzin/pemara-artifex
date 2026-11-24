@@ -2,7 +2,7 @@
 
 ## Regra principal
 
-O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker envia as gerações qualificadas ao ComfyUI e devolve recibos. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
+O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker aciona o ComfyUI nos perfis de Cinema e Imago e o motor local de áudio no perfil de narração do Sonus. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
 
 Cinema, Imago e Sonus oferecem contexto para a conversa. O Codex pergunta quando faltar uma informação necessária. Os julgamentos semânticos tipados do produto seguem a regra Gemini Decision 1 em `AGENTS.md`. A escolha e a capacidade do motor são verificadas no domínio.
 
@@ -29,7 +29,7 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
 
 ## Ferramentas MCP por etapa
 
-A criação ponta a ponta usa o recorte de contexto, criação de pedido e status já na Fase 03. A Fase 04 acrescenta a edição de montagem. A Fase 06 valida a integração completa e a recuperação.
+A criação ponta a ponta usa o recorte de contexto, criação de pedido e status já na Fase 03. A Fase 04 acrescenta a edição de montagem. A Fase 05 reaproveita as ferramentas de criação e status para a narração local. A Fase 06 valida a integração completa e a recuperação.
 
 | Nome | Leitura/escrita | Observações |
 |---|---|---|
@@ -41,7 +41,7 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |
 | `artifex_propose_shot` | escrita de rascunho | Grava proposta tipada, não envia render |
 | `artifex_propose_revision` | escrita de rascunho | Sugere retake/diff, não aprova |
-| `artifex_create_generation_request` | solicitação controlada | Requer autorização host/usuário e preflight GPU |
+| `artifex_create_generation_request` | solicitação controlada | Requer autorização do host e do usuário, com preflight GPU quando aplicável |
 | `artifex_get_job_status` | leitura | Retorna estado real |
 | `artifex_get_timeline_context` | leitura | Retorna revisão, clipe, mídia e take selecionados no turno autorizado |
 | `artifex_propose_timeline_edit` | escrita de rascunho | Registra as operações sobre uma versão da timeline |

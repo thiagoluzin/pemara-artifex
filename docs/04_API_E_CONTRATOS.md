@@ -88,6 +88,12 @@ Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason:
 
 `POST /v1/codex/turns` recebe `conversationId` e `requestId` como UUIDs v4, `module` com `cinema`, `imago` ou `sonus`, e `prompt` de até 24 mil caracteres. `previousRequestId` é opcional. `preferences` aceita `durationSeconds` para vídeo e áudio, `format` para a proporção de vídeo ou imagem e `style` para qualquer módulo. O OpenAPI documenta os campos e a API valida o tamanho do corpo antes de interpretar o JSON.
 
+### Sonus
+
+- `GET /v1/sonus` informa o perfil real, as vozes disponíveis e o estado dos modos de áudio. `GET /v1/engines?mediaType=audio` consulta o motor e `GET /v1/generations?projectId={id}&mediaType=audio` filtra o histórico.
+- Em `module=sonus`, `audioGeneration` autoriza uma narração com `projectId`, `profileId=sonus_narration_ptbr_v1`, `voiceId`, `text`, `rate` e `userApproval=true`. O perfil usa duração natural. A autorização vale para o texto e a voz enviados. O job retorna `receipt.audio` com amostragem, formato, voz e forma de onda.
+- `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe o UUID do ativo de áudio do mesmo projeto, `ownerReference=self` e `consent=true`. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
+
 O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
 
 Para Imago, `generation` opcional recebe `projectId`, `profileId`, `aspectRatio`, `engineSelection` e `userApproval: true`. A interface envia esses campos quando o usuário marca **Autorizar uma imagem local** e escolhe o projeto. A ponte associa o `requestId` a uma autorização de uso único no turno. O snapshot devolve `jobId` assim que a ferramenta MCP registra a fila. O cancelamento da conversa encerra a autorização. Um job já enfileirado tem cancelamento próprio.

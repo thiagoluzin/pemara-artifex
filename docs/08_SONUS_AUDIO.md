@@ -1,5 +1,17 @@
 # 08 — SONUS: geração de música, vozes e efeitos
 
+## Perfil local entregue na Fase 05
+
+Sonus abre na narração em português brasileiro. O perfil `sonus_narration_ptbr_v1` usa a voz instalada escolhida pelo usuário, com até 600 caracteres por pedido. O resultado é WAV mono PCM de 16 bits, com duração natural. **Avançado** oferece velocidade entre 0,75 e 1,25. A lista de vozes e o estado da fila são consultados no host. [Síntese de fala do Windows](https://learn.microsoft.com/en-us/uwp/api/windows.media.speechsynthesis.speechsynthesizer)
+
+O botão **Gerar narração** confirma um pedido para o projeto selecionado. O App Server recebe a instrução de enfileirar e a autorização do turno. O texto exato é armazenado na fila local e entregue ao Windows por um processo separado. O worker verifica amostras, duração e SHA-256 antes de registrar o WAV. O histórico mostra player, forma de onda, recibo e download. A Biblioteca abre o arquivo registrado no projeto.
+
+**Sonorizar vídeo** abre a montagem com trilhas separadas de voz, música e efeitos. O exportador posiciona o áudio por quadros usando 2.000 amostras a 48 kHz por quadro de 24 fps. Música, efeitos sonoros, clonagem e conversão exibem estado indisponível até qualificação de motores próprios.
+
+Clonagem e conversão permitem registrar consentimento para a própria voz, usando um arquivo já presente na Biblioteca do projeto e uma finalidade por autorização. Revogar encerra o vínculo e retira a referência e o hash do registro ativo. O arquivo originalmente importado permanece na Biblioteca. O registro do piloto se baseia na declaração afirmativa do proprietário da voz. Referências de terceiros exigem uma futura integração com evidência verificável.
+
+O adaptador usa o componente WinRT instalado e as vozes assinadas do Windows. O repositório entrega o código da ponte local e depende do Windows para a distribuição das vozes. O perfil técnico foi ensaiado com as vozes Microsoft Daniel e Microsoft Maria, consultadas no catálogo do sistema. [Documentação do componente](https://learn.microsoft.com/en-us/uwp/api/windows.media.speechsynthesis.speechsynthesizer)
+
 ## Submódulos
 
 1. **Música:** instrumental / com letras; estilo, andamento opcional, idioma, duração-alvo, estrutura verso/refrão, voz masculina/feminina ou nenhuma, referências autorizadas.
