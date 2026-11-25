@@ -49,3 +49,9 @@ A API voltou a responder pelo proxy local em 3,16 s. Ficou na migração 8 e con
 ## Íris
 
 O job Pika Flex `e6237bac-a57d-46c4-b915-adb5a30a82c3`, iniciado antes desta revisão, concluiu. O ativo `9e25ab36-0dbd-4c6b-8c66-14f274edbf75` contém 124 quadros a 24 fps, em 1024 × 576, por 5,166667 s. Os 1.321.808 bytes conferem com o catálogo pelo SHA-256 `7558196e46c050dbf99556c850019191757da71afbcf86582ef00f758110bf61`. A aprovação artística do figurino e das referências continua com o proprietário. [Projeto de Íris](https://artifex.pemaratech.com.br/#projetos/ee8bae01-b86c-4d52-b4db-f3a06a84edf7) · [Prévia do take](https://artifex.pemaratech.com.br/v1/assets/9e25ab36-0dbd-4c6b-8c66-14f274edbf75/preview)
+
+## Correção após o primeiro acesso remoto
+
+O formulário aberto no navegador devolvia `ARTIFEX_ORIGIN_REQUIRED`. A política `no-referrer` tornava opaca a origem da navegação por POST. As telas de entrada e saída passaram a usar `same-origin`. O gateway continua exigindo a origem exata do ARTIFEX e o Maestro mantém contas, CSRF, limite de tentativas e sessão. O ARTIFEX agora renderiza o formulário com sua identidade visual. [Regra de envio de Origin no Fetch Standard](https://fetch.spec.whatwg.org/#append-a-request-origin-header)
+
+O teste no Edge submeteu o formulário com a origem gerada pelo navegador e recebeu a mensagem de autenticação do Maestro simulado. O teste do gateway também cobriu criação de sessão e limite de tentativas. Depois da atualização do gateway, o domínio respondeu `303` na entrada, `200` no formulário e no CSS e `401` na API sem sessão. A validação com a conta real segue no navegador do proprietário.

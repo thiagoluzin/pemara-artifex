@@ -1,10 +1,10 @@
 # 17 — ARTIFEX web no domínio Pemara
 
-Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegador e entre com a conta do Maestro. **Sair** encerra a sessão pelo Maestro. O estado do job continua na fila do computador com a RTX 5090 quando a aba é fechada.
+Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegador. A tela de acesso do ARTIFEX usa a conta do Maestro. **Sair** encerra a sessão pelo Maestro. O estado do job continua na fila do computador com a RTX 5090 quando a aba é fechada.
 
 Se a sessão expirar durante a criação, clique em **Entrar em nova aba**. Depois de entrar no Maestro, volte à aba do rascunho e clique em **Verificar acesso**. O ARTIFEX retoma as consultas. Para um pedido já enviado cujo resultado ficou sem confirmação, use **Consultar pedido**.
 
-O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React, encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão no Maestro antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
+O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React e renderiza a tela de acesso com o token CSRF emitido pelo Maestro. Encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
 
 Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida catálogo e originais em uma área temporária, publica o projeto quando o identificador está livre e desfaz a publicação dos novos arquivos se a operação falhar. As contas autorizadas pelo Maestro acessam o estúdio compartilhado na máquina de produção.
 

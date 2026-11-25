@@ -7,12 +7,14 @@ import os
 import re
 from contextlib import asynccontextmanager
 from http.cookiejar import CookieJar, DefaultCookiePolicy
+from http.cookies import CookieError, Morsel, SimpleCookie
 from pathlib import Path
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import (
+    FileResponse,
     JSONResponse,
     RedirectResponse,
     Response,
@@ -20,13 +22,20 @@ from fastapi.responses import (
 )
 from starlette.staticfiles import StaticFiles
 
+from artifex_login import render_login
+
 HOST = "artifex.pemaratech.com.br"
 ORIGIN = f"https://{HOST}"
 MAESTRO_HOST = "maestro.pemaratech.com.br"
 MAESTRO = "http://127.0.0.1:9501"
 MAESTRO_ORIGIN = f"https://{MAESTRO_HOST}"
 BRIDGE = "http://127.0.0.1:5180"
-LOGIN_ASSETS = {"/assets/auth.css", "/assets/brand/pemara-tech-logo.png"}
+LOGIN_STYLE = "/assets/artifex-login.css"
+LOGIN_CSP = (
+    "default-src 'none'; style-src 'self'; form-action 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'"
+)
+AUTH_COOKIE_VALUE = re.compile(r"[A-Za-z0-9_.~+/=-]{1,2048}\Z")
 SESSION = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 API = re.compile(
     r"/v1/(?:health|capabilities|sonus(?:/.*)?|music|quick|cinema/options|"
@@ -77,7 +86,7 @@ def _login_headers(request: Request) -> dict:
     cookies = []
     for name in ("maestro_session", "maestro_csrf"):
         value = request.cookies.get(name, "")
-        if re.fullmatch(r"[A-Za-z0-9_.~+/=-]{1,2048}", value):
+        if AUTH_COOKIE_VALUE.fullmatch(value):
             cookies.append(f"{name}={value}")
     if cookies:
         headers["Cookie"] = "; ".join(cookies)
@@ -113,6 +122,21 @@ async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
     return True
 
 
+def _auth_cookies(response: httpx.Response) -> list[tuple[str, Morsel]]:
+    cookies = []
+    for header in response.headers.get_list("set-cookie"):
+        name = header.partition("=")[0]
+        if name not in {"maestro_session", "maestro_csrf"}:
+            continue
+        try:
+            parsed = SimpleCookie(header)
+        except CookieError:
+            continue
+        if set(parsed) == {name} and not parsed[name]["domain"]:
+            cookies.append((header, parsed[name]))
+    return cookies
+
+
 async def _login(request: Request, client: httpx.AsyncClient) -> Response:
     path = request.url.path
     body = None
@@ -124,7 +148,7 @@ async def _login(request: Request, client: httpx.AsyncClient) -> Response:
             != "application/x-www-form-urlencoded"
         ):
             return _error(
-                415, "MAESTRO_FORM_REQUIRED", "Use a página de login do Maestro."
+                415, "MAESTRO_FORM_REQUIRED", "Use a página de login do ARTIFEX."
             )
         body = bytearray()
         async for part in request.stream():
@@ -140,26 +164,37 @@ async def _login(request: Request, client: httpx.AsyncClient) -> Response:
         headers=headers,
         content=bytes(body) if body is not None else None,
     )
+    cookies = _auth_cookies(response)
     if response.is_redirect:
         result = RedirectResponse(
             "/login" if path == "/logout" else "/", status_code=303
         )
-    else:
-        result = Response(
-            response.content,
-            status_code=response.status_code,
-            headers={
-                key: response.headers[key]
-                for key in ("content-type", "content-security-policy", "retry-after")
-                if key in response.headers
-            },
+    elif path == "/login":
+        csrf = next(
+            (
+                cookie.value
+                for _, cookie in cookies
+                if cookie.key == "maestro_csrf"
+                and cookie["path"] == "/"
+                and AUTH_COOKIE_VALUE.fullmatch(cookie.value)
+            ),
+            "",
         )
-    for cookie in response.headers.get_list("set-cookie"):
-        name = cookie.partition("=")[0]
-        if name in {"maestro_session", "maestro_csrf"} and not re.search(
-            r"(?:^|;)\s*domain\s*=", cookie, re.I
-        ):
-            result.headers.append("Set-Cookie", cookie)
+        status = response.status_code if csrf else 503
+        result = Response(
+            render_login(csrf, status),
+            status_code=status,
+            media_type="text/html",
+            headers={"Content-Security-Policy": LOGIN_CSP},
+        )
+        if "retry-after" in response.headers:
+            result.headers["Retry-After"] = response.headers["retry-after"]
+    else:
+        result = _error(
+            503, "ARTIFEX_SERVICE_UNAVAILABLE", "O serviço local está indisponível."
+        )
+    for header, _ in cookies:
+        result.headers.append("Set-Cookie", header)
     return result
 
 
@@ -243,12 +278,15 @@ def create_web(
             return _error(404, "ARTIFEX_ROUTE_UNKNOWN", "Rota do ARTIFEX indisponível.")
         client = request.app.state.http
         try:
-            if path in ("/login", "/logout") or path in LOGIN_ASSETS:
+            if path == LOGIN_STYLE and request.method in ("GET", "HEAD"):
+                result = FileResponse(
+                    Path(__file__).with_name("artifex_login.css"), media_type="text/css"
+                )
+            elif path in ("/login", "/logout"):
                 supported = (
                     path == "/login"
                     and request.method in ("GET", "POST")
                     or (path == "/logout" and request.method == "POST")
-                    or (path in LOGIN_ASSETS and request.method in ("GET", "HEAD"))
                 )
                 result = (
                     await _login(request, client)
@@ -280,6 +318,11 @@ def create_web(
             )
         for name, value in SECURITY.items():
             result.headers[name] = value
+        if path in ("/login", "/sair") and result.headers.get(
+            "content-type", ""
+        ).startswith("text/html"):
+            # Form navigation needs the exact origin in the POST header.
+            result.headers["Referrer-Policy"] = "same-origin"
         return result
 
     @app.get("/sair", include_in_schema=False)

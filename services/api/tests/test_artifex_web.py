@@ -34,14 +34,28 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
                 return httpx.Response(
                     200,
                     text="<form>Maestro</form>",
-                    headers={
-                        "Set-Cookie": "maestro_csrf=mock; Path=/; HttpOnly; SameSite=Strict; Secure",
-                    },
+                    headers=[
+                        ("Set-Cookie", "maestro_csrf=; Max-Age=0; Path=/login; Secure"),
+                        (
+                            "Set-Cookie",
+                            "maestro_csrf=mock; Path=/; HttpOnly; SameSite=Strict; Secure",
+                        ),
+                    ],
                 )
             if request.url.path == "/login":
                 assert request.headers["origin"] == MAESTRO_ORIGIN
                 assert request.headers["cookie"] == "maestro_csrf=mock"
-                assert b"csrf_token=mock" in await request.aread()
+                body = await request.aread()
+                assert b"csrf_token=mock" in body
+                if b"usuario=fixture-retry" in body:
+                    return httpx.Response(
+                        429,
+                        text="<form>Maestro</form>",
+                        headers={
+                            "Retry-After": "60",
+                            "Set-Cookie": "maestro_csrf=mock; Path=/; Secure",
+                        },
+                    )
                 return httpx.Response(
                     302,
                     headers={
@@ -90,7 +104,31 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
         assert (
             first.get("/", headers={"Host": "not-artifex.example"}).status_code == 421
         )
-        assert first.get("/login").text == "<form>Maestro</form>"
+        login = first.get("/login")
+        assert login.status_code == 200
+        assert (
+            "Entrar no ARTIFEX" in login.text
+            and "<form>Maestro</form>" not in login.text
+        )
+        assert 'name="csrf_token" value="mock"' in login.text
+        assert login.headers["referrer-policy"] == "same-origin"
+        assert "form-action 'self'" in login.headers["content-security-policy"]
+        style = first.get("/assets/artifex-login.css")
+        assert style.status_code == 200 and style.headers["content-type"].startswith(
+            "text/css"
+        )
+        assert first.get("/assets/auth.css", follow_redirects=False).status_code == 303
+        rejected = first.post(
+            "/login", data={"csrf_token": "mock"}, headers={"Origin": "null"}
+        )
+        assert rejected.status_code == 403 and seen[-1].method == "GET"
+        limited = first.post(
+            "/login",
+            data={"csrf_token": "mock", "usuario": "fixture-retry"},
+            headers={"Origin": ORIGIN},
+        )
+        assert limited.status_code == 429 and limited.headers["retry-after"] == "60"
+        assert "Muitas tentativas" in limited.text
         signed = first.post(
             "/login",
             data={"csrf_token": "mock"},
@@ -99,6 +137,7 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
         )
         assert signed.status_code == 303 and signed.headers["location"] == "/"
         assert first.get("/").text == "<h1>ARTIFEX</h1>"
+        assert first.get("/sair").headers["referrer-policy"] == "same-origin"
         assert (
             first.post(
                 "/v1/projects",
