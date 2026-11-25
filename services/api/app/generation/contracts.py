@@ -6,6 +6,7 @@ from pydantic import (
     UUID4,
     UUID5,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StrictBool,
@@ -29,6 +30,15 @@ AudioTitle = Annotated[str, StringConstraints(min_length=1, max_length=120)]
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def require_user_approval(value: object) -> Literal[True]:
+    if value is not True:
+        raise ValueError("Confirme a autorização do usuário.")
+    return True
+
+
+UserApproval = Annotated[Literal[True], BeforeValidator(require_user_approval)]
 
 
 class AutoEngine(StrictModel):
@@ -91,7 +101,7 @@ class ImageConsent(StrictModel):
 
 
 class AuthorizedImage(ImageConsent):
-    userApproval: Literal[True]
+    userApproval: UserApproval
 
 
 class GenerationRequest(ImageConsent):
@@ -157,7 +167,7 @@ class TextVideoConsent(StrictModel):
 
 
 class AuthorizedTextVideo(TextVideoConsent):
-    userApproval: Literal[True]
+    userApproval: UserApproval
 
 
 class TextVideoRequest(TextVideoConsent):
@@ -204,7 +214,7 @@ class CinemaConsent(StrictModel):
 
 
 class AuthorizedCinema(CinemaConsent):
-    userApproval: Literal[True]
+    userApproval: UserApproval
 
 
 Point = Annotated[int, Field(strict=True, ge=0, le=1000)]
@@ -276,7 +286,7 @@ class NarrationConsent(StrictModel):
 
 
 class AudioApproval(StrictModel):
-    userApproval: Literal[True]
+    userApproval: UserApproval
 
     @field_validator("userApproval", mode="before")
     @classmethod

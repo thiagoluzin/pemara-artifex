@@ -341,8 +341,9 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/health` | API está respondendo | NÃO declarar motor pronto |
 | GET | `/v1/capabilities` | Capacidades verificadas da instalação | Inclui `checkedAt`, `status`, `reasons` |
 | POST | `/v1/codex/turns` | Iniciar pedido em texto | Responde 202 com o estado do pedido e protege repetição pelo `requestId` |
-| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado e texto incremental | Exige os dois identificadores da conversa |
+| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado, texto incremental e resultado registrado | Exige os dois identificadores da conversa |
 | POST | `/v1/codex/turns/{conversationId}/{requestId}/cancel` | Solicitar cancelamento | Só altera o pedido identificado. O resultado final vem do App Server |
+| GET | `/v1/codex/projects/{projectId}/drafts` | Reabrir os 20 rascunhos mais recentes de Cinema | Exige sessão local autorizada e projeto existente |
 | GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
 | GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
 | GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
@@ -431,7 +432,9 @@ Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason:
 - Para troca de voz, `audioGeneration` recebe `projectId`, `profileId=sonus_seed_vc_v1`, `sourceAssetId`, `audioTrack`, `voiceProfileId`, `preserveBackground`, `title` e `userApproval=true`. `GET /v1/projects/{id}/sonus/conversion-source/{assetId}` informa as faixas presentes, a duração e a origem temporal do ativo.
 - `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe `requestId`, `sourceAssetId` do mesmo projeto, `ownerReference=self` e `consent=true`. Para `clone`, informe `label` e `transcript`. `allowConversion=true` amplia o consentimento à troca de voz quando a gravação tem até 30 segundos. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
 
-O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
+O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta em memória. `error` contém um código público. `contextReset` indica uma nova sessão do Codex ou a recuperação de um recibo após sair da memória. A resposta vincula `jobId`, `timelineResult` ou `draftResult` quando a ação já foi registrada. A consulta após reinício retorna o recibo com `text` vazio. Um turno interrompido antes do estado final retorna `CODEX_TURN_INTERRUPTED`.
+
+Um turno Cinema com `draftProposal` fixa `projectId`, `userApproval: true` e um único alvo. Use `sceneId` para um novo plano ou `takeId` para a revisão de um take. O resultado tem `proposalId`, `projectId`, `action`, `status: PENDING`, `createdAt`, `title`, `direction` e o identificador selecionado. O mesmo turno aceita uma única proposta. Projetos, aprovações e resultados são vinculados no host.
 
 Para Imago, `generation` fixa destino, perfil, motor, modo e referências autorizadas. A criação avulsa usa o ID interno da galeria. A ponte vincula o requestId ao turno e devolve o jobId quando a fila o recebe.
 
@@ -871,10 +874,10 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 
 | Nome | Leitura/escrita | Observações |
 |---|---|---|
-| `artifex_list_projects` | leitura | Paginação, IDs, títulos, nenhum path físico |
+| `artifex_list_projects` | leitura | Retorna somente o projeto selecionado na autorização do turno |
 | `artifex_get_project` | leitura | Síntese de contexto do projeto |
 | `artifex_list_scenes` | leitura | Cena/take/estado/versões |
-| `artifex_get_assets` | leitura | Referências autorizadas e thumbnails se suportado |
+| `artifex_get_assets` | leitura | IDs, tipos e hashes das referências autorizadas ou da mídia do clipe selecionado |
 | `artifex_list_engines` | leitura | Capacidades prontas e indisponibilidades |
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |
 | `artifex_propose_shot` | escrita de rascunho | Grava proposta tipada, não envia render |
@@ -913,7 +916,7 @@ A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O cliqu
 
 Imago e Cinema oferecem geração avulsa ou vinculada a projeto. A API fixa prompt, motor, modo, perfil, tipo de produção e referências aplicáveis na autorização do turno. O MCP recebe o identificador da autorização. Repetições dentro do mesmo pedido recuperam o job.
 
-A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
+A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A API confirma a autorização ativa antes de enfileirar mídia. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
 
 O worker independente publica o estado registrado da fila e o recibo. O job aparece na conversa e em **Projetos → Gerações**. O botão de cancelar a geração opera sobre o job identificado.
 
@@ -930,6 +933,14 @@ Os modos **Gerar continuação** e **Refazer take** usam o H3 local quando o cat
 Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.
 
 Na aba **Continuação e edição**, o usuário pode pedir “Corte a pausa antes desta fala e deixe a trilha mais baixa”. A conversa recebe `projectId`, revisão da montagem, cena, seleção e ativos autorizados. O Codex usa as ferramentas de edição para aplicar operações no trecho e apresenta a prévia da revisão. Um pedido para continuar a história pode gerar takes adicionais no ComfyUI e incorporá-los conforme a revisão e as aprovações do projeto.
+
+## Escopo e recuperação na Fase 06
+
+Cada conversa pertence ao módulo e ao projeto selecionados. As ferramentas de contexto recebem o identificador do turno ativo e consultam somente o projeto autorizado. A lista de cenas e a lista de takes por cena são paginadas. A consulta de mídia retorna somente os metadados das referências selecionadas. Títulos e respostas das ferramentas são tratados como dados do projeto.
+
+Em **Continuação e edição → Propor plano ou revisão**, o usuário escolhe o tipo, seleciona a cena ou o take e autoriza um rascunho de direção. O resultado fica pendente no projeto e pode ser reaberto pela mesma seção. Essa autorização é exclusiva para o alvo e o tipo escolhidos. Render, edição da montagem e aprovação artística têm seus próprios controles.
+
+O SQLite guarda os identificadores, o hash do pedido, o escopo e o estado final do turno. O texto da conversa fica em memória. Após recarregar a aba, **Consultar pedido** recupera o estado, o job, a revisão ou o rascunho já registrados. Uma falha ou timeout revoga a autorização restante. O worker e os resultados persistidos seguem disponíveis quando a conversa fica indisponível. Repetir o mesmo identificador consulta o recibo em vez de reenviar o turno.
 
 ## Teste de integração
 
@@ -1130,6 +1141,8 @@ A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a re
 - Codex encaminha o pedido com a autorização do host. O projeto e os jobs existentes podem ser consultados se o App Server ficar indisponível.
 - Ferramenta MCP aceita somente project IDs legítimos; rejeita caminhos arbitrários, comandos, campos extras.
 - Falha de Codex não cancela worker em execução.
+- Rascunhos de plano e de revisão pertencem ao projeto autorizado. A interface permite reabri-los antes de criar uma montagem.
+- Após timeout, perda da resposta de envio ou reinício da API, consultar o mesmo turno recupera o resultado persistido. Verificar que a fila e a montagem receberam uma única operação.
 
 ## Evidências por fase
 
@@ -1173,7 +1186,7 @@ Qualificar por motor os perfis físicos de câmera, referências múltiplas e Lo
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
-As fases 00 a 05 têm evidências históricas em `evidence/`. As fases 06 a 08 cobrem ampliação de MCP e recuperação, empacotamento e auditoria de distribuição. O ensaio de produção não certifica essas etapas.
+As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. A próxima fase de engenharia é a [Fase 07](prompts/FASE_07_DESKTOP.md), que cobre desktop Windows, confiabilidade e distribuição.
 
 ## Backlog de engenharia (IDs)
 

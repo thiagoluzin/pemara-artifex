@@ -33,10 +33,10 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 
 | Nome | Leitura/escrita | Observações |
 |---|---|---|
-| `artifex_list_projects` | leitura | Paginação, IDs, títulos, nenhum path físico |
+| `artifex_list_projects` | leitura | Retorna somente o projeto selecionado na autorização do turno |
 | `artifex_get_project` | leitura | Síntese de contexto do projeto |
 | `artifex_list_scenes` | leitura | Cena/take/estado/versões |
-| `artifex_get_assets` | leitura | Referências autorizadas e thumbnails se suportado |
+| `artifex_get_assets` | leitura | IDs, tipos e hashes das referências autorizadas ou da mídia do clipe selecionado |
 | `artifex_list_engines` | leitura | Capacidades prontas e indisponibilidades |
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |
 | `artifex_propose_shot` | escrita de rascunho | Grava proposta tipada, não envia render |
@@ -75,7 +75,7 @@ A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O cliqu
 
 Imago e Cinema oferecem geração avulsa ou vinculada a projeto. A API fixa prompt, motor, modo, perfil, tipo de produção e referências aplicáveis na autorização do turno. O MCP recebe o identificador da autorização. Repetições dentro do mesmo pedido recuperam o job.
 
-A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
+A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A API confirma a autorização ativa antes de enfileirar mídia. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
 
 O worker independente publica o estado registrado da fila e o recibo. O job aparece na conversa e em **Projetos → Gerações**. O botão de cancelar a geração opera sobre o job identificado.
 
@@ -92,6 +92,14 @@ Os modos **Gerar continuação** e **Refazer take** usam o H3 local quando o cat
 Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.
 
 Na aba **Continuação e edição**, o usuário pode pedir “Corte a pausa antes desta fala e deixe a trilha mais baixa”. A conversa recebe `projectId`, revisão da montagem, cena, seleção e ativos autorizados. O Codex usa as ferramentas de edição para aplicar operações no trecho e apresenta a prévia da revisão. Um pedido para continuar a história pode gerar takes adicionais no ComfyUI e incorporá-los conforme a revisão e as aprovações do projeto.
+
+## Escopo e recuperação na Fase 06
+
+Cada conversa pertence ao módulo e ao projeto selecionados. As ferramentas de contexto recebem o identificador do turno ativo e consultam somente o projeto autorizado. A lista de cenas e a lista de takes por cena são paginadas. A consulta de mídia retorna somente os metadados das referências selecionadas. Títulos e respostas das ferramentas são tratados como dados do projeto.
+
+Em **Continuação e edição → Propor plano ou revisão**, o usuário escolhe o tipo, seleciona a cena ou o take e autoriza um rascunho de direção. O resultado fica pendente no projeto e pode ser reaberto pela mesma seção. Essa autorização é exclusiva para o alvo e o tipo escolhidos. Render, edição da montagem e aprovação artística têm seus próprios controles.
+
+O SQLite guarda os identificadores, o hash do pedido, o escopo e o estado final do turno. O texto da conversa fica em memória. Após recarregar a aba, **Consultar pedido** recupera o estado, o job, a revisão ou o rascunho já registrados. Uma falha ou timeout revoga a autorização restante. O worker e os resultados persistidos seguem disponíveis quando a conversa fica indisponível. Repetir o mesmo identificador consulta o recibo em vez de reenviar o turno.
 
 ## Teste de integração
 

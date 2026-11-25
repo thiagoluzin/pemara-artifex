@@ -52,7 +52,7 @@ def test_project_outline_import_history_backup_and_reload():
         original_draft.fill("Rascunho enquanto organizo o projeto.")
         nav.get_by_role("link", name="Projetos", exact=True).press("Enter")
         page.get_by_role("button", name="Novo projeto", exact=True).press("Enter")
-        page.get_by_label("Nome do projeto").fill("Atlas da Maré")
+        page.get_by_label("Nome do projeto", exact=True).fill("Atlas da Maré")
         page.get_by_label("Tipo de projeto").select_option("series")
         page.get_by_label("Resumo").fill(
             "Uma cartógrafa documenta os sinais de um farol antes da mudança da maré."

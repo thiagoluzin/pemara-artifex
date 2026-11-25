@@ -308,6 +308,41 @@ def test_conversation_mcp_worker_and_verified_library(local_generation, monkeypa
         assert http.get(job["receipt"]["previewUrl"]).content == fake.png
 
 
+def test_queued_job_survives_codex_disconnect_and_api_restart(local_generation, monkeypatch):
+    fake, database, service, worker = local_generation
+    request = make_request(database)
+    payload = {
+        "conversationId": str(uuid4()),
+        "requestId": str(request.requestId),
+        "module": "imago",
+        "prompt": "Fixture de queda após a geração",
+        "generation": {"projectId": str(request.projectId), "profileId": PROFILE_ID, "userApproval": True},
+    }
+    url = f"/v1/codex/turns/{payload['conversationId']}/{payload['requestId']}"
+    with serve_artifex(database, service, monkeypatch) as http:
+        for invalid in (False, 1, "true"):
+            blocked = http.post("/v1/codex/turns", json={**payload, "generation": {**payload["generation"], "userApproval": invalid}})
+            assert blocked.status_code == 422
+        assert http.post("/v1/codex/turns", json=payload).status_code == 202
+        for _ in range(100):
+            turn = http.get(url).json()
+            if turn["status"] == "failed":
+                break
+            sleep(0.05)
+        assert turn["error"] == "CODEX_CONNECTION_LOST" and turn["jobId"]
+    job_id = turn["jobId"]
+    worker.tick()
+    fake.succeed(job_id)
+    worker.tick()
+    with serve_artifex(database, service, monkeypatch) as http:
+        recovered = http.get(url).json()
+        assert recovered["jobId"] == job_id and recovered["text"] == ""
+        assert http.post("/v1/codex/turns", json=payload).json() == recovered
+        assert http.get(f"/v1/generations/{job_id}").json()["status"] == "COMPLETED"
+        assert http.get(f"/v1/projects/{request.projectId}").status_code == 200
+        assert len(fake.submissions) == 1
+
+
 def test_sampler_progress_is_scoped_to_running_prompt(local_generation):
     fake, database, service, worker = local_generation
     request = make_request(database)

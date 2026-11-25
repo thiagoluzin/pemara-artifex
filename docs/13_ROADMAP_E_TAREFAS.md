@@ -22,7 +22,7 @@ Qualificar por motor os perfis físicos de câmera, referências múltiplas e Lo
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](../evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
-As fases 00 a 05 têm evidências históricas em `evidence/`. As fases 06 a 08 cobrem ampliação de MCP e recuperação, empacotamento e auditoria de distribuição. O ensaio de produção não certifica essas etapas.
+As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. A próxima fase de engenharia é a [Fase 07](../prompts/FASE_07_DESKTOP.md), que cobre desktop Windows, confiabilidade e distribuição.
 
 ## Backlog de engenharia (IDs)
 

@@ -27,6 +27,7 @@ from app.generation.contracts import (
     NarrationRequest,
 )
 from app.timeline.contracts import TimelineApproval
+from .project_tools import DraftApproval
 
 Module = Literal["cinema", "imago", "sonus", "music"]
 TurnStatus = Literal[
@@ -55,9 +56,19 @@ class TurnRequest(BaseModel):
     videoGeneration: AuthorizedCinema | AuthorizedTextVideo | None = None
     audioGeneration: AuthorizedNarration | AuthorizedConversion | AuthorizedMusic | None = None
     timelineEdit: TimelineApproval | None = None
+    draftProposal: DraftApproval | None = None
+
+    @property
+    def project_id(self) -> UUID4 | None:
+        scope = self.timelineEdit or self.draftProposal or self.generation or self.videoGeneration or self.audioGeneration
+        return scope.projectId if scope else None
 
     @model_validator(mode="after")
     def check_context(self) -> TurnRequest:
+        if self.draftProposal and (
+            self.module != "cinema" or self.timelineEdit or self.generation or self.videoGeneration or self.audioGeneration
+        ):
+            raise ValueError("Um pedido de rascunho vale apenas para a proposta no Cinema.")
         if self.timelineEdit and (
             self.module != "cinema" or self.generation or self.videoGeneration
         ):
@@ -128,6 +139,7 @@ class TurnSnapshot(BaseModel):
     contextReset: bool = False
     jobId: UUID4 | None = None
     timelineResult: dict | None = None
+    draftResult: dict | None = None
 
 
 class AssistantError(Exception):

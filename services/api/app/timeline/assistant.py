@@ -6,7 +6,7 @@ from threading import Lock
 from uuid import UUID
 
 from app.persistence.database import Database, utc_now
-from app.persistence.workspace_queries import require_active, require_project
+from app.persistence.workspace_queries import audit, require_active, require_project
 from app.workspace.errors import WorkspaceError
 
 from .contracts import (
@@ -77,19 +77,6 @@ class TimelineAgent:
             {clip["id"]: clip for clip in current["clips"]}, str(approval.clipId)
         )
         return project, timeline, current, selected
-
-    def result(self, key: UUID, approval: TimelineApproval) -> dict | None:
-        with self.database.transaction() as conn:
-            row = conn.execute(
-                "SELECT changes_json FROM agent_proposals WHERE id=? AND project_id=? AND action='timeline.edit' AND status='EXECUTED'",
-                (str(key), str(approval.projectId)),
-            ).fetchone()
-            data = json.loads(row["changes_json"]) if row else {}
-            return (
-                data.get("result")
-                if data.get("scope") == approval.model_dump(mode="json")
-                else None
-            )
 
     def tool(self, name: str, payload: TimelineContextInput) -> dict:
         with self._lock:
@@ -247,5 +234,9 @@ class TimelineAgent:
                 """UPDATE agent_proposals SET status='EXECUTED',changes_json=?,reviewed_at=?,reviewed_by='local'
                    WHERE id=?""",
                 (json.dumps(data), now, str(key)),
+            )
+            audit(
+                conn, project["id"], "codex.timeline_applied", None, str(key),
+                {"tool": "artifex_apply_timeline_edit", "clipId": clip["id"], "revision": saved["revision"]}, now,
             )
             return data["result"]

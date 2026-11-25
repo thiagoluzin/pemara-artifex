@@ -66,6 +66,8 @@
 - Codex encaminha o pedido com a autorização do host. O projeto e os jobs existentes podem ser consultados se o App Server ficar indisponível.
 - Ferramenta MCP aceita somente project IDs legítimos; rejeita caminhos arbitrários, comandos, campos extras.
 - Falha de Codex não cancela worker em execução.
+- Rascunhos de plano e de revisão pertencem ao projeto autorizado. A interface permite reabri-los antes de criar uma montagem.
+- Após timeout, perda da resposta de envio ou reinício da API, consultar o mesmo turno recupera o resultado persistido. Verificar que a fila e a montagem receberam uma única operação.
 
 ## Evidências por fase
 

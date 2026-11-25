@@ -7,6 +7,7 @@ import subprocess
 import sys
 from contextlib import contextmanager
 from threading import Lock, Timer
+from uuid import uuid4
 
 from app.assistant.process import DISABLED_FEATURES
 
@@ -177,6 +178,34 @@ for line in sys.stdin:
         result(msg, {"turn": {"id": turn_id, "status": "inProgress"}})
 
         authorization = re.search(r"authorizationId=([a-f0-9-]{36})", prompt)
+        if authorization and ("artifex_propose_shot" in prompt or "artifex_propose_revision" in prompt):
+            scope = {"authorizationId": authorization[1]}
+            with mcp_session() as (_, invoke):
+                def tool(name, **fields):
+                    reply = invoke("tools/call", {"name": name, "arguments": scope | fields})
+                    return json.loads(reply["content"][0]["text"])
+
+                project = tool("artifex_get_project")
+                assert tool("artifex_list_projects")["items"] == [project]
+                assert tool("artifex_get_assets") == {"items": []}
+                scene = tool("artifex_list_scenes")["items"][0]
+                if "artifex_propose_revision" in prompt:
+                    take = tool("artifex_list_scenes", sceneId=scene["id"])["items"][0]
+                    name, target = "artifex_propose_revision", {"takeId": take["id"]}
+                else:
+                    name, target = "artifex_propose_shot", {"sceneId": scene["id"]}
+                for field, identifier in target.items():
+                    assert f"{field}={identifier}" in prompt
+                arguments = target | {"title": "Plano do farol", "direction": "O farol acende sobre a maré."}
+                target_field = next(iter(target))
+                alternative = arguments | {target_field: str(uuid4())}
+                assert tool(name, **alternative)["error"]["code"] == "DRAFT_OUT_OF_SCOPE"
+                draft = tool(name, **arguments)
+                assert draft == tool(name, **arguments)
+                assert draft["status"] == "PENDING"
+                assert tool("artifex_create_generation_request")["error"]["code"] == "GENERATION_APPROVAL_REQUIRED"
+            finish_reply(thread_id, turn_id, "Fixture MCP: rascunho registrado.")
+            continue
         if authorization and "artifex_get_timeline_context" in prompt:
             with mcp_session() as (_, invoke):
                 scope = {"authorizationId": authorization[1]}
@@ -222,6 +251,8 @@ for line in sys.stdin:
             )
             continue
         if authorization:
+            if "Fixture de queda antes da geração" in prompt:
+                break
             tool = {
                 "name": "artifex_create_generation_request",
                 "arguments": {"authorizationId": authorization[1]},
@@ -231,6 +262,9 @@ for line in sys.stdin:
                 second = invoke("tools/call", tool)
             assert first == second
             data = json.loads(first["content"][0]["text"])
+            if "Fixture de queda após a geração" in prompt:
+                assert data["jobId"]
+                break
             finish_reply(
                 thread_id,
                 turn_id,
@@ -250,7 +284,7 @@ for line in sys.stdin:
                     "codexErrorInfo": "usageLimitExceeded",
                 },
             )
-        elif "Fixture de cancelamento" not in prompt:
+        elif "Fixture de cancelamento" not in prompt and "Fixture de timeout" not in prompt:
             preference = (
                 " Preferência de 30 s recebida."
                 if "Duração desejada: 30 s." in prompt

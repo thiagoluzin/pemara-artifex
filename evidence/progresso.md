@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**25/11/2026. Fase 06 do Codex e MCP.** A conversa isola o contexto por projeto. **Continuação e edição** permite pedir e reabrir rascunhos de plano ou revisão. O ARTIFEX recupera o resultado registrado quando a conversa cai ou a API reinicia. O App Server instalado confirmou a sessão e as 13 ferramentas. [Evidências da fase](fase_06.md) · [Próxima fase de engenharia](../prompts/FASE_07_DESKTOP.md)
+
 **24/11/2026. Projetos com arquivamento no G: e exclusão definitiva.** A lista permite arquivar em ZIP verificado, restaurar em **Arquivados** e apagar os dados gerenciados do projeto após confirmação pelo nome. A jornada passou no Edge entre E: e G: e na sessão principal. [Evidências](projetos_armazenamento_20261124.md) · [Abrir Projetos](http://127.0.0.1:5180/#projetos)
 
 **24/11/2026. Musica e geração avulsa na Home.** Imago entregou uma imagem Qwen de 1280 × 720. Cinema gerou por texto um vídeo FastH3 de 124 quadros a 24 fps, reproduzido até o fim no Edge. Ambos entraram na Galeria avulsa sem criar projeto na lista do usuário. Em Musica, Qwen dirigiu os instrumentais de 12 segundos *Ferro e Fogo* (Heavy Metal, YuE2) e *Na Contramão* (Punk Rock, ACE-Step). Os quatro perfis responderam nos dois seletores. O primeiro pedido de Punk Rock parou na composição. A nova tentativa autorizada entregou o WAV. A audição artística permanece com o proprietário. [Recibos, medições e hashes](musica_e_criacoes_avulsas_20261124.json) · [Galeria avulsa](galeria_avulsa_20261124.png) · [Interface de Musica](musica_perfis_20261124.png)

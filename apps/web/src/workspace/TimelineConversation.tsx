@@ -16,6 +16,8 @@ const ERRORS: Record<string, string> = {
   CODEX_BUSY: 'O Codex já está respondendo a outro pedido.',
   CODEX_LOGIN_REQUIRED: 'Entre no Codex para enviar o pedido.',
   CODEX_REQUEST_UNKNOWN: 'A sessão do pedido mudou. Confira a revisão na montagem.',
+  CODEX_TURN_INTERRUPTED: 'O ARTIFEX foi reiniciado durante este pedido. Confira a revisão e as gerações do projeto.',
+  CODEX_TIMEOUT: 'O Codex excedeu o tempo de resposta. Confira a revisão e as gerações do projeto.',
 }
 
 export function TimelineConversation({ detail, timeline, selected, writable, initialRepair, changed, select, backgroundJobs }: {
@@ -50,7 +52,7 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
   const chat = useCodexConversation((turn) => {
     if (turn.timelineResult) changed(turn.timelineResult.previousRevision)
     setPrompt((value) => value.trim() === turn.prompt ? '' : value)
-  }, capabilities.markUnavailable)
+  }, capabilities.markUnavailable, `montagem-${timeline.projectId}`)
   const turn = chat.turns.cinema.at(-1)
   const job = useGenerationJob(turn?.jobId)
   const action = useWorkspaceAction()

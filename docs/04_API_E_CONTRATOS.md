@@ -18,8 +18,9 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/health` | API está respondendo | NÃO declarar motor pronto |
 | GET | `/v1/capabilities` | Capacidades verificadas da instalação | Inclui `checkedAt`, `status`, `reasons` |
 | POST | `/v1/codex/turns` | Iniciar pedido em texto | Responde 202 com o estado do pedido e protege repetição pelo `requestId` |
-| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado e texto incremental | Exige os dois identificadores da conversa |
+| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado, texto incremental e resultado registrado | Exige os dois identificadores da conversa |
 | POST | `/v1/codex/turns/{conversationId}/{requestId}/cancel` | Solicitar cancelamento | Só altera o pedido identificado. O resultado final vem do App Server |
+| GET | `/v1/codex/projects/{projectId}/drafts` | Reabrir os 20 rascunhos mais recentes de Cinema | Exige sessão local autorizada e projeto existente |
 | GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
 | GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
 | GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
@@ -108,7 +109,9 @@ Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason:
 - Para troca de voz, `audioGeneration` recebe `projectId`, `profileId=sonus_seed_vc_v1`, `sourceAssetId`, `audioTrack`, `voiceProfileId`, `preserveBackground`, `title` e `userApproval=true`. `GET /v1/projects/{id}/sonus/conversion-source/{assetId}` informa as faixas presentes, a duração e a origem temporal do ativo.
 - `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe `requestId`, `sourceAssetId` do mesmo projeto, `ownerReference=self` e `consent=true`. Para `clone`, informe `label` e `transcript`. `allowConversion=true` amplia o consentimento à troca de voz quando a gravação tem até 30 segundos. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
 
-O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
+O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta em memória. `error` contém um código público. `contextReset` indica uma nova sessão do Codex ou a recuperação de um recibo após sair da memória. A resposta vincula `jobId`, `timelineResult` ou `draftResult` quando a ação já foi registrada. A consulta após reinício retorna o recibo com `text` vazio. Um turno interrompido antes do estado final retorna `CODEX_TURN_INTERRUPTED`.
+
+Um turno Cinema com `draftProposal` fixa `projectId`, `userApproval: true` e um único alvo. Use `sceneId` para um novo plano ou `takeId` para a revisão de um take. O resultado tem `proposalId`, `projectId`, `action`, `status: PENDING`, `createdAt`, `title`, `direction` e o identificador selecionado. O mesmo turno aceita uma única proposta. Projetos, aprovações e resultados são vinculados no host.
 
 Para Imago, `generation` fixa destino, perfil, motor, modo e referências autorizadas. A criação avulsa usa o ID interno da galeria. A ponte vincula o requestId ao turno e devolve o jobId quando a fila o recebe.
 

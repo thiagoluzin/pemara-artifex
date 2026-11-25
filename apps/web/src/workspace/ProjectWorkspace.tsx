@@ -8,6 +8,7 @@ import { ProjectFields } from './ProjectsView'
 import { ProjectGenerations } from './GenerationJobs'
 import { CinemaBoard } from './CinemaBoard'
 import { TimelinePanel } from './TimelinePanel'
+import { CodexDrafts } from './CodexDrafts'
 import { PROJECT_KINDS, PROJECT_STORAGE_RESULT, SHORT_DATE } from './types'
 import type { BackupReceipt, ChangeReceipt, HistoryEntry, HistoryPage, OutlineItem, ProjectDetail, ProjectStorageOperation } from './types'
 import { ProjectStorageActions } from './ProjectStorageActions'
@@ -182,8 +183,11 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
               onChange={() => { resource.reload(); onChange() }} /></section>}
         </>
       ) : tab === 'cinema' ? <CinemaBoard detail={detail} onChange={() => { resource.reload(); onChange() }} />
-        : tab === 'timeline' ? <TimelinePanel detail={detail} initialRepair={initialRepair} initialClipId={initialClipId}
-          onChange={() => { resource.reload(); onChange() }} />
+        : tab === 'timeline' ? <>
+          <TimelinePanel detail={detail} initialRepair={initialRepair} initialClipId={initialClipId}
+            onChange={() => { resource.reload(); onChange() }} />
+          <CodexDrafts detail={detail} />
+        </>
           : tab === 'generation' ? <ProjectGenerations projectId={projectId} /> : <History key={project.revision} projectId={projectId} revision={project.revision} />}
       </>}
     </>

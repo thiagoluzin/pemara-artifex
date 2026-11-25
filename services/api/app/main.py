@@ -69,6 +69,7 @@ def create_app(
             port=settings.port,
         )
     )
+    codex.bind_database(database)
     library = Assets(database)
 
     @asynccontextmanager
@@ -98,6 +99,7 @@ def create_app(
     api.state.exports = Exports(database, library)
     api.state.generation = service
     api.state.write_budget = local_access.WriteBudget()
+    api.state.mcp_budget = local_access.WriteBudget()
     api.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import UUID4, ValidationError
 
+from app.assistant.project_tools import PROJECT_TOOLS
 from app.generation.cinema_profile import (
     ENGINE_ID as VIDEO_ENGINE,
     PROFILE as VIDEO_PROFILE,
@@ -15,7 +16,7 @@ from app.generation.contracts import SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
 from app.generation import quick_video
 from app.generation.music import ACE, ACE_PROFILE, GENRES, ENGINE as MUSIC_ENGINE, PROFILE as MUSIC_PROFILE
-from app.generation.registry import ENGINE_ID, PROFILES, QWEN
+from app.generation.registry import ENGINE_ID, PROFILES
 from app.generation.sonus_profile import PROFILE as SONUS_PROFILE
 from app.generation.sonus_seedvc import PROFILE as SEEDVC_PROFILE
 from app.persistence.projects import QUICK_COLLECTION
@@ -170,10 +171,13 @@ def cancel_job(request: Request, job_id: UUID4) -> dict:
 @internal.post("/internal/artifex-mcp")
 async def mcp_call(request: Request) -> dict:
     service = request.app.state.generation
-    timeline_agent = request.app.state.codex.timeline_agent
+    bridge = request.app.state.codex
+    timeline_agent = bridge.timeline_agent
     token = request.headers.get("x-artifex-mcp-token", "")
-    if not (service.mcp_enabled or timeline_agent) or not hmac.compare_digest(
-        token.encode(), service.mcp_token.encode()
+    if (
+        not bridge.enabled or not bridge.mcp or request.client is None
+        or request.client.host not in {"127.0.0.1", "::1"}
+        or not hmac.compare_digest(token.encode(), service.mcp_token.encode())
     ):
         raise WorkspaceError(
             403, "MCP_SESSION_REQUIRED", "Sessão MCP local do ARTIFEX indisponível."
@@ -195,6 +199,9 @@ async def mcp_call(request: Request) -> dict:
         raise WorkspaceError(
             422, "TOOL_INPUT_INVALID", "Confira os parâmetros da ferramenta."
         ) from exc
+    request.app.state.mcp_budget.admit()
+    if tool.name in PROJECT_TOOLS:
+        return await run_in_threadpool(bridge.project_tools.tool, tool.name, arguments)
     if tool.name in TIMELINE_TOOLS:
         if not timeline_agent:
             raise WorkspaceError(

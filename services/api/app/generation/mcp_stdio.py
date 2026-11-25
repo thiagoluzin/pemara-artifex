@@ -9,6 +9,7 @@ import sys
 
 from pydantic import ValidationError
 
+from app.assistant.project_tools import PROJECT_TOOLS
 from app.timeline.assistant import TIMELINE_TOOLS
 
 from .contracts import AuthorizationInput, JobInput, StrictModel
@@ -35,10 +36,6 @@ TOOLS = {
         EmptyInput,
         "Apresenta os perfis versionados de geração local do ARTIFEX.",
     ),
-    "artifex_get_project": (
-        AuthorizationInput,
-        "Resume o projeto escolhido na autorização do usuário.",
-    ),
     "artifex_create_generation_request": (
         AuthorizationInput,
         "Enfileira a mídia local autorizada na mensagem. Usa o conteúdo, projeto, perfil e limites fixados pelo host. Retorna o jobId real.",
@@ -48,6 +45,7 @@ TOOLS = {
         "Consulta o job vinculado à autorização e devolve seu status confirmado.",
     ),
     **TIMELINE_TOOLS,
+    **PROJECT_TOOLS,
 }
 
 
@@ -63,6 +61,8 @@ def list_tools() -> list[dict]:
                     "artifex_create_generation_request",
                     "artifex_propose_timeline_edit",
                     "artifex_apply_timeline_edit",
+                    "artifex_propose_shot",
+                    "artifex_propose_revision",
                 },
                 "destructiveHint": False,
                 "idempotentHint": True,
@@ -135,7 +135,7 @@ def handle(message: dict, token: str, port: int) -> dict | None:
             }:
                 raise ValueError
             call = ToolCall.model_validate(
-                {"name": params.get("name"), "arguments": params.get("arguments") or {}}
+                {"name": params.get("name"), "arguments": params.get("arguments", {})}
             )
             schema, _ = TOOLS[call.name]
             schema.model_validate(call.arguments)

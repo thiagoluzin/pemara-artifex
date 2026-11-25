@@ -4,6 +4,16 @@ type ModuleId = HomeModule | 'music'
 import type { GenerationConsent } from './workspace/generation'
 import type { ContinuationConsent, TimelineEditConsent, TimelineEditResult } from './workspace/timelineTypes'
 
+export interface DraftProposal {
+  proposalId: string
+  title: string
+  direction: string
+  action: 'shot.draft' | 'take.draft'
+  status: 'PENDING'
+}
+
+export type DraftConsent = { projectId: string; userApproval: true } & ({ sceneId: string } | { takeId: string })
+
 export interface Preferences {
   durationSeconds?: number
   format?: '16:9' | '9:16' | '1:1' | '4:3'
@@ -21,6 +31,7 @@ interface Snapshot {
   contextReset: boolean
   jobId?: string | null
   timelineResult?: TimelineEditResult | null
+  draftResult?: DraftProposal | null
 }
 
 export interface ConversationTurn extends Omit<Snapshot, 'status'> {
@@ -31,9 +42,13 @@ export interface ConversationTurn extends Omit<Snapshot, 'status'> {
   received: boolean
   requestedGeneration?: boolean
   requestedTimelineEdit?: boolean
+  requestedDraft?: boolean
+  projectId?: string
 }
 
 const TURNS = '/v1/codex/turns'
+const MODULES = ['cinema', 'imago', 'sonus', 'music'] as const
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UNAVAILABLE = new Set([
   'CODEX_BRIDGE_NOT_CONFIGURED', 'CODEX_CONNECTION_LOST', 'CODEX_EXECUTABLE_MISSING',
   'CODEX_LOGIN_REQUIRED', 'CODEX_ACCOUNT_UNSUPPORTED', 'CODEX_CONFIG_UNSUPPORTED',
@@ -67,11 +82,31 @@ async function readSnapshot(url: string, signal: AbortSignal, requestId: string,
   return body as Snapshot
 }
 
+function restore(resumeKey: string) {
+  const state: Record<ModuleId, ConversationTurn[]> = { cinema: [], imago: [], sonus: [], music: [] }
+  try {
+    for (const module of MODULES) {
+      const raw = sessionStorage.getItem(`${TURNS}/${resumeKey}/${module}`)
+      if (!raw) continue
+      const { conversationId, requestId, projectId, requestedGeneration, requestedTimelineEdit, requestedDraft } = JSON.parse(raw)
+      if (typeof conversationId !== 'string' || typeof requestId !== 'string' || !ID.test(conversationId) || !ID.test(requestId)) continue
+      state[module].push({
+        conversationId, requestId, projectId, module, requestedGeneration, requestedTimelineEdit, requestedDraft,
+        prompt: '', text: '', status: 'unconfirmed', error: 'CODEX_STATUS_UNCONFIRMED', contextReset: false, received: false,
+      })
+    }
+  } catch {
+    // The API remains the source of truth if this tab cannot access session storage.
+  }
+  return state
+}
+
 export function useCodexConversation(
   onCompleted: (turn: ConversationTurn) => void,
   onUnavailable: (reason: string) => void,
+  resumeKey: string,
 ) {
-  const [turns, setTurns] = useState<Record<ModuleId, ConversationTurn[]>>({ cinema: [], imago: [], sonus: [], music: [] })
+  const [turns, setTurns] = useState(() => restore(resumeKey))
   const [active, setActive] = useState<ModuleId | null>(null)
   const [canceling, setCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(false)
@@ -91,6 +126,22 @@ export function useCodexConversation(
     }))
   }
 
+  function remember(turn: ConversationTurn, pending: boolean) {
+    try {
+      const key = `${TURNS}/${resumeKey}/${turn.module}`
+      if (pending) {
+        const { conversationId, requestId, projectId, requestedGeneration, requestedTimelineEdit, requestedDraft } = turn
+        sessionStorage.setItem(key, JSON.stringify({
+          conversationId, requestId, projectId, requestedGeneration, requestedTimelineEdit, requestedDraft,
+        }))
+      } else {
+        sessionStorage.removeItem(key)
+      }
+    } catch {
+      // The live conversation still works when session storage is disabled.
+    }
+  }
+
   async function track(turn: ConversationTurn, init?: RequestInit) {
     const run = new AbortController()
     controller.current = run
@@ -103,6 +154,12 @@ export function useCodexConversation(
       sending = false
       while (!run.signal.aborted) {
         update(turn, { ...view, received: true })
+        if (['completed', 'failed', 'canceled'].includes(view.status)) remember(turn, false)
+        const hasResult = Boolean(view.jobId || view.timelineResult || view.draftResult)
+        if (hasResult && ['completed', 'failed', 'canceled'].includes(view.status)) {
+          onCompleted({ ...turn, ...view, received: true })
+          return
+        }
         if (view.status === 'completed') {
           if (turn.requestedGeneration && !view.jobId) {
             update(turn, { status: 'failed', error: 'GENERATION_NOT_QUEUED' })
@@ -110,6 +167,10 @@ export function useCodexConversation(
           }
           if (turn.requestedTimelineEdit && !view.timelineResult) {
             update(turn, { status: 'failed', error: 'TIMELINE_EDIT_NOT_APPLIED' })
+            return
+          }
+          if (turn.requestedDraft && !view.draftResult) {
+            update(turn, { status: 'failed', error: 'DRAFT_NOT_SAVED' })
             return
           }
           onCompleted({ ...turn, ...view, received: true })
@@ -127,6 +188,7 @@ export function useCodexConversation(
     } catch (error) {
       if (run.signal.aborted) return
       if (error instanceof RequestError && (sending || error.code === 'CODEX_REQUEST_UNKNOWN')) {
+        remember(turn, false)
         update(turn, { status: 'failed', error: error.code })
         if (UNAVAILABLE.has(error.code)) onUnavailable(error.code)
       } else {
@@ -139,11 +201,13 @@ export function useCodexConversation(
   }
 
   function send(module: ModuleId, prompt: string, preferences: Preferences, generation?: GenerationConsent,
-    timelineEdit?: TimelineEditConsent, continuation?: ContinuationConsent) {
+    timelineEdit?: TimelineEditConsent, continuation?: ContinuationConsent, draftProposal?: DraftConsent) {
     const previous = turns[module].at(-1)
     if (controller.current || previous?.status === 'unconfirmed') return
+    const projectId = generation?.projectId ?? timelineEdit?.projectId ?? continuation?.projectId ?? draftProposal?.projectId
+    const sameContext = previous?.projectId === projectId
     const turn: ConversationTurn = {
-      conversationId: previous?.conversationId ?? crypto.randomUUID(),
+      conversationId: (sameContext ? previous?.conversationId : undefined) ?? crypto.randomUUID(),
       requestId: crypto.randomUUID(),
       module,
       prompt,
@@ -154,16 +218,20 @@ export function useCodexConversation(
       received: false,
       requestedGeneration: !!generation || !!continuation,
       requestedTimelineEdit: !!timelineEdit,
+      requestedDraft: !!draftProposal,
+      projectId,
     }
-    const previousRequestId = [...turns[module]].reverse().find((entry) => entry.received)?.requestId
-    setTurns((state) => ({ ...state, [module]: [...state[module].slice(-11), turn] }))
+    const history = sameContext ? turns[module] : []
+    const previousRequestId = [...history].reverse().find((entry) => entry.received)?.requestId
+    remember(turn, true)
+    setTurns((state) => ({ ...state, [module]: [...history.slice(-11), turn] }))
     void track(turn, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         conversationId: turn.conversationId, requestId: turn.requestId,
         previousRequestId, module, prompt, preferences,
-        timelineEdit,
+        timelineEdit, draftProposal,
         ...(continuation ? { videoGeneration: continuation }
           : generation && 'contentKind' in generation ? { videoGeneration: generation }
             : generation && ('presetId' in generation || 'audioTrack' in generation || 'instrumental' in generation) ? { audioGeneration: generation } : { generation }),

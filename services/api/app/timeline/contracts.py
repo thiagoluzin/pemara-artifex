@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.generation.contracts import BackgroundArea
+from app.generation.contracts import BackgroundArea, UserApproval
 
 FPS = 24
 MAX_FRAMES = FPS * 600
@@ -134,7 +134,7 @@ class TimelineApproval(StrictModel):
     timelineId: UUID4
     expectedRevision: Revision
     clipId: UUID4
-    userApproval: Literal[True]
+    userApproval: UserApproval
 
 
 class TimelineContextInput(StrictModel):

@@ -19,7 +19,7 @@ export function MusicWorkspace({ projectId }: { projectId?: string }) {
   const selected = useWorkspaceResource<ProjectDetail>(projectId ? '/v1/projects/' + projectId : null)
   const options = useWorkspaceResource<MusicOptions>('/v1/music')
   const bridge = useCapabilities()
-  const chat = useCodexConversation(() => {}, bridge.markUnavailable)
+  const chat = useCodexConversation(() => {}, bridge.markUnavailable, `musica-${projectId ?? 'avulsa'}`)
   const turn = chat.turns.music.at(-1)
   const [profileId, setEngine] = useState<MusicConsent['profileId']>()
   const [genre, setGenre] = useState<MusicConsent['genre']>('heavy_metal')

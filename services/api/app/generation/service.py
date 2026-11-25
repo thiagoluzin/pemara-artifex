@@ -5,8 +5,9 @@ import shutil
 from threading import Lock
 
 from app.persistence.assets import Assets
-from app.persistence.database import Database
+from app.persistence.database import Database, utc_now
 from app.persistence.workspace_queries import (
+    audit,
     fingerprint,
     require_active,
     require_project,
@@ -308,14 +309,6 @@ class GenerationService:
                     "GENERATION_APPROVAL_REQUIRED",
                     "Aguardando autorização explícita do usuário no ARTIFEX.",
                 )
-            if name == "artifex_get_project":
-                with self.database.transaction() as conn:
-                    project = require_project(conn, str(request.projectId))
-                    return {
-                        "projectId": project["id"],
-                        "name": project["name"],
-                        "archived": bool(project["archived_at"]),
-                    }
             if name == "artifex_create_generation_request":
                 existing = self.job_id_for(request)
                 if existing:
@@ -323,7 +316,10 @@ class GenerationService:
                 selection = self._select(request)
                 with self.database.transaction(write=True) as conn:
                     self._check_voice_scope(conn, request)
-                    return self.jobs.submit_locked(conn, request, selection)
+                    job = self.jobs.submit_locked(conn, request, selection)
+                    audit(conn, str(request.projectId), "codex.generation_requested", None, job["jobId"],
+                          {"tool": name, "authorizationId": str(request.requestId)}, utc_now())
+                    return job
             if name == "artifex_get_job_status" and isinstance(arguments, JobInput):
                 job = self.jobs.for_request(str(request.requestId))
                 if (

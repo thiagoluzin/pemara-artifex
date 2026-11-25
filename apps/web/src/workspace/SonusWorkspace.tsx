@@ -130,7 +130,7 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
   const [mode, setMode] = useState<Mode>('narration')
   const [voice, setVoice] = useState('')
   const bridge = useCapabilities()
-  const chat = useCodexConversation(() => {}, bridge.markUnavailable)
+  const chat = useCodexConversation(() => {}, bridge.markUnavailable, `sonus-${project.id}`)
   const latest = chat.turns.sonus.at(-1)
   const profiles = useWorkspaceResource<{ items: VoiceProfile[] }>('/v1/projects/' + project.id + '/sonus/voice-profiles')
   const voices = profiles.data?.items ?? []

@@ -236,3 +236,40 @@ def test_bridge_limits_turn_admissions(session, monkeypatch):
         response = client.post(POST_URL, json=payload(), headers=HEADERS)
         assert response.status_code == 429
         assert submit(client, data)["status"] == "canceled"
+
+
+def test_timeout_and_restart_recover_metadata_without_resubmitting(session, monkeypatch):
+    monkeypatch.setattr("app.assistant.bridge.TURN_TIMEOUT", 0.15)
+    client, _ = session()
+    with client:
+        data = payload("Fixture de timeout")
+        submit(client, data)
+        expired = wait_for(client, data, lambda turn: turn["status"] == "failed")
+        assert expired["error"] == "CODEX_TIMEOUT"
+    reopened, bridge = session()
+    with reopened:
+        recovered = reopened.get(url_for(data), headers=HEADERS).json()
+        assert recovered["status"] == "failed"
+        assert recovered["error"] == "CODEX_TIMEOUT"
+        assert recovered["text"] == "" and recovered["contextReset"]
+        assert submit(reopened, data) == recovered
+        wrong = {**data, "conversationId": uuid()}
+        assert reopened.get(url_for(wrong), headers=HEADERS).status_code == 404
+        assert reopened.post(POST_URL, json=wrong, headers=HEADERS).status_code == 409
+        assert bridge.server is None
+        assert reopened.get("/v1/projects", headers=HEADERS).status_code == 200
+
+
+def test_restart_during_running_turn_returns_interrupted_receipt(session):
+    client, _ = session()
+    with client:
+        data = payload("Fixture de cancelamento")
+        submit(client, data)
+        wait_for(client, data, lambda turn: turn["status"] == "running")
+    reopened, bridge = session()
+    with reopened:
+        recovered = reopened.get(url_for(data), headers=HEADERS).json()
+        assert recovered["error"] == "CODEX_TURN_INTERRUPTED"
+        assert recovered["status"] == "failed" and recovered["contextReset"]
+        assert submit(reopened, data) == recovered
+        assert bridge.server is None

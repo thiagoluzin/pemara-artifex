@@ -236,6 +236,13 @@ def test_timeline_prompt_routes_through_mcp_and_exports_revision(
             restored.status_code == 200 and restored.json()["clips"] == before["clips"]
         )
         assert restored.json()["revision"] == 4
+    with serve_artifex(database, service, monkeypatch, timeline_agent=agent) as http:
+        recovered = http.get(
+            f"/v1/codex/turns/{request['conversationId']}/{request['requestId']}"
+        ).json()
+        assert recovered["timelineResult"] == view["timelineResult"]
+        assert http.post("/v1/codex/turns", json=request).json() == recovered
+        assert http.get(path).json()["timeline"]["revision"] == 4
 
 
 def test_timeline_scope_overlap_and_export_cancel(workspace, media):

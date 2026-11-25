@@ -48,6 +48,7 @@ const MESSAGES: Record<string, string> = {
   CODEX_FORBIDDEN: 'A conversa exige uma sessão local autorizada do ARTIFEX.',
   CODEX_INVALID_REQUEST: 'Confira o pedido e as preferências selecionadas.',
   CODEX_TIMEOUT: 'O Codex excedeu o tempo de resposta da ponte.',
+  CODEX_TURN_INTERRUPTED: 'O ARTIFEX foi reiniciado durante este pedido. Confira a Galeria ou Gerações para ver os resultados.',
   CODEX_USAGE_LIMIT: 'O Codex atingiu um limite de uso da conta.',
   CODEX_TURN_FAILED: 'O Codex não concluiu o pedido.',
   CODEX_EMPTY_REPLY: 'O Codex concluiu o pedido sem uma resposta em texto.',
@@ -123,7 +124,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     const original = submitted.current?.prompt === turn.prompt ? submitted.current.draft : turn.prompt
     setDrafts((current) => turn.module !== 'music' && current[turn.module].trim() === original
       ? { ...current, [turn.module]: '' } : current)
-  }, markUnavailable)
+  }, markUnavailable, `criar-${initialProject ?? 'home'}-${initialAsset ?? 'sem-referencia'}`)
   const mode = MODES.find(({ id }) => id === module)
   const draft = drafts[module]
   const latest = chat.turns[module].at(-1)
