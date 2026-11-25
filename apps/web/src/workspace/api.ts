@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export class WorkspaceApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly details?: {assetId?: string}) {
     super(message)
   }
 }
@@ -23,7 +23,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     throw new WorkspaceApiError(response.status, body?.error?.code ?? 'LOCAL_API_ERROR',
-      body?.error?.message ?? 'A operação falhou. Tente novamente.')
+      body?.error?.message ?? 'A operação falhou. Tente novamente.', body?.error?.details)
   }
   if (body === null) throw new Error('Resposta vazia da API local')
   return body as T

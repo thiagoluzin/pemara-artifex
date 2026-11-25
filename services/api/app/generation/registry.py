@@ -12,6 +12,7 @@ from app.persistence.database import utc_now
 from app.workspace.errors import WorkspaceError
 
 from .comfy import ComfyClient, ComfyError
+from .cinema_loras import tensor_family
 from .contracts import AutoEngine, ImageConsent
 
 ENGINE_ID = "minimax_h3_image"
@@ -38,7 +39,13 @@ QWEN_FILES = (
     ("text_encoders", "qwen3vl_8b_int8_convrot.safetensors", 9350798360),
     ("vae", "qwen_image_2.1_vae_bf16.safetensors", 675509688),
 )
-ENGINE_NAMES = {ENGINE_ID: "MiniMax H3 Image", QWEN: "Qwen-Image 2.1"}
+FIX = "qwen_image_21_fix"
+HIDREAM = "hidream_o1"
+FIX_FILE = ("loras", "qwen2.1-detail-fix-2.0.safetensors", 54800124)
+HD_FILE = ("checkpoints", "hidream_o1_image_bf16.safetensors", 16365209824)
+ENGINE_FILES = {QWEN: QWEN_FILES, ENGINE_ID: MODEL_FILES, FIX: (*QWEN_FILES, FIX_FILE), HIDREAM: (HD_FILE,)}
+REFERENCE_ENGINES = {ENGINE_ID, QWEN}
+ENGINE_NAMES = {FIX: "Qwen-Image 2.1 + Fix", HIDREAM: "HiDream-O1 Image",ENGINE_ID: "MiniMax H3 Image", QWEN: "Qwen-Image 2.1"}
 SIZES = {
     "720p": (1280, 720),
     "1080p": (1920, 1080),
@@ -63,7 +70,7 @@ def image_profiles():
                     version=1,
                     qualityTier="high",
                     supportsLora=False,
-                    maxReferences=0,
+                    maxReferences=int(engine in REFERENCE_ENGINES),
                     id=key,
                     engineId=engine,
                     name=f"{name} {width} × {height}",
@@ -83,9 +90,11 @@ PROFILES = image_profiles()
 PROFILE = PROFILES[PROFILE_ID]
 
 
-def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID) -> dict:
+def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID, image_mode: str = "text") -> dict:
     profile = PROFILES[profile_id]
-    qwen = profile["engineId"] == QWEN
+    if image_mode == "expand" and profile["engineId"] != QWEN:
+        raise ValueError("A expansão requer o perfil Qwen qualificado.")
+    qwen = profile["engineId"] in (QWEN, FIX)
     files = QWEN_FILES if qwen else MODEL_FILES
     graph = {
         "1": {
@@ -159,7 +168,40 @@ def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID) 
             },
         }
         graph["5"]["inputs"].update(negative=["4", 1], latent_image=["8", 0])
-    if profile["resize"] != "none":
+    if image_mode != "text":
+        prefix = {"avatar": "Recreate the exact same avatar, preserving distinctive features, silhouette, palette and costume. ",
+                  "person": "Keep the same person, facial geometry, age, skin tone and distinguishing features. ",
+                  "reference": "",
+                  "expand": "Outpaint a seamless continuation of the scene into the outer margins. Replace mirrored border details with natural scene extensions. Keep the horizon, perspective, palette and scale. The whole image is a single continuous composition without a frame or outline. ",
+                  "mask": "Edit the supplied image region according to the request. Preserve the composition and registration of the reference. "}[image_mode]
+        graph["4"]["inputs"]["prompt"] = prefix + prompt
+        graph["ref"] = {"class_type": "LoadImage", "inputs": {"image": f"artifex/{job_id}/ref_0.png"}}
+        if qwen:
+            graph["ref_scale"] = {"class_type": "ImageScale", "inputs": {"image": ["ref", 0],
+                "upscale_method": "lanczos", "width": profile["nativeWidth"], "height": profile["nativeHeight"], "crop": "center"}}
+            graph["4"]["inputs"].update(vae=["3", 0])
+            graph["4"]["inputs"]["images.image_1"] = ["ref_scale", 0]
+            graph["5"]["inputs"]["latent_image"] = ["4", 2]
+            del graph["8"]
+            if image_mode == "expand":
+                graph["source_latent"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["ref_scale", 0], "vae": ["3", 0]}}
+                graph["border_latent"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["source_latent", 0], "mask": ["ref", 1]}}
+                graph["5"]["inputs"]["latent_image"] = ["border_latent", 0]
+        else:
+            graph["4"]["inputs"]["images.image_1"] = ["ref", 0]
+    if profile["engineId"] == FIX:
+        graph["fix"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": FIX_FILE[1], "strength_model": 1.0}}
+        graph["5"]["inputs"]["model"] = ["fix", 0]
+    if profile["engineId"] == HIDREAM:
+        graph = json.loads(Path(__file__).with_name("hidream_native.json").read_text("utf-8"))
+        graph["2"]["inputs"]["text"] = prompt
+        graph["8"]["inputs"].update(width=profile["nativeWidth"], height=profile["nativeHeight"])
+        graph["9"]["inputs"]["noise_seed"] = seed
+        graph["11"]["inputs"]["filename_prefix"] = f"artifex/{job_id}/result"
+    if profile["resize"] != "none" and profile["engineId"] == HIDREAM:
+        graph["scale"] = {"class_type":"ImageScale","inputs":{"image":["10",0],"width":profile["width"],"height":profile["height"],"upscale_method":"lanczos","crop":"disabled"}}
+        graph["11"]["inputs"]["images"] = ["scale",0]
+    elif profile["resize"] != "none":
         graph["9"] = {
             "class_type": "ImageScale",
             "inputs": {
@@ -171,6 +213,10 @@ def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID) 
             },
         }
         graph["7"]["inputs"]["images"] = ["9", 0]
+    if profile["engineId"] == HIDREAM:
+        graph["sampler_choice"] = graph.pop("7")
+        graph["9"]["inputs"]["sampler"] = ["sampler_choice", 0]
+        graph["7"] = graph.pop("11")
     return graph
 
 
@@ -198,7 +244,7 @@ class EngineRegistry:
     def __init__(self, client: ComfyClient | None, engine: str = ENGINE_ID):
         self.engine = engine
         self.profiles = [p for p in PROFILES.values() if p["engineId"] == engine]
-        self.files = QWEN_FILES if engine == QWEN else MODEL_FILES
+        self.files = ENGINE_FILES[engine]
         self.base_profile = PROFILE if engine == ENGINE_ID else self.profiles[0]
         self.graph = workflow("", 0, "<jobId>", self.profiles[0]["id"])
         self.client = client
@@ -235,6 +281,13 @@ class EngineRegistry:
                     )
                 ):
                     return "missing_nodes", [name]
+            if self.engine == HIDREAM:
+                model = self.client.root / "models" / HD_FILE[0] / HD_FILE[1]
+                if not model.is_file() or model.stat().st_size != HD_FILE[2] or HD_FILE[1] not in _options(nodes["CheckpointLoaderSimple"], "ckpt_name"):
+                    return "missing_model", [HD_FILE[1]]
+                return "available", []
+            if self.engine == FIX and FIX_FILE[1] not in _options(nodes["LoraLoaderModelOnly"], "lora_name"):
+                return "missing_model", [FIX_FILE[1]]
             models = (
                 ("UNETLoader", "unet_name", self.files[0][1]),
                 ("CLIPLoader", "clip_name", self.files[1][1]),
@@ -269,13 +322,38 @@ class EngineRegistry:
         except (OSError, TypeError, AttributeError, ValueError, KeyError):
             return "unknown", ["COMFY_REQUIREMENTS_UNVERIFIED"]
 
+    def _reference_ready(self) -> bool:
+        if self.engine not in REFERENCE_ENGINES or not self.client:
+            return False
+        try:
+            encoder = self.client.node(self.graph["4"]["class_type"]).get("input", {})
+            ports = encoder.get("required", {}) | encoder.get("optional", {})
+            loader = self.client.node("LoadImage")
+            return bool(not loader.get("api_node") and "image" in loader.get("input", {}).get("required", {})
+                        and "vae" in ports and "images" in ports)
+        except (ComfyError, KeyError, TypeError, ValueError, OSError, AttributeError):
+            return False
+
+    def _expansion_ready(self) -> bool:
+        if self.engine != QWEN or not self.client:
+            return False
+        try:
+            for name, inputs in (("VAEEncode", {"pixels", "vae"}), ("SetLatentNoiseMask", {"samples", "mask"})):
+                node = self.client.node(name)
+                if node.get("api_node") or not inputs.issubset(node.get("input", {}).get("required", {})):
+                    return False
+            return True
+        except (ComfyError, KeyError, TypeError, ValueError, OSError, AttributeError):
+            return False
+
     def _manifest(self, status: str, reasons: list[str]) -> dict:
+        reference_ready = status == "available" and self._reference_ready()
         return {
             "schemaVersion": "1.0",
             "id": self.engine,
             "displayName": ENGINE_NAMES[self.engine],
             "mediaTypes": ["image"],
-            "modes": ["text_to_image"],
+            "modes": ["text_to_image", "image_edit"] if reference_ready else ["text_to_image"],
             "status": status,
             "checkedAt": utc_now(),
             "reasons": reasons,
@@ -286,8 +364,8 @@ class EngineRegistry:
                 workflow("", 0, "<jobId>", self.base_profile["id"])
             ),
             "license": "Consulte a licença do Qwen-Image 2.1"
-            if self.engine == QWEN
-            else "MiniMax H3 Image Community License",
+            if self.engine in (QWEN, FIX)
+            else "Consulte a licença do HiDream-O1" if self.engine == HIDREAM else "MiniMax H3 Image Community License",
             "nodeRequirements": [node["class_type"] for node in self.graph.values()],
             "capabilities": {
                 "nativeMaxDurationSeconds": None,
@@ -296,10 +374,11 @@ class EngineRegistry:
                     for p in self.profiles[:2]
                 ],
                 "aspectRatios": ["16:9", "9:16"],
-                "maxReferences": 0,
+                "maxReferences": int(reference_ready),
+                "supportsExpansion": reference_ready and self._expansion_ready(),
                 "supportsLora": False,
                 "estimatedVramBytes": QWEN_VRAM_MIN
-                if self.engine == QWEN
+                if self.engine in (QWEN, FIX)
                 else VRAM_MIN,
             },
         }
@@ -318,7 +397,7 @@ class EngineRegistry:
             options.profileId not in PROFILES
             or PROFILES[options.profileId]["engineId"] != self.engine
             or options.aspectRatio != PROFILES[options.profileId]["aspectRatio"]
-            or options.referenceAssetIds
+            or (options.referenceAssetIds and self.engine not in REFERENCE_ENGINES)
         ):
             raise WorkspaceError(
                 422,
@@ -339,6 +418,10 @@ class EngineRegistry:
                 "O gerador selecionado está indisponível.",
                 reason=manifest["reasons"][0],
             )
+        if options.referenceAssetIds and not manifest["capabilities"]["maxReferences"]:
+            raise WorkspaceError(409, "ENGINE_UNAVAILABLE", "O motor não dispõe dos nós locais de referência.")
+        if options.expansion and not manifest["capabilities"]["supportsExpansion"]:
+            raise WorkspaceError(409, "EXPANSION_UNAVAILABLE", "A expansão requer o Qwen e os nós locais de máscara.")
         return {
             "engineId": self.engine,
             "profileId": options.profileId,
@@ -395,7 +478,7 @@ class LoraIndex:
             metadata = (
                 header.get("__metadata__", {}) if isinstance(header, dict) else {}
             )
-            if not isinstance(metadata, dict):
+            if not isinstance(header, dict) or not isinstance(metadata, dict):
                 return None
             stream.seek(0)
             sha = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -421,6 +504,7 @@ class LoraIndex:
             "filename": path.name,
             "sha256": sha,
             "baseFamily": family,
+            "tensorFamily": tensor_family(header),
             "modelRevision": revision,
             "compatibility": compatibility,
             "license": str(metadata.get("modelspec.license") or "")[:100] or None,

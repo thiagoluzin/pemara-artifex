@@ -1,6 +1,6 @@
 # PROMPT — FASE 01: Pedidos em linguagem natural
 
-Leia `docs/03_UX_E_DESIGN_SYSTEM.md` e `docs/09_CODEX_MCP.md`. A Home tem três entradas de contexto e um único campo de pedido. Implemente o transporte da conversa pelo Codex App Server com estado de sessão, resposta, erro e cancelamento. Avançado fica recolhido.
+Leia `docs/03_UX_E_DESIGN_SYSTEM.md` e `docs/09_CODEX_MCP.md`. A Home tem quatro ferramentas e uma conversa geral recolhida. Implemente o transporte da conversa pelo Codex App Server com estado de sessão, resposta, erro e cancelamento. Avançado fica recolhido.
 
 - Cinema, Imago e Sonus oferecem exemplos e preferências opcionais. O pedido continua em linguagem natural. Duração, formato, estilo e referências ficam em Avançado quando suportados.
 - O bridge usa a sessão do usuário e transporta a conversa. A criação do primeiro job autorizado pertence à Fase 03.

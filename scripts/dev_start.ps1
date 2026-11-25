@@ -6,7 +6,12 @@ param(
     [switch]$EnableCodex,
     [switch]$EnableCinema,
     [string]$DataRoot,
-    [string]$ComfyRoot
+    [string]$ComfyRoot,
+    [string]$Drama3Source,
+    [string]$Drama3Models,
+    [string]$SeedVcAdapter,
+    [string]$SeedVcCli,
+    [string]$SeedVcModels
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,6 +63,14 @@ $previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
 $previousDataRoot = $env:ARTIFEX_DATA_ROOT
 $previousComfyRoot = $env:ARTIFEX_COMFYUI_ROOT
 $previousComfyVideoPort = $env:ARTIFEX_COMFYUI_VIDEO_PORT
+$sonusPaths = @{
+    ARTIFEX_DRAMA3_SOURCE = $Drama3Source
+    ARTIFEX_DRAMA3_MODELS = $Drama3Models
+    ARTIFEX_SEEDVC_ADAPTER = $SeedVcAdapter
+    ARTIFEX_SEEDVC_CLI = $SeedVcCli
+    ARTIFEX_SEEDVC_MODELS = $SeedVcModels
+}
+$previousSonusPaths = @{}
 try {
     foreach ($entry in Get-ArtifexDevSession) {
         if (Get-ArtifexDevProcess $entry) { throw 'Já existe uma sessão ARTIFEX. Use dev_stop.ps1 para encerrá-la.' }
@@ -77,6 +90,13 @@ try {
     $env:ARTIFEX_COMFYUI_VIDEO_PORT = "$ComfyVideoPort"
     $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
+    foreach ($item in $sonusPaths.GetEnumerator()) {
+        if ($item.Value) {
+            $previousSonusPaths[$item.Key] = [Environment]::GetEnvironmentVariable($item.Key, 'Process')
+            $localPath = (Resolve-Path -LiteralPath $item.Value).ProviderPath
+            [Environment]::SetEnvironmentVariable($item.Key, $localPath, 'Process')
+        }
+    }
     if ($ComfyRoot) {
         $artifexComfyPath = [IO.Path]::GetFullPath($ComfyRoot)
         if (-not (Test-Path -LiteralPath (Join-Path $artifexComfyPath 'engine/main.py') -PathType Leaf)) {
@@ -170,5 +190,8 @@ try {
     $env:ARTIFEX_DATA_ROOT = $previousDataRoot
     $env:ARTIFEX_COMFYUI_ROOT = $previousComfyRoot
     $env:ARTIFEX_COMFYUI_VIDEO_PORT = $previousComfyVideoPort
+    foreach ($item in $previousSonusPaths.GetEnumerator()) {
+        [Environment]::SetEnvironmentVariable($item.Key, $item.Value, 'Process')
+    }
     $lock.Dispose()
 }

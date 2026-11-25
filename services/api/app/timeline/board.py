@@ -83,11 +83,23 @@ def _version_view(conn: sqlite3.Connection, project_id: str, row: sqlite3.Row) -
     }
 
 
+def _scene(conn, project_id, scene_id):
+    scene = conn.execute(
+        """SELECT s.*, e.archived_at AS episode_archived FROM scenes s LEFT JOIN episodes e ON s.episode_id=e.id
+           WHERE s.id=? AND s.project_id=?""", (scene_id, project_id)
+    ).fetchone()
+    if not scene or scene["archived_at"] or scene["episode_archived"]:
+        raise WorkspaceError(404, "SCENE_NOT_FOUND", "Escolha uma cena ativa deste projeto.")
+    return scene
+
+
 def _character(row: sqlite3.Row) -> dict:
+    contract = json.loads(row["contract_json"])
     return {
         "id": row["id"],
         "name": row["name"],
-        "appearance": json.loads(row["contract_json"]).get("appearance", ""),
+        "appearance": contract.get("appearance", ""),
+        "sceneLooks": contract.get("sceneLooks", {}),
         "referenceAssetIds": json.loads(row["references_json"]),
         "revision": row["revision"],
     }
@@ -97,6 +109,22 @@ class CinemaBoard:
     def __init__(self, database: Database, assets: Assets):
         self.database = database
         self.assets = assets
+
+    def scene_brief(self, project_id, scene_id, character_id):
+        with self.database.transaction() as conn:
+            require_active(require_project(conn, project_id))
+            scene = _scene(conn, project_id, scene_id)
+            row = conn.execute("SELECT * FROM characters WHERE id=? AND project_id=?", (character_id, project_id)).fetchone()
+            if not row:
+                raise WorkspaceError(404, "CHARACTER_NOT_FOUND", "Personagem não encontrado.")
+            character = _character(row)
+            look = character["sceneLooks"].get(scene_id)
+            if look is None:
+                raise WorkspaceError(404, "LOOK_NOT_FOUND", "Salve a ficha desta cena primeiro.")
+            for identifier in look["referenceAssetIds"]:
+                project_asset(conn, project_id, identifier)
+            return {"name": character["name"], "appearance": character["appearance"], "scene": scene["title"],
+                    "direction": scene["direction"], **look}
 
     def get(self, project_id: str) -> dict:
         with self.database.transaction() as conn:
@@ -131,7 +159,7 @@ class CinemaBoard:
         digest = fingerprint(
             "cinema.character",
             identifier or project_id,
-            payload.model_dump(mode="json"),
+            payload.model_dump(mode="json", exclude={"sceneLook"} if payload.sceneLook is None else set()),
         )
         with self.database.transaction(write=True) as conn:
             if saved := replay(conn, key, digest):
@@ -139,16 +167,17 @@ class CinemaBoard:
             project = require_project(conn, project_id)
             require_active(project)
             references = [str(value) for value in payload.referenceAssetIds]
-            for reference in references:
+            look = payload.sceneLook
+            if look:
+                _scene(conn, project_id, str(look.sceneId))
+            for reference in references + ([str(a) for a in look.referenceAssetIds] if look else []):
                 if project_asset(conn, project_id, reference)["kind"] != "image":
                     raise WorkspaceError(
                         422,
                         "CHARACTER_REFERENCE_INVALID",
                         "Use imagens do projeto como referências.",
                     )
-            contract = json.dumps(
-                {"appearance": payload.appearance}, ensure_ascii=False
-            )
+            contract_data = {}
             now = utc_now()
             if identifier:
                 current = conn.execute(
@@ -165,6 +194,12 @@ class CinemaBoard:
                         "CHARACTER_REVISION_CONFLICT",
                         "O personagem mudou. Recarregue os dados.",
                     )
+                contract_data = json.loads(current["contract_json"])
+            contract_data["appearance"] = payload.appearance
+            if look:
+                contract_data.setdefault("sceneLooks", {})[str(look.sceneId)] = look.model_dump(mode="json", exclude={"sceneId"})
+            contract = json.dumps(contract_data, ensure_ascii=False)
+            if identifier:
                 conn.execute(
                     """UPDATE characters SET name=?,contract_json=?,references_json=?,revision=revision+1
                        WHERE id=?""",

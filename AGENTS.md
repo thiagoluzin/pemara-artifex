@@ -1,4 +1,4 @@
-# Instruções permanentes para agentes locais (Inkling 2) e Codex
+# Instruções permanentes de engenharia do ARTIFEX
 
 ## Pedidos ao Codex e continuação de filmes — ordem do proprietário, 2026-11-24
 
@@ -7,7 +7,7 @@ Todo pedido em linguagem natural de criação, continuação e edição no ARTIF
 1. **Identidade e escopo:** ARTIFEX = produto NOVO. Não criar “Maestro 5.0”. Só reusar componentes legados via adapters auditados, em runtime isolado.
 2. **Usuário primeiro:** modo Simples sempre padrão, controle Avançado recolhido; o botão deve fazer algo real ou estar claramente desativado.
 3. **Fonte da verdade:** `docs/`, `contracts/`, `references/open_source_lock.json`; contratos e evidências antes de integrar código de terceiros.
-4. **Pilares:** Cinema, Imago, Sonus, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
+4. **Pilares:** Cinema, Imago, Sonus, Musica, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
 5. **Autoridade:** usuário aprova despesas, downloads, publicação, exclusão, clonagem de voz, alterações destrutivas e render de alta VRAM; Codex só propõe/solicita por API autorizada.
 6. **Arquitetura:** shell Tauri/Rust apenas nativo; UI React/TS; API FastAPI; worker independente; modelo/ComfyUI separado; MCP não implementa operações privilegiadas sozinho.
 7. **Não mentir:** status da geração vem de jobs; readiness vem do runtime; não usar tempos/resoluções de exemplo como capacidade real.
@@ -24,6 +24,6 @@ Todo pedido em linguagem natural de criação, continuação e edição no ARTIF
 
 - Typecheck/lint/format adequados; testes de API e UX; mensagens de erro úteis; contratos atualizados; sem segredo; nenhum caminho hardcoded com dados pessoais; suporte Windows; reversão sem perda.
 
-## Quando chegar a vez do Codex
+## Responsabilidade de engenharia
 
-Codex recebe o projeto, `docs/`, `contracts/` e `evidence/`. Audita diff, valida arquitetura, segurança e testes; corrige de forma incremental. Não reescrever o MVP nem substituir biblioteca por capricho. O protocolo correto é **Codex App Server** + MCP do ARTIFEX; não depender de um servidor Codex-MCP removido de versões atuais.
+Codex implementa, consolida e testa na sessão principal. O usuário dirige o produto e aprova as produções. O protocolo é Codex App Server + MCP ARTIFEX. O planejamento vigente está em `docs/13_ROADMAP_E_TAREFAS.md`.

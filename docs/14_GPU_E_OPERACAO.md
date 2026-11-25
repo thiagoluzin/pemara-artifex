@@ -1,17 +1,13 @@
-# 14 — GPU, VRAM, Inkling 2 Mini e operações Windows
+# 14 — GPU, VRAM e operação no Windows
 
 ## Ambiente-alvo conhecido
 
 PC principal com **NVIDIA RTX 5090 32 GB, Ryzen 9 7900X3D e 96 GB RAM**. Confirmar com inventário local no início do projeto; não codificar hardware fixo. ComfyUI, modelos, pesos e arquivos principais do Maestro permanecem onde já estão.
 
-## Inkling 2 Mini
-
-Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https://thinkingmachines.ai/news/inkling-2-mini/ (lançamento 20/11/2026). Pesos distribuídos ~20 GB (NVFP4/MXFP8); modelos GGUF quantizados podem variar memória. VRAM da inferência ainda inclui KV cache/overhead. **O fato de caber na 5090 não significa que o H3 caberá simultaneamente.**
-
 ## Política de scheduler
 
 - Início do job: medir VRAM total, livre e reservada + ComfyUI queue/history + processo proprietário. Se inspeção falhar, não descarregar nada.
-- Se Inkling estiver ativo em codificação, novo job pesado de vídeo só entra após aviso/ação do operador ou quando houver capacidade livre comprovada.
+- A fila usa a VRAM e RAM livres medidas pelo worker para decidir quando o motor pode iniciar.
 - Um lease persistente com `jobId`, owner, pid, heartbeat, child ownership, model, VRAM budget estimado e timeouts; lock cross-process.
 - Se o processo do worker cair: reconciliar estado do ComfyUI antes de repetir.
 - Nunca matar pelo nome `python.exe`, `ollama.exe`, `comfyui.exe` nem por PID sem provar ownership.
@@ -29,7 +25,7 @@ O primeiro perfil Imago usa admissão de 28 GiB de VRAM livre e 32 GiB de RAM di
 ## Paths e isolamento
 
 - `ARTIFEX_ROOT` configurável, sugerido `E:\Pemara\artifex`.
-- `ARTIFEX_DATA` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
+- `ARTIFEX_DATA_ROOT` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
 - Runtimes DEV no diretório próprio. Nunca `pip install -U` na instalação Python/ComfyUI do Maestro.
 - Tauri sidecar bundle só quando projeto estável; usar PyInstaller/embalagem de Python isolada, no ambiente build, conforme docs Tauri.
 

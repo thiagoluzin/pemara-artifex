@@ -38,7 +38,7 @@ def workspace(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "codex_enabled", False)
     root = tmp_path / "data"
     with TestClient(
-        create_app(data_root=root), base_url=ORIGIN, headers=HEADERS
+        create_app(data_root=root, archive_root=tmp_path / "archive"), base_url=ORIGIN, headers=HEADERS
     ) as client:
         yield client, root
 

@@ -8,17 +8,17 @@ export const MODULES: ModuleInfo[] = [
   {
     id: 'cinema',
     label: 'Cinema',
-    description: 'Vídeos, cenas e sequências',
+    description: 'Vídeos por texto, âncoras e referências',
   },
   {
     id: 'imago',
     label: 'Imago',
-    description: 'Imagens e referências visuais',
+    description: 'Imagens, referências e identidade',
   },
   {
     id: 'sonus',
     label: 'Sonus',
-    description: 'Músicas, vozes e efeitos sonoros',
+    description: 'Narração, vozes e sonorização',
   },
 ]
 

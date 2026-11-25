@@ -2,7 +2,7 @@
 
 ## Proposta
 
-PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário descreve em suas palavras o vídeo, a imagem ou o áudio que quer criar. O Codex recebe o pedido com o contexto do projeto e coordena as ferramentas que produzem e salvam o resultado. Cinema, Imago e Sonus oferecem atalhos de contexto. Parâmetros técnicos ficam em **Avançado**. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
+PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário descreve em suas palavras o vídeo, a imagem ou o áudio que quer criar. O Codex recebe o pedido com o contexto do projeto e coordena as ferramentas que produzem e salvam o resultado. Cinema, Imago, Sonus e Musica têm telas próprias. Parâmetros técnicos ficam em **Avançado**. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
 
 ## Público
 
@@ -12,18 +12,18 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário 
 
 ## Navegação principal
 
-- **Início:** três caminhos Cinema, Imago, Sonus; últimos projetos; painel Nova criação contextual.
+- **Início:** Cinema, Imago, Sonus e Musica, conversa recolhida e projetos recentes. A Galeria avulsa guarda criações feitas sem projeto.
 - **Projetos:** busca, abrir, duplicar e arquivar. Cada projeto reúne episódios, cenas, takes, personagens, mídia, montagem e a aba **Continuação e edição**.
 - **Biblioteca:** imagens, vídeos, músicas, áudios, referências, versões, filtros, tags, proveniência.
 - **Modelos:** instalado/compatível/offline, família, capacidades e espaço; instalação só com permissão.
 - **Perfis:** estilo visual, cinematografia, movimento, identidade, acabamento, LoRAs.
 - **Recursos:** filas, GPU, histórico técnico, suporte e diagnóstico; sem métricas invadindo a Home.
-- **Codex:** conversa no painel Nova criação e na aba Continuação e edição, com contexto de projeto, cena, take ou montagem.
+- **Codex:** conversa na Home e na aba Continuação e edição, com contexto de projeto, cena, take ou montagem.
 
 ## Funcionalidades do MVP 1 (obrigatórias)
 
 1. Criar/abrir/renomear projeto e preservar estado no disco.
-2. Nova criação por três caminhos com parâmetros claros e validação por capacidades.
+2. Nova criação pelos quatro módulos com parâmetros claros e validação por capacidades.
 3. Biblioteca de assets e referências com thumbnails, hash, versões, tags e origem.
 4. Um adaptador ComfyUI (sem modificar runtime) para geração de imagem e/ou vídeo quando qualificado; simulação só em fixture de teste, explicitamente marcada.
 5. Som: pelo menos um adaptador de transcrição/voz ou efeito local após qualificação; placeholder sem ação falsa antes disso.

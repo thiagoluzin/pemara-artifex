@@ -1,5 +1,16 @@
 # 07 — Cinema, direção, takes e continuidade
 
+## Produção dentro da cena
+
+Em Estrutura, selecione uma cena para abrir elenco, takes e versões já filtrados. Pela ficha do personagem, use uma referência como primeiro quadro. Registre o vídeo do projeto como versão do take. O comparador usa dois players e posição sincronizada. Para H3 Base com uma âncora, o comando de variação reaproveita a referência. Em **Continuar deste quadro**, informe o índice, veja o PNG extraído e abra o Cinema. O recebimento ou a verificação técnica de um take mantém a revisão artística pendente. A aprovação vincula a decisão ao SHA-256 da versão. A montagem aceita a versão aprovada.
+
+## Cinema e Imago avulsos na Home
+
+Cinema e Imago abrem em telas próprias. No Cinema, modos e perfis vêm de `/v1/cinema/options`. H3 Base e Pika oferecem texto, primeiro quadro, primeiro e último quadros e referência. Omni usa imagens de referência. FastH3 V2 usa texto. A galeria conserva as criações avulsas.
+
+Os pedidos passam pelo Codex App Server com o perfil autorizado. Para preservar as chaves de mídia e a fila existentes, o backend mantém uma coleção interna de criações avulsas fora da lista de projetos. A primeira geração cria a coleção de forma idempotente. As âncoras também estão disponíveis diretamente no Cinema avulso.
+
+
 ## Jornada
 
 `Projeto → Episódio → Roteiro → Personagens/Cenários → Cenas → Storyboard → Takes → Revisões → Montagem → Exportação`.
@@ -30,6 +41,8 @@ Uma correção verificada entra automaticamente em uma nova revisão recuperáve
 - Reusar: “Usar último quadro como referência” quando o motor oferece suporte; armazenar resultado e contrato de continuidade.
 
 ## Direção de câmera e estilo
+
+No Cinema, selecione **MiniMax H3 Base → Animar uma âncora → Enquadramento final → Zoom central de 1,25×**. As duas prévias mostram a abertura e o recorte solicitado para o encerramento. O worker adapta a imagem ao quadro de saída com `ImageScale`, calcula um recorte central com `ImageCropV2` e liga as duas imagens às entradas `first_frame` e `last_frame` do H3. O modelo gera a transição. Este perfil controla o enquadramento pelas extremidades. Trajetórias 3D, paralaxe e distância focal em milímetros continuam fora do escopo qualificado. [Teste de geração e medição](../evidence/cinema_zoom_central.md)
 
 Modelo sem API de câmera 3D controlável? Exibir “Direção textual de câmera” em vez de simular controle mecânico. Quando um node de depth/pose/3D existe e está qualificado, habilitar botão “Controle estrutural”. Assuntos repetidos e física são hipóteses generativas, não garantias do modelo.
 
@@ -80,3 +93,12 @@ Para cenas de golpes com peso/impacto:
 ## Exemplo de teste
 
 Projeto “Yu Yu Hakusho” (nome de estudo), 1 episódio, 2 cenas, 3 takes, um personagem cadastrado por imagens fornecidas e consentidas, 1 música, 2 SFX; mudar um take não altera os outros, reabrir app mantém tudo. Ao publicar conteúdo baseado em propriedade intelectual existente, usuário precisa avaliar direitos aplicáveis.
+
+## Ensaio de movimento com duas pessoas
+
+No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens distintas do mesmo destino. Preparação abre o take no quadro 0, recuperação encerra no 123 e o diretor marca os quadros intermediários de contato e separação. Use o mesmo enquadramento e a mesma orientação nas quatro imagens. O ARTIFEX encadeia quatro nós nativos MiniMaxH3AddGuide na ordem escolhida. O recibo registra as mídias, os tempos, o modelo, a seed e o hash do workflow.
+
+**Preparar ensaio de movimento** estima os esqueletos dos dois intérpretes e interpola suas poses. Na revisão de cada versão, **Direção e análise do movimento** sincroniza o ensaio, o vídeo e as poses medidas. A análise usa a CPU local, amostra o vídeo a cada três quadros e permite investigar intervalos de extensão sustentada. O deslocamento horizontal é relativo à imagem e inclui o movimento da câmera. Oclusões, inversão de posição e desfoque podem comprometer a identificação dos atores. O marcador de adereço é manual. A decisão artística continua com o diretor.
+
+Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
+O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.

@@ -8,8 +8,9 @@ import { ProjectFields } from './ProjectsView'
 import { ProjectGenerations } from './GenerationJobs'
 import { CinemaBoard } from './CinemaBoard'
 import { TimelinePanel } from './TimelinePanel'
-import { PROJECT_KINDS, SHORT_DATE } from './types'
-import type { BackupReceipt, ChangeReceipt, HistoryEntry, HistoryPage, OutlineItem, ProjectDetail } from './types'
+import { PROJECT_KINDS, PROJECT_STORAGE_RESULT, SHORT_DATE } from './types'
+import type { BackupReceipt, ChangeReceipt, HistoryEntry, HistoryPage, OutlineItem, ProjectDetail, ProjectStorageOperation } from './types'
+import { ProjectStorageActions } from './ProjectStorageActions'
 
 const EVENTS: Record<string, string> = {
   'project.created': 'Projeto criado', 'project.updated': 'Projeto alterado',
@@ -62,31 +63,33 @@ function History({ projectId, revision }: { projectId: string; revision: number 
   )
 }
 
-export function ProjectWorkspace({ projectId, initialTimeline, initialRepair, initialClipId, onChange }: {
-  projectId: string; initialTimeline?: boolean; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+export function ProjectWorkspace({ projectId, initialScene, initialTimeline, initialRepair, initialClipId, onChange }: {
+  projectId: string; initialScene?: string; initialTimeline?: boolean; initialRepair?: boolean; initialClipId?: string; onChange: () => void
 }) {
   const url = `/v1/projects/${projectId}`
   const resource = useWorkspaceResource<ProjectDetail>(url)
   const action = useWorkspaceAction()
   const [episodeId, setEpisode] = useState<string>()
-  const [sceneId, setScene] = useState<string>()
+  const [sceneId, setScene] = useState<string | undefined>(initialScene)
   const [takeId, setTake] = useState<string>()
   const [showArchived, setShowArchived] = useState(false)
   const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(initialRepair || initialTimeline ? 'timeline' : 'outline')
   const [editing, setEditing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
+  const [notice, setNotice] = useState('')
   const detail = resource.data
   if (!detail) return <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
 
   const { project } = detail
   const visible = (item: OutlineItem) => showArchived || !item.archivedAt
   const episodes = detail.episodes.filter(visible)
-  const episode = episodes.find((item) => item.id === episodeId)
+  const episode = episodes.find((item) => item.id === (episodeId ?? detail.scenes.find(s => s.id === sceneId)?.episodeId))
   const scenes = detail.scenes.filter((item) => item.episodeId === (episode?.id ?? null) && visible(item))
   const scene = scenes.find((item) => item.id === sceneId)
   const takes = detail.takes.filter((item) => item.sceneId === scene?.id && visible(item))
   const take = takes.find((item) => item.id === takeId)
-  const canEdit = !project.archivedAt
+  const stored = !!project.archivedOnDisk || !!project.storageOperation
+  const canEdit = !project.archivedAt && !stored
   const changing = action.busy || savedRevision > project.revision
   const canEditScenes = canEdit && !episode?.archivedAt
   const canEditTakes = canEditScenes && !!scene && !scene.archivedAt
@@ -117,27 +120,42 @@ export function ProjectWorkspace({ projectId, initialTimeline, initialRepair, in
     if (await write(url, 'PATCH', Object.fromEntries(new FormData(event.currentTarget)))) setEditing(false)
   }
 
+  function storageChanged(operation: ProjectStorageOperation) {
+    onChange()
+    if (operation === 'delete') {
+      window.location.hash = '#projetos'
+    } else {
+      setNotice(PROJECT_STORAGE_RESULT[operation])
+      setEditing(false)
+      resource.reload()
+    }
+  }
+
   return (
     <>
       <header className="workspace-header">
         <div>
           <a className="workspace-back" href="#projetos">Voltar aos projetos</a>
           <h1>{project.name}</h1>
-          <p className="item-meta">{PROJECT_KINDS[project.kind]} · {project.aspectRatio}{project.archivedAt ? ' · Arquivado' : ''}</p>
+          <p className="item-meta">{PROJECT_KINDS[project.kind]} · {project.aspectRatio}{project.archivedOnDisk ? ' · Arquivado no G:' : project.archivedAt ? ' · Arquivado' : ''}</p>
         </div>
         <div className="workspace-actions">
-          <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>
-          <a className="workspace-button" href={`#sonus/${project.id}`}>Sonus do projeto</a>
+          {!stored && <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>}
+          {!stored && <a className="workspace-button" href={`#sonus/${project.id}`}>Sonus do projeto</a>}
           {canEdit && <button type="button" className="workspace-button" disabled={changing} aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar projeto</button>}
-          <button type="button" className="workspace-button" disabled={changing} onClick={() => void write(url, 'PATCH', { archived: canEdit })}>{canEdit ? 'Arquivar projeto' : 'Restaurar projeto'}</button>
+          <ProjectStorageActions project={project} disabled={changing} onFinish={storageChanged} onRefresh={resource.reload} />
         </div>
       </header>
       {project.summary && <p className="workspace-summary">{project.summary}</p>}
+      {notice && <p className="item-meta" role="status">{notice}</p>}
       {editing && canEdit && <form className="workspace-panel workspace-form" aria-label="Editar projeto" onSubmit={(event) => void updateProject(event)}>
         <fieldset disabled={changing}><ProjectFields project={project} /><button type="submit" className="btn-primary">Salvar projeto</button></fieldset>
       </form>}
       <Feedback error={action.error?.message} onRetry={action.error?.code === 'PROJECT_REVISION_CONFLICT' ? resource.reload : undefined} />
       {changing && <p className="item-meta" role="status">Salvando projeto…</p>}
+      {stored ? <section className="workspace-panel" aria-label="Armazenamento do projeto">
+        <p className="workspace-empty">{project.storageOperation ? 'Conclua a operação para voltar a acessar o projeto.' : 'O pacote do projeto está no G:. Restaure o projeto para voltar a trabalhar nas mídias.'}</p>
+      </section> : <>
       <div className="workspace-tabs" role="group" aria-label="Área do projeto">
         <button type="button" className="workspace-tab" aria-pressed={tab === 'outline'} onClick={() => setTab('outline')}>Estrutura</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'cinema'} onClick={() => setTab('cinema')}>Cinema</button>
@@ -159,11 +177,15 @@ export function ProjectWorkspace({ projectId, initialTimeline, initialRepair, in
               empty={scene ? 'Nenhum take nesta cena.' : 'Selecione uma cena para abrir os takes.'} select={(item) => setTake(item?.id)}
               save={(values, item) => saveItem('takes', values, item)} patch={(item, data) => { void write(`${url}/takes/${item.id}`, 'PATCH', data) }} />
           </div>
+          {scene && <section className="workspace-panel"><h2>Produção de {scene.title}</h2><a href={'#projetos/' + projectId + '/cena/' + scene.id}>Link desta cena</a>
+            <CinemaBoard key={scene.id + (take?.id ?? '')} detail={detail} sceneId={scene.id} initialTake={take?.id}
+              onChange={() => { resource.reload(); onChange() }} /></section>}
         </>
       ) : tab === 'cinema' ? <CinemaBoard detail={detail} onChange={() => { resource.reload(); onChange() }} />
         : tab === 'timeline' ? <TimelinePanel detail={detail} initialRepair={initialRepair} initialClipId={initialClipId}
           onChange={() => { resource.reload(); onChange() }} />
           : tab === 'generation' ? <ProjectGenerations projectId={projectId} /> : <History key={project.revision} projectId={projectId} revision={project.revision} />}
+      </>}
     </>
   )
 }

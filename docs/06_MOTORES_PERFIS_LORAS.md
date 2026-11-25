@@ -1,5 +1,17 @@
 # 06 — Motores, capacidades, estilos, perfis e LoRAs
 
+## Oferta na sessão de criação
+
+| Família | Controles oferecidos pela receita | Entrega |
+| --- | --- | --- |
+| H3 Image e Qwen-Image 2.1 | Texto, referência, avatar e pessoa quando o runtime declara as entradas necessárias | PNG 720p, 1080p, 2K ou 4K em horizontal ou vertical |
+| Qwen + Fix e HiDream-O1 | Texto para imagem | Mesmas opções de entrega, matriz nativa indicada na tela |
+| H3 Base e Pika Flex | Texto, primeira âncora, duas âncoras ou referência | Draft, Production, Hero e Master. 124 quadros a 24 fps |
+| FastH3 V2 e Omni | V2 por texto. Omni por uma a três referências | Perfil e orientação explícitos |
+| H3 com guia | Duas âncoras e quadro intermediário de câmera fixa | Fluxo especializado de continuidade |
+
+Fonte de disponibilidade: API de motores e `/v1/cinema/options`. O teste por máquina, motor e modo está na [matriz de paridade](15_MIGRACAO_MAESTRO.md). Um estilo ou uma indicação de câmera altera o texto enviado ao modelo. A prévia ilustrativa de câmera mostra a direção solicitada.
+
 ## Separar quatro conceitos
 
 1. **Motor/modelo:** checkpoint + inferência (H3, Qwen Image, HiDream, motor de música, voz...).

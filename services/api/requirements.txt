@@ -2,6 +2,7 @@ fastapi>=0.115
 uvicorn>=0.30
 anyio>=4
 Pillow>=12
+OpenTimelineIO==0.18.1
 numpy>=1.26,<3
 opencv-python-headless>=4.10,<5
 websockets>=15,<17

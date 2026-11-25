@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ModuleId } from './types'
+import type { ModuleId as HomeModule } from './types'
+type ModuleId = HomeModule | 'music'
 import type { GenerationConsent } from './workspace/generation'
 import type { ContinuationConsent, TimelineEditConsent, TimelineEditResult } from './workspace/timelineTypes'
 
@@ -70,7 +71,7 @@ export function useCodexConversation(
   onCompleted: (turn: ConversationTurn) => void,
   onUnavailable: (reason: string) => void,
 ) {
-  const [turns, setTurns] = useState<Record<ModuleId, ConversationTurn[]>>({ cinema: [], imago: [], sonus: [] })
+  const [turns, setTurns] = useState<Record<ModuleId, ConversationTurn[]>>({ cinema: [], imago: [], sonus: [], music: [] })
   const [active, setActive] = useState<ModuleId | null>(null)
   const [canceling, setCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(false)
@@ -164,8 +165,8 @@ export function useCodexConversation(
         previousRequestId, module, prompt, preferences,
         timelineEdit,
         ...(continuation ? { videoGeneration: continuation }
-          : generation && 'firstFrameAssetId' in generation ? { videoGeneration: generation }
-            : generation && 'voiceId' in generation ? { audioGeneration: generation } : { generation }),
+          : generation && 'contentKind' in generation ? { videoGeneration: generation }
+            : generation && ('presetId' in generation || 'audioTrack' in generation || 'instrumental' in generation) ? { audioGeneration: generation } : { generation }),
       }),
     })
   }

@@ -5,6 +5,8 @@ import json
 import os
 import re
 from pathlib import Path
+from uuid import uuid4
+from zipfile import ZipFile
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -45,6 +47,7 @@ def test_project_outline_import_history_backup_and_reload():
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(f"http://127.0.0.1:{WEB_PORT}/")
         nav = page.get_by_role("navigation", name="Navegação principal")
+        page.get_by_role("button", name="Conversar com o Codex", exact=True).click()
         original_draft = page.get_by_label("O que você quer pedir ao Codex?")
         original_draft.fill("Rascunho enquanto organizo o projeto.")
         nav.get_by_role("link", name="Projetos", exact=True).press("Enter")
@@ -208,4 +211,134 @@ def test_project_outline_import_history_backup_and_reload():
         expect(
             page.get_by_role("button", name="Arquivar projeto", exact=True)
         ).to_be_visible()
+        browser.close()
+
+
+def test_archive_restore_and_delete_from_project_list():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        origin = f"http://127.0.0.1:{WEB_PORT}"
+        headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
+        name = "Teste de arquivamento " + uuid4().hex[:8]
+        created = page.request.post(
+            f"{origin}/v1/projects",
+            headers=headers,
+            data={
+                "requestId": str(uuid4()),
+                "name": name,
+                "kind": "film",
+            },
+        )
+        assert created.status == 201, created.text()
+        project_id = created.json()["id"]
+        filename = "atlas-boreal.webp"
+        media = (
+            ROOT / "apps" / "web" / "src" / "assets" / "demo" / filename
+        ).read_bytes()
+        origin_asset = page.request.post(
+            f"{origin}/v1/assets",
+            params={
+                "projectId": project_id,
+                "requestId": str(uuid4()),
+                "filename": filename,
+            },
+            headers=headers | {"Content-Type": "image/webp"},
+            data=media,
+        )
+        assert origin_asset.status == 201, origin_asset.text()
+        preview_url = origin + origin_asset.json()["previewUrl"]
+        archive_root = os.environ.get("ARTIFEX_WORKSPACE_ARCHIVE_TEST_ROOT")
+        package = Path(archive_root) / f"{project_id}.zip" if archive_root else None
+
+        page.goto(f"{origin}/#projetos")
+        row = page.get_by_role("listitem").filter(has_text=name)
+        expect(row.get_by_role("button", name="Arquivar no G:")).to_be_visible()
+        row.get_by_role("button", name="Arquivar no G:").click()
+        expect(row).to_have_count(0)
+        assert page.request.get(preview_url).status == 409
+        if package:
+            with ZipFile(package) as stored:
+                manifest = json.loads(stored.read("manifesto.json"))
+                original = next(
+                    key for key in manifest["files"] if key.endswith("/source.webp")
+                )
+                assert stored.read(original) == media
+        page.get_by_role("button", name="Arquivados", exact=True).click()
+        expect(row.get_by_text("No G:", exact=True)).to_be_visible()
+        row.get_by_role("button", name="Restaurar", exact=True).click()
+        expect(row).to_have_count(0)
+        assert page.request.get(preview_url).body() == media
+        if package:
+            assert not package.exists()
+
+        page.get_by_role("button", name="Ativos", exact=True).click()
+        row.get_by_role("button", name="Arquivar no G:").click()
+        expect(row).to_have_count(0)
+        page.get_by_role("button", name="Arquivados", exact=True).click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        row.get_by_role("button", name="Apagar", exact=True).click()
+        dialog = page.get_by_role("dialog", name="Apagar projeto definitivamente")
+        expect(dialog).to_be_visible()
+        final = dialog.get_by_role("button", name="Apagar definitivamente")
+        expect(final).to_be_disabled()
+        dialog.get_by_label("Digite o nome do projeto").fill(name)
+        expect(final).to_be_enabled()
+        _no_overflow(page)
+        final.click()
+        expect(dialog).to_have_count(0)
+        expect(row).to_have_count(0)
+        assert page.request.get(f"{origin}/v1/projects/{project_id}").status == 404
+        assert page.request.get(preview_url).status == 404
+        if package:
+            assert not package.exists()
+        browser.close()
+
+def test_scene_card_opens_cinema_with_saved_wardrobe_and_ordered_references():
+    origin = f"http://127.0.0.1:{WEB_PORT}"
+    headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page()
+
+        def create(path, **payload):
+            response = page.request.post(
+                origin + path, headers=headers, data={"requestId": str(uuid4()), **payload}
+            )
+            assert response.ok, response.text()
+            return response.json()
+
+        project = create("/v1/projects", name="Teste do elenco por cena", kind="film")
+        project_id = project["id"]
+        url = "/v1/projects/" + project_id
+        scene = create(url + "/scenes", expectedRevision=project["revision"], title="A chegada")
+        refs = []
+        for filename in ("atlas-boreal.webp", "jardim-de-pedra.webp"):
+            asset = page.request.post(
+                origin + "/v1/assets",
+                params={"projectId": project_id, "requestId": str(uuid4()), "filename": filename},
+                headers={**headers, "Content-Type": "image/webp"},
+                data=(ROOT / "apps/web/src/assets/demo" / filename).read_bytes(),
+            )
+            assert asset.ok, asset.text()
+            refs.append(asset.json()["id"])
+        character = create(
+            url + "/cinema/characters", name="Iara", appearance="Cabelo ruivo", referenceAssetIds=refs[:1]
+        )
+        page.goto(origin + "/#projetos/" + project_id)
+        page.get_by_role("button", name="Cinema", exact=True).click()
+        page.get_by_role("button", name="Iara", exact=True).click()
+        page.get_by_label("Figurino da cena").fill("Casaco de lã")
+        page.get_by_role("button", name="Adicionar imagem da cena").click()
+        page.get_by_label("Imagem da cena 2", exact=True).select_option(refs[1])
+        page.get_by_role("button", name="Salvar ficha da cena").click()
+        page.get_by_role("link", name="Abrir cena com Iara no Cinema").click()
+        expect(page).to_have_url(
+            f"{origin}/#cinema/{project_id}/elenco/{scene['entityId']}/{character['id']}"
+        )
+        page.reload()
+        expect(page.get_by_label("Referência 1", exact=True)).to_have_value(refs[0])
+        expect(page.get_by_label("Referência 2", exact=True)).to_have_value(refs[1])
+        prompt = page.get_by_label("O que você quer pedir ao Codex?").input_value()
+        assert all(value in prompt for value in ("A chegada", "Iara", "Cabelo ruivo", "Casaco de lã"))
         browser.close()

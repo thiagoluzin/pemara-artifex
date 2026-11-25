@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "checkedAt": "2026-11-24",
+  "checkedAt": "2026-11-25",
   "notes": "SHAs fixados para estudo, nunca atualizar automaticamente. Licenças de pesos, demos e dependências são próprias. Repositories são externos ao novo produto.",
   "projects": [
     {
@@ -54,7 +54,8 @@
       "url": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO.git",
       "branch": "main",
       "commit": "f38b2cb6c9d22b91a82c129d5551d41910a3a1db",
-      "license": "Verificar LICENSE e notices na revisão do commit",
+      "license": "Apache-2.0",
+      "distribution": "opentimelineio==0.18.1",
       "role": "interoperabilidade de timeline, não render"
     }
   ]

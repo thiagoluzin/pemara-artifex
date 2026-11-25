@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
-import type { Page, Project, ProjectCard } from './types'
-import { PROJECT_KINDS, SHORT_DATE } from './types'
+import type { Page, Project, ProjectCard, ProjectStorageOperation } from './types'
+import { PROJECT_KINDS, PROJECT_STORAGE_RESULT, SHORT_DATE } from './types'
 import { Feedback, PageControls } from './Shared'
+import { ProjectStorageActions } from './ProjectStorageActions'
 
 export function ProjectFields({ project }: { project?: Project }) {
   return (
@@ -22,16 +23,19 @@ export function ProjectFields({ project }: { project?: Project }) {
   )
 }
 
-export function ProjectLinks({ items }: { items: ProjectCard[] }) {
+export function ProjectLinks({ items, onFinish, onRefresh }: {
+  items: ProjectCard[]; onFinish?: (operation: ProjectStorageOperation) => void; onRefresh?: () => void
+}) {
   return (
     <ul className="workspace-list">
       {items.map(({ project, sceneCount }) => (
-        <li key={project.id}>
+        <li key={project.id} className={onFinish ? 'project-row' : undefined}>
           <a className="workspace-item-link" href={`#projetos/${project.id}`}>
             <strong>{project.name}</strong>
             <span className="item-meta">{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'}</span>
-            <span className="item-date">{project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
+            <span className="item-date">{project.archivedOnDisk ? 'No G:' : project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
           </a>
+          {onFinish && onRefresh && <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />}
         </li>
       ))}
     </ul>
@@ -42,9 +46,17 @@ export function ProjectsView({ search, onChange }: { search: string; onChange: (
   const [archived, setArchived] = useState(false)
   const [creating, setCreating] = useState(false)
   const [page, setPage] = useState<{ search: string; cursor: string }>()
+  const [notice, setNotice] = useState('')
   const cursor = page?.search === search ? page.cursor : undefined
   const resource = useWorkspaceResource<Page<ProjectCard>>(apiUrl('/v1/projects', { search, cursor, status: archived ? 'archived' : 'active' }))
   const action = useWorkspaceAction()
+
+  function stored(operation: ProjectStorageOperation) {
+    setNotice(PROJECT_STORAGE_RESULT[operation])
+    setPage(undefined)
+    resource.reload()
+    onChange()
+  }
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,9 +87,10 @@ export function ProjectsView({ search, onChange }: { search: string; onChange: (
           <button type="button" className="workspace-tab" aria-pressed={!archived} onClick={() => { setArchived(false); setPage(undefined) }}>Ativos</button>
           <button type="button" className="workspace-tab" aria-pressed={archived} onClick={() => { setArchived(true); setPage(undefined) }}>Arquivados</button>
         </div>
+        {notice && <p className="item-meta" role="status">{notice}</p>}
         <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
         {resource.data && (resource.data.items.length
-          ? <ProjectLinks items={resource.data.items} />
+          ? <ProjectLinks items={resource.data.items} onFinish={stored} onRefresh={resource.reload} />
           : <p className="workspace-empty">{search ? 'Nenhum projeto encontrado para esta busca.' : archived ? 'Nenhum projeto arquivado.' : 'Crie um projeto para organizar suas cenas e mídias.'}</p>)}
         <PageControls back={cursor ? () => setPage(undefined) : undefined} next={resource.data?.nextCursor ? () => {
           setPage({ search, cursor: resource.data!.nextCursor! })

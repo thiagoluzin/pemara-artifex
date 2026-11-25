@@ -58,6 +58,12 @@
       ],
       "format": "date-time"
     },
+    "archivedOnDisk": {
+      "type": "boolean"
+    },
+    "storageOperation": {
+      "enum": ["archive", "restore", "delete", null]
+    },
     "summary": {
       "type": "string",
       "maxLength": 4000

@@ -71,7 +71,20 @@ def project_view(row: sqlite3.Row) -> dict:
     return row_dict(row, PROJECT_FIELDS) | {
         "schemaVersion": "1.0",
         "humanApprovalRequired": True,
+        "archivedOnDisk": row["archive_id"] is not None and row["archived_at"] is not None,
+        "storageOperation": (row["storage_phase"] or "").partition("_")[0] or None,
     }
+
+
+QUICK_COLLECTION = "85fd6632-ee44-44d0-870f-f108521de184"
+
+
+def ensure_quick_collection(database: Database):
+    now = utc_now()
+    with database.transaction(write=True) as conn:
+        conn.execute("""INSERT INTO projects(id,name,kind,aspect_ratio,summary,created_at,updated_at)
+                     VALUES (?, 'Criações avulsas', 'mixed', '16:9', '', ?, ?) ON CONFLICT(id) DO NOTHING""",
+                     (QUICK_COLLECTION, now, now))
 
 
 class Projects:
@@ -79,8 +92,8 @@ class Projects:
         self.database = database
 
     def list(self, search: str, status: str, cursor: str | None, limit: int) -> dict:
-        conditions = []
-        params = []
+        conditions = ["p.id<>?"]
+        params = [QUICK_COLLECTION]
         if status == "active":
             conditions.append("p.archived_at IS NULL")
         elif status == "archived":
@@ -162,24 +175,11 @@ class Projects:
             return save_receipt(conn, request_id, digest, result, now)
 
     def patch(self, project_id: str, payload: ProjectPatch) -> dict:
+        if project_id == QUICK_COLLECTION:
+            raise WorkspaceError(409, "QUICK_COLLECTION_MANAGED", "A galeria avulsa é mantida pelo ARTIFEX.")
         def apply(conn: sqlite3.Connection, project: sqlite3.Row, now: str) -> dict:
-            if payload.archived is not False:
-                require_active(project)
-            updates = _changes(payload, PROJECT_FIELDS, project, now)
-            _update(conn, "projects", project_id, updates)
-            result = revise_project(
-                conn,
-                project,
-                "project.updated",
-                project_id,
-                {
-                    "before": project_view(project),
-                    "after": project_view(require_project(conn, project_id))
-                    | {"revision": project["revision"] + 1, "updatedAt": now},
-                },
-                now,
-            )
-            return result
+            require_active(project)
+            return apply_project_patch(conn, project, payload, now)
 
         return self._mutate(project_id, "project.patch", project_id, payload, apply)
 
@@ -316,6 +316,23 @@ def project_detail(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
         ]
         for table, query in queries.items()
     }
+
+
+def apply_project_patch(
+    conn: sqlite3.Connection, project: sqlite3.Row, payload: ProjectPatch, now: str,
+    *, changes: dict | None = None,
+) -> dict:
+    identifier = project["id"]
+    updates = _changes(payload, PROJECT_FIELDS, project, now)
+    _update(conn, "projects", identifier, updates | (changes or {}))
+    return revise_project(
+        conn, project, "project.updated", identifier,
+        {
+            "before": project_view(project),
+            "after": project_view(require_project(conn, identifier))
+            | {"revision": project["revision"] + 1, "updatedAt": now},
+        }, now,
+    )
 
 
 def history_rows(

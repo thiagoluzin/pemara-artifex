@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
 import type { CinemaQuality, FrameSpan, GenerationJob, ImageProfile } from './generation'
 import { STAGE_MESSAGES, STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
+import { CopyToProject } from './ProductionActions'
 import { Feedback } from './Shared'
+import type { Asset } from './types'
 
 const NOTE_LABELS = {
   slow_motion: 'Movimento lento preservado',
@@ -12,9 +14,75 @@ const NOTE_LABELS = {
 }
 
 const AUDIO_STATUS: Record<string, string> = {
-  RUNNING: 'Gerando narração no Windows',
+  RUNNING: 'Gerando voz no Drama 3',
   VERIFYING: 'Verificando áudio e hash',
   COMPLETED: 'Narração registrada na biblioteca',
+}
+const AUDIO_ENGINES: Record<string, string> = {
+  ace_step_local: 'ACE-Step 1.5 Turbo', yue2_local: 'YuE2 local', drama3_local: 'Drama 3 local', seed_vc_local: 'Seed-VC local', windows_speech: 'Windows Speech · histórico',
+}
+const VISUAL_ENGINES: Record<string,string> = {
+  h3_base_native: 'MiniMax H3 Base', minimax_h3_video: 'H3 · Câmera fixa', fasth3_omni: 'FastH3-Omni', pika_flex: 'Pika Flex',
+  fasth3_text_video: 'FastH3 8-Step V2', minimax_h3_image: 'MiniMax H3 Image', qwen_image_21: 'Qwen-Image 2.1',
+  qwen_image_21_fix: 'Qwen-Image 2.1 + Fix', hidream_o1: 'HiDream-O1 Image',
+}
+const PRESET_LABELS = { narrador: 'Narrador', locutor: 'Locutor', grave: 'Voz grave', entusiasmado: 'Entusiasmado' }
+
+function ConvertedPreview({ sourceAssetId, previewUrl }: { sourceAssetId: string; previewUrl: string }) {
+  const source = useWorkspaceResource<Asset>(`/v1/assets/${sourceAssetId}`)
+  const video = useRef<HTMLVideoElement>(null)
+  const audio = useRef<HTMLAudioElement>(null)
+  const playingTogether = useRef(false)
+  const [together, setTogether] = useState(false)
+
+  function stop() {
+    playingTogether.current = false
+    setTogether(false)
+    audio.current?.pause()
+    if (video.current) { video.current.pause(); video.current.muted = false }
+  }
+
+  function synchronize(force = false) {
+    const picture = video.current
+    const voice = audio.current
+    if (playingTogether.current && picture && voice && (force || Math.abs(picture.currentTime - voice.currentTime) > 0.15)) {
+      voice.currentTime = picture.currentTime
+    }
+  }
+
+  async function playPreview() {
+    const picture = video.current
+    const voice = audio.current
+    if (!picture || !voice) return
+    if (together) { stop(); return }
+    playingTogether.current = true
+    setTogether(true)
+    picture.muted = true
+    synchronize(true)
+    try { await Promise.all([picture.play(), voice.play()]) } catch { stop() }
+  }
+
+  return <div className="sonus-comparison">
+    <Feedback loading={source.loading} error={source.error} onRetry={source.reload} />
+    {source.data?.previewUrl && <div>
+      <strong>Original</strong>
+      {source.data.kind === 'video'
+        ? <video ref={video} src={source.data.previewUrl} className="generation-preview" controls playsInline preload="metadata" aria-label="Vídeo original"
+          onSeeking={() => synchronize(true)} onTimeUpdate={() => synchronize()}
+          onPause={() => { if (playingTogether.current) audio.current?.pause() }}
+          onPlay={() => { if (playingTogether.current) void audio.current?.play().catch(stop) }} onEnded={stop} />
+        : <audio className="sonus-player" controls preload="metadata" src={source.data.previewUrl} aria-label="Áudio original" />}
+    </div>}
+    <div><strong>Voz convertida</strong>
+      <audio ref={audio} className="sonus-player" src={previewUrl} controls preload="metadata" aria-label="Áudio com a voz convertida"
+        onSeeking={() => { if (playingTogether.current && video.current && audio.current && Math.abs(video.current.currentTime - audio.current.currentTime) > 0.15) video.current.currentTime = audio.current.currentTime }}
+        onPause={() => { if (playingTogether.current) video.current?.pause() }}
+        onPlay={() => { if (playingTogether.current) void video.current?.play().catch(stop) }} />
+      {source.data?.kind === 'video' && <button type="button" className="workspace-button" onClick={() => void playPreview()}>
+        {together ? 'Voltar ao áudio original' : 'Ver vídeo com a nova voz'}
+      </button>}
+    </div>
+  </div>
 }
 
 function gib(mib: number) {
@@ -39,7 +107,7 @@ function CinemaReviewNotes({ review }: { review: CinemaQuality }) {
   </details>
 }
 
-export function GenerationJobCard({ job }: { job: GenerationJob }) {
+export function GenerationJobCard({ job, gallery = false }: { job: GenerationJob; gallery?: boolean }) {
   const action = useWorkspaceAction()
   const [changed, setChanged] = useState<GenerationJob>()
   const current = changed && TERMINAL_JOBS.has(changed.status) && !TERMINAL_JOBS.has(job.status) ? changed : job
@@ -47,7 +115,9 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
   const live = current.live
   const thumbnail = current.receipt
   const video = current.mediaType === 'video'
+  const music = current.intent === 'music'
   const audio = current.mediaType === 'audio'
+  const conversion = current.intent === 'voice_conversion'
   const repair = !!current.backgroundRepair
   const automatic = current.backgroundRepair?.automatic === true
   const rejection = current.rejectedAttempts?.at(-1)
@@ -58,8 +128,12 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
     : automatic && ['RUNNING', 'VERIFYING'].includes(current.status) ? 'Analisando o fundo do clipe'
     : repair && ['RUNNING', 'VERIFYING'].includes(current.status) ? 'Corrigindo o fundo na área marcada'
     : repair && current.status === 'COMPLETED' ? 'Correção pronta para conferir'
-    : video && current.status === 'VERIFYING' ? 'Verificando movimento, luz e cor'
+    : video && current.status === 'VERIFYING' ? (current.engineId === 'fasth3_text_video' ? 'Verificando formato, quadros e duração' : 'Verificando movimento, luz e cor')
     : video && current.status === 'COMPLETED' ? 'Take disponível para revisão'
+    : conversion && current.status === 'RUNNING' ? 'Trocando a voz com Seed-VC'
+    : music && current.status === 'RUNNING' ? (current.stage === 'MUSIC_COMPOSING' ? 'Qwen compondo e preparando o arranjo' : 'Gerando música no ' + AUDIO_ENGINES[current.engineId])
+    : music && current.status === 'COMPLETED' ? 'Música registrada na biblioteca'
+    : conversion && current.status === 'COMPLETED' ? 'Áudio sincronizado na biblioteca'
       : (audio ? AUDIO_STATUS[current.status] : undefined) ?? STATUS_MESSAGES[current.status] ?? current.status
   const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || audio || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
 
@@ -70,9 +144,10 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
 
   return (
     <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : audio ? 'Geração de áudio' : 'Geração de imagem'}>
+      {current.title && <h3>{current.title}</h3>}
       <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
-      {audio && <p className="item-meta">Vozes do Windows · Português do Brasil</p>}
-      {!video && !audio && <p className="item-meta">{current.engineId === 'qwen_image_21' ? 'Qwen-Image 2.1' : current.engineId === 'minimax_h3_image' ? 'MiniMax H3 Image' : current.engineId}</p>}
+      {!audio && <p className="item-meta">{VISUAL_ENGINES[current.engineId] ?? current.engineId}</p>}
+      {audio && <p className="item-meta">{AUDIO_ENGINES[current.engineId] ?? current.engineId}</p>}
       <div className="generation-meter">
         <progress aria-label="Progresso da geração" value={percent} max={100} /><strong>{percent}%</strong>
       </div>
@@ -105,31 +180,58 @@ export function GenerationJobCard({ job }: { job: GenerationJob }) {
       {thumbnail && <>
         {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl ?? undefined} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
           : audio ? <>
-            {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label="Forma de onda da narração">
+            {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label={music ? 'Forma de onda da música' : 'Forma de onda da narração'}>
               {thumbnail.audio.waveform.map((peak, index) => <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />)}
             </div>}
-            <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label="Prévia da narração" />
+            {thumbnail.audio?.sourceAssetId ? <ConvertedPreview sourceAssetId={thumbnail.audio.sourceAssetId} previewUrl={thumbnail.previewUrl} />
+              : <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label={music ? 'Prévia da música' : 'Prévia da narração'} />}
             <div className="workspace-actions">
               <a className="workspace-button" href={`#biblioteca/${current.projectId}/audio/${thumbnail.artifactId}`}>Abrir na biblioteca</a>
-              <a className="workspace-button" href={thumbnail.previewUrl} download={`Narracao-${current.jobId.slice(0, 8)}.wav`}>Baixar WAV</a>
+              <a className="workspace-button" href={thumbnail.previewUrl} download={`${music ? 'Musica' : conversion ? 'Conversao' : 'Narracao'}-${current.jobId.slice(0, 8)}.wav`}>{conversion ? 'Baixar WAV sincronizado' : 'Baixar WAV'}</a>
             </div>
           </>
-          : <a href={`#biblioteca/${current.projectId}`} className="generation-preview" aria-label="Abrir imagem na biblioteca">
+          : thumbnail.expansion ? <div>
+            <div className="mask-comparison">
+              <figure><figcaption>Original · {thumbnail.expansion.sourceWidth} × {thumbnail.expansion.sourceHeight}</figcaption><img src={'/v1/assets/' + thumbnail.expansion.sourceAssetId + '/preview'} alt="Imagem antes da expansão" /></figure>
+              <figure><figcaption>Tela expandida · {thumbnail.width} × {thumbnail.height}</figcaption><a href={thumbnail.previewUrl}><img src={thumbnail.previewUrl} alt="Abrir imagem expandida" /></a></figure>
+            </div>
+            <p className="item-meta">{thumbnail.expansion.addedPixels.toLocaleString('pt-BR')} pixels novos nas bordas.</p>
+            <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.expansion.sourceAssetId}`}>Reabrir original</a>
+          </div> : thumbnail.maskedEdit ? <div>
+            <div className="mask-comparison">
+              <figure><figcaption>Original</figcaption><img src={'/v1/assets/' + thumbnail.maskedEdit.sourceAssetId + '/preview'} alt="Imagem original" /></figure>
+              <figure><figcaption>Versão editada</figcaption><img src={thumbnail.previewUrl} alt="Resultado da edição por máscara" /></figure>
+            </div>
+            <p className="item-meta">{thumbnail.maskedEdit.changedPixels.toLocaleString('pt-BR')} pixels alterados na seleção · {thumbnail.maskedEdit.outsideChangedPixels} fora.</p>
+            <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.maskedEdit.sourceAssetId}/${thumbnail.maskedEdit.maskAssetId}`}>Reabrir máscara</a>
+          </div> : <a href={thumbnail.previewUrl} className="generation-preview" aria-label="Abrir imagem em tamanho completo">
           <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" />
         </a>}
+        {!audio && !video && <div className="workspace-actions">
+          <a className="workspace-button" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
+          <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.artifactId}`}>Usar como referência</a>
+        </div>}
         {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
+        {gallery && <CopyToProject assetId={thumbnail.artifactId} />}
+        {thumbnail.music && <details className="generation-receipt"><summary>Composição do Qwen</summary>
+          <p className="item-meta">{thumbnail.music.plan.bpm} BPM · {thumbnail.music.genre.replaceAll('_', ' ')}</p>
+          <ol>{thumbnail.music.plan.sections.map(section => <li key={section.start}>{section.name} · {section.start}–{section.end} s</li>)}</ol>
+          {thumbnail.music.lyrics && <p style={{ whiteSpace: 'pre-line' }}>{thumbnail.music.lyrics}</p>}
+        </details>}
         {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
         <details className="generation-receipt">
           <summary>Recibo de geração</summary>
           <dl className="asset-metadata">
             {!audio && <><dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd></>}
-            {thumbnail.audio && <><dt>Voz</dt><dd>{thumbnail.audio.voiceId === 'daniel' ? 'Microsoft Daniel' : 'Microsoft Maria'}</dd>
-              <dt>Formato</dt><dd>WAV PCM 16 bits · {thumbnail.audio.sampleRate.toLocaleString('pt-BR')} Hz · mono</dd></>}
+            {thumbnail.audio?.voiceId && <><dt>Voz</dt><dd>{thumbnail.audio.voiceId === 'daniel' ? 'Microsoft Daniel' : 'Microsoft Maria'}</dd></>}
+            {thumbnail.audio?.presetId && <><dt>Interpretação</dt><dd>{PRESET_LABELS[thumbnail.audio.presetId]}</dd></>}
+            {thumbnail.audio && <><dt>Formato</dt><dd>WAV PCM 16 bits · {thumbnail.audio.sampleRate.toLocaleString('pt-BR')} Hz · {thumbnail.audio.channels === 2 ? 'estéreo' : 'mono'}</dd></>}
             {thumbnail.resize === 'lanczos' && <><dt>Geração nativa</dt><dd>{thumbnail.nativeWidth} × {thumbnail.nativeHeight} · saída com Lanczos</dd></>}
             {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
             {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
-            {thumbnail.engineVersion && <><dt>{audio ? 'Build do Windows' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
+            {thumbnail.engineVersion && <><dt>{audio ? 'Versão do runtime' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
             <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
+            {thumbnail.camera && <><dt>Enquadramento final solicitado</dt><dd>Zoom central de {thumbnail.camera.targetScale.toLocaleString('pt-BR')}×</dd></>}
             {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
           </dl>
         </details>
@@ -154,22 +256,28 @@ export function ActiveGeneration({ jobId }: { jobId: string }) {
   return data ? <GenerationJobCard job={data} /> : <Feedback loading={loading} error={error} onRetry={reload} />
 }
 
-export function ProjectGenerations({ projectId, mediaType }: { projectId: string; mediaType?: GenerationJob['mediaType'] }) {
-  const { data, error, loading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType }))
+export function ProjectGenerations({ projectId, mediaType, musicOnly = false, gallery = false }: { gallery?: boolean; projectId: string; mediaType?: GenerationJob['mediaType']; musicOnly?: boolean }) {
+  const { data, error, loading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType, intent: musicOnly ? "music" : undefined }))
   useEffect(() => {
     if (!data?.items.some(({ status }) => !TERMINAL_JOBS.has(status))) return
     const timer = window.setTimeout(reload, 1500)
     return () => window.clearTimeout(timer)
   }, [data, reload])
   return <section className="workspace-panel" aria-label={mediaType === 'audio' ? 'Histórico de áudio' : 'Gerações do projeto'}>
-    {mediaType === 'audio' && <h2>Histórico de áudio</h2>}
+    {mediaType === 'audio' && <h2>{musicOnly ? 'Histórico de músicas' : 'Histórico de áudio'}</h2>}
     <Feedback loading={loading} error={error} onRetry={reload} />
-    {data && (data.items.length ? data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} />)
-      : <p className="workspace-empty">{mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
+    {data && (data.items.length ? data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} gallery={gallery} />)
+      : <p className="workspace-empty">{musicOnly ? 'As faixas geradas aqui aparecerão para você ouvir.' : mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
   </section>
 }
 
+const modeNames: Record<string, string> = {
+  text_to_video: 'Texto para vídeo', image_to_video: 'Âncora inicial', first_last_frame: 'Âncoras inicial e final',
+  reference_to_video: 'Vídeo por referência', text_to_image: 'Texto em imagem', image_edit: 'Imagem por referência',
+}
+
 interface Engine {
+  modes: string[]
   id: string
   displayName: string
   status: string
@@ -178,7 +286,7 @@ interface Engine {
   capabilities: {
     nativeResolutions: { width: number; height: number }[]
     supportsLora: boolean
-    modesInfo?: { narration?: { voices: { label: string }[] } }
+    modesInfo?: { narration?: { presets: { label: string }[] } }
   }
 }
 
@@ -198,19 +306,28 @@ const LORA_STATES = {
   unknown: 'Compatibilidade sem confirmação', unsupported_profile: 'Perfil sem suporte a LoRA', incompatible: 'Família ou revisão incompatível',
 }
 
-export function ModelsView() {
+export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean }) {
   const engines = useWorkspaceResource<{ items: Engine[] }>('/v1/engines')
   const profiles = useWorkspaceResource<{ items: Pick<ImageProfile, 'id' | 'engineId' | 'name'>[] }>('/v1/profiles')
   const [showLoras, setShowLoras] = useState(false)
   const loras = useWorkspaceResource<{ items: Lora[] }>(showLoras ? '/v1/loras' : null)
+  if (profilesOnly) return <>
+    <header className="workspace-header"><h1>Perfis dos motores</h1></header>
+    <Feedback loading={profiles.loading || engines.loading} error={profiles.error ?? engines.error} onRetry={() => { profiles.reload(); engines.reload() }} />
+    {engines.data?.items.map(engine => <section className="workspace-panel" key={engine.id}>
+      <h2>{engine.displayName}</h2>
+      <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
+      <ul>{profiles.data?.items.filter(profile => profile.engineId === engine.id).map(profile => <li key={profile.id}>{profile.name}</li>)}</ul>
+    </section>)}
+  </>
   return <>
     <header className="workspace-header"><h1>Modelos</h1><button type="button" className="workspace-button" onClick={engines.reload}>Verificar disponibilidade</button></header>
     <Feedback loading={engines.loading} error={engines.error} onRetry={engines.reload} />
     {engines.data?.items.map((engine) => <section className="workspace-panel" key={engine.id}>
       <h2>{engine.displayName}</h2>
       <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
-      {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['Narração pt-BR', ...(engine.capabilities.modesInfo?.narration?.voices.map(voice => voice.label) ?? [])].join(' · ')}</p>
-        : <p className="item-meta">{engine.mediaTypes.includes('video') ? 'Vídeo com quadro inicial e final' : 'Texto em imagem'} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
+      {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['yue2_local', 'ace_step_local'].includes(engine.id) ? 'Música instrumental e com letra' : engine.id === 'seed_vc_local' ? 'Troca de voz de gravações' : ['Narração e clonagem', ...(engine.capabilities.modesInfo?.narration?.presets.map(item => item.label) ?? [])].join(' · ')}</p>
+        : <p className="item-meta">{engine.modes.map(mode => modeNames[mode] ?? mode).join(' · ')} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
       {profiles.data?.items.filter((profile) => profile.engineId === engine.id).map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
       {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
     </section>)}

@@ -1,113 +1,93 @@
-# PEMARA ARTIFEX — DOCUMENTAÇÃO UNIFICADA
-Versão: 24/11/2026. Este arquivo agrega as instruções técnicas; scripts, schemas e imagem permanecem em arquivos separados no ZIP.
-
+# PEMARA ARTIFEX — Manual de produto e engenharia
 
 ---
 
-## ARQUIVO: `README.md`
-
-# PEMARA ARTIFEX — Kit de especificação para Inkling 2 Mini
-
-**Data-base:** 24/11/2026 · **status:** projeto NOVO, independente do Maestro · **idioma:** pt-BR.
-
-Este pacote é um **blueprint de engenharia**, com documentação, contratos e prompts graduais para o **Inkling 2 (preferencialmente Inkling 2 Mini local)** começar a desenvolver o produto. **Não é um programa pronto** e nenhum motor foi instalado, atualizado ou executado por este pacote.
-
-## Missão
-
-Criar o **PEMARA ARTIFEX**, um desktop Windows premium e local-first com três portas de entrada: **Cinema (vídeo), Imago (foto) e Sonus (áudio)**, mais **Forma (biblioteca de personagens/cenários/LoRAs)**, **Projetos (roteiro → episódio → cena → take → versão → montagem)** e **Codex (copiloto com MCP)**. Uso simples por botões; ajustes técnicos ficam em “Avançado”. A geração roda nos motores locais compatíveis via ComfyUI/worker; o app nunca promete recursos que o modelo não suporta.
-
-## Como usar — muito importante
-
-1. Descompacte em uma pasta nova, de preferência `E:\Pemara\artifex` (caminho configurável). **Não descompacte sobre `E:\Pemara\maestro`**.
-2. Abra `00_COMECE_AQUI_INKLING_2.md`.
-3. Dê ao Inkling 2 Mini o arquivo `PROMPT_MESTRE_INKLING_2.txt` e acesso somente à pasta de trabalho do ARTIFEX; leia `AGENTS.md`.
-4. O Inkling deve fazer **apenas Fase 00** antes da Fase 01. Cada fase tem um prompt em `prompts/` e critérios de aceite em `docs/12_TESTES_ACEITE.md`.
-5. `scripts/baixar_referencias.ps1` baixa os repositórios de estudo **em diretório separado**, nos commits fixados. NÃO instala dependências dos projetos nem baixa pesos.
-6. A documentação é a fonte da verdade; quando houver dúvida, o Inkling escreve uma decisão em `docs/decisoes/` e segue com uma escolha reversível.
-
-## Leitura por prioridade
-
-- `00_COMECE_AQUI_INKLING_2.md`: como começar, restrições e primeira entrega.
-- `PROMPT_MESTRE_INKLING_2.txt`: texto pronto para colar na IA local.
-- `AGENTS.md`: regras permanentes para Inkling e para revisão futura com Codex.
-- `docs/01_PRODUTO_E_ESCOPO.md`: objetivos, MVP e fora de escopo.
-- `docs/02_ARQUITETURA.md` e `docs/04_API_E_CONTRATOS.md`: interfaces e limites.
-- `docs/03_UX_E_DESIGN_SYSTEM.md`: identidade visual e telas.
-- `docs/05_DADOS_E_PROJETOS.md`: entidades, continuidade e versões.
-- `docs/06_MOTORES_PERFIS_LORAS.md`: capacidade real por modelo.
-- `docs/07_CINEMA_E_CONTINUIDADE.md`, `docs/08_SONUS_AUDIO.md`, `docs/09_CODEX_MCP.md`.
-- `docs/10_OPEN_SOURCE_REFERENCIAS.md`: IV Studio, OpenField, InvokeAI e ferramentas.
-- `docs/11_SEGURANCA_LICENCAS.md`, `docs/12_TESTES_ACEITE.md`, `docs/13_ROADMAP_E_TAREFAS.md`, `docs/14_GPU_E_OPERACAO.md`, `docs/15_MIGRACAO_MAESTRO.md`, `docs/16_COMPONENTES_E_ESTADOS_UI.md`.
-- `contracts/`: schemas JSON para orientar a API e testes.
-- `design/previa_referencia.png`: **referência aprovada** de densidade visual; corrigir conteúdo fictício e não replicar logotipos sem revisão.
-
-## Arquitetura-alvo
-
-`Tauri 2/Rust (shell Windows) → React/TypeScript (UI) → API local Python/FastAPI (domínio) → fila/jobs → adapters → ComfyUI/FFmpeg/áudio`, com **MCP ARTIFEX** acessado pelo Codex App Server. O Codex é **opcional**, jamais um gargalo para apertar “Gerar”.
-
-## Definição de pronto MVP
-
-Com modelos simulados de forma explicitamente identificada ou reais (conforme disponibilidade): criar projeto, salvar personagens/referências, exibir motores/LoRAs elegíveis, preencher pedido de foto/vídeo/áudio, enfileirar, acompanhar status, reabrir biblioteca, versionar take, montar uma timeline de vídeo+áudio e exportar um MP4 de **mídias reais de entrada** com FFmpeg. **Sem gerar arquivos falsos marcados como resultados reais.**
-
-## Notas importantes
-
-- A renderização GPU só será habilitada após `preflight`, modelo compatível, autorização e testes de integração. O H3 existente do Maestro NÃO será modificado.
-- A arte aprovada mostra azul-marinho `#12355B`, laranja neon `#FF6A00`, branco `#FFFFFF`; interface enxuta com sidebar, três módulos, projetos recentes e painel de criação contextual.
-- Inkling 2 Mini e H3 podem disputar a mesma VRAM. Não iniciar inferência simultânea sem teste de capacidade; não matar processos por PID genérico.
-- Fontes da comunidade têm licenças e dependências próprias; consulte o inventário em `references/open_source_lock.json`.
-
-
-
+Edição consolidada a partir dos capítulos canônicos. O plano de implantação está no capítulo 13 e o roteiro de aceite no capítulo 12.
 
 ---
 
-## ARQUIVO: `00_COMECE_AQUI_INKLING_2.md`
+## Fonte [README.md](README.md)
 
-# INÍCIO OBRIGATÓRIO — INKLING 2 MINI
+# PEMARA ARTIFEX
 
-Você é o **implementador local inicial** de um aplicativo NOVO: PEMARA ARTIFEX. O Codex será o segundo revisor/refinador, não a fonte de verdade da primeira versão.
+Estúdio local para Windows. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
 
-## Antes de escrever código
+**Primeira produção.** Em Imago, escolha motor, orientação e resolução. No Cinema, escolha motor, modo, âncoras, estilo e tipo de produção. O painel mostra o progresso do job e a prévia parcial quando o motor a fornece. A Galeria oferece **Adicionar a um projeto**. A cópia preserva o original.
 
-1. Leia `AGENTS.md`, `docs/01_PRODUTO_E_ESCOPO.md`, `docs/02_ARQUITETURA.md`, `docs/03_UX_E_DESIGN_SYSTEM.md` e `docs/13_ROADMAP_E_TAREFAS.md`.
-2. Verifique a pasta atual e o Git. Recuse trabalhar dentro de `maestro/`, `pemara_harness/` ou runtime ComfyUI da produção.
-3. Faça um inventário local **somente leitura**: Python, Node, Rust, FFmpeg, GPU, portas e disponibilidade do ComfyUI, salvando em `evidence/preflight.md`. Se não houver alguma ferramenta, siga com frontend/API em modo de desenvolvimento sem inventar instalação.
-4. Crie a estrutura modular proposta na Fase 00. Não implemente todo o produto de uma vez. **Faça uma etapa, execute os testes, salve um checkpoint/commit e apresente resumo.**
+**Dirigir uma cena.** Em Projetos, abra a cena em Estrutura para ver seus takes, personagens e versões. Selecione o personagem e a cena, preencha **Figurino da cena**, escolha até três imagens e clique em **Salvar ficha da cena**. O link **Abrir cena com … no Cinema** leva a direção, o figurino e as referências na ordem salva. Registre os vídeos produzidos como versões. Compare, prepare um quadro de partida, continue a ação e aprove a versão que deve entrar na montagem. A aba **Continuação e edição** reúne a timeline e a conversa contextual com o Codex.
 
-## Primeira entrega (Fase 00)
+Consulte a [matriz Maestro e ARTIFEX](docs/15_MIGRACAO_MAESTRO.md), o [plano de implantação](docs/13_ROADMAP_E_TAREFAS.md) e o [teste de produção](docs/12_TESTES_ACEITE.md).
 
-- Monorepo novo com `apps/desktop`, `apps/web`, `services/api`, `services/worker`, `services/mcp`, `packages/contracts`, `packages/ui`, `tests/`, `evidence/`.
-- Projeto Vite + React + TypeScript, com tokens da marca e tela HOME alinhada à `design/previa_referencia.png` (sem preencher a tela inteira com controles).
-- API FastAPI mínima, `GET /v1/health`, `GET /v1/capabilities`, testes unitários e CORS local restrito.
-- CLI ou scripts de start/stop dev que não tocam Maestro. Sidecar Tauri só depois de frontend/API funcionais.
-- Dados de interface demonstrativos **claramente nomeados DEMO**. Nada de status fictício "modelo online".
-- README de instalação local, logs sem segredo, comando de teste e `evidence/fase_00.md` com o que passou/falhou.
+## Desenvolvimento no Windows
 
-## Trabalho em sessões curtas
+Use PowerShell 7, Node/npm e Python 3.11+. Para preparar uma instalação local, `npm --prefix apps/web ci` instala as dependências do frontend e `python -m pip install -r services/api/requirements-dev.txt` prepara a API e os testes. Os testes de navegador usam o Microsoft Edge já instalado.
 
-Depois da Fase 00, use `prompts/FASE_01_HOME.md`, depois `FASE_02_DADOS_API.md` etc. Se o contexto ficar grande, peça/abra somente documentos da fase. Escreva sempre `evidence/progresso.md` com arquivos alterados, testes, pendências e próximo passo.
+```powershell
+.\scripts\dev_start.ps1
+```
 
-## Regras de bloqueio
+A conversa pode ser ativada pelo host com `.\scripts\dev_start.ps1 -EnableCodex`. A API usa a sessão ChatGPT do Codex instalado. Cada clique em **Enviar ao Codex** pode consumir a cota da conta. O painel mostra a conexão do Codex e a disponibilidade dos motores em campos distintos.
 
-- Sem downloads de pesos, setup de runtimes, atualizações do ComfyUI ou instalação de projetos de referência sem solicitação explícita.
-- Sem usar modelos pagos, credenciais reais, cloud, túneis ou tokens em frontend.
-- Sem excluir/renomear arquivos de produção. Sem tocar no histórico real do Maestro.
-- Sem colocar ferramentas MCP que aceitem shell arbitrário, paths arbitrários ou upload sem limites.
-- Sem prometer clones de voz, cenas e extensões de vídeo quando motor não estiver pronto.
+Para gerar, use o iniciador do ComfyUI dedicado na porta `8196` e passe a raiz ao ARTIFEX com `.\scripts\dev_start.ps1 -EnableCodex -ComfyRoot '<raiz do ComfyUI do ARTIFEX>'`. O worker usa a mesma raiz de dados da API. O catálogo verifica a instalação dedicada antes de oferecer o perfil H3 Image de 2560 × 1440.
 
+Acrescente `-EnableCinema` para iniciar o H3 de vídeo na porta `8197` com as dependências H3 qualificadas da mesma raiz. A opção `-ComfyVideoPort` permite usar outra porta dedicada. A fila local admite uma geração por vez conforme o estado da GPU e das instâncias do ARTIFEX.
 
+Os dados ficam em `storage/data` por padrão. Use `-DataRoot` ao iniciar para escolher uma raiz separada. A aplicação cria seu próprio `artifex.sqlite` e grava as mídias e os backups dentro da raiz. A importação de áudio e vídeo usa FFmpeg e ffprobe instalados no `PATH`.
 
+A Home usa `http://127.0.0.1:5173` e a API usa `http://127.0.0.1:8000`. Caso essas portas estejam ocupadas, passe outro par, por exemplo `-ApiPort 8016 -WebPort 5178`. O script verifica os serviços antes de anunciar que a sessão está pronta. Os logs ficam em `storage/dev/`.
+
+Para encerrar a sessão gerenciada, execute `.\scripts\dev_stop.ps1`. O script confere a identidade de cada processo registrado no início da sessão. Reinicie a sessão para recarregar código Python. O frontend atualiza durante o desenvolvimento.
+
+## Verificação
+
+```powershell
+npm run lint
+npm run typecheck
+npm run build
+npm test
+python -m ruff check services/api tests
+python scripts/validar_blueprint.py
+python scripts/consolidar_documentacao.py --check
+```
+
+Com a sessão de desenvolvimento ativa, use as portas efetivas ao executar os testes da Home.
+
+```powershell
+$env:ARTIFEX_HOME_TEST_PORT = '5173'
+npm run test:home
+```
+
+Com a sessão habilitada e autenticada, defina `ARTIFEX_EXPECT_CODEX=1` para exigir prontidão do App Server no teste da Home. Os testes de envio e cancelamento usam fixtures locais.
+
+`npm run test:workspace` executa a jornada de criação, edição, upload e backup no Edge. Defina `ARTIFEX_WORKSPACE_TEST_PORT` com a porta da sessão iniciada com `-DataRoot` em uma raiz isolada para os registros de teste.
+
+## Documentação
+
+- [Produto e escopo](docs/01_PRODUTO_E_ESCOPO.md)
+- [Arquitetura](docs/02_ARQUITETURA.md)
+- [Experiência e design](docs/03_UX_E_DESIGN_SYSTEM.md)
+- [Codex, MCP e ComfyUI](docs/09_CODEX_MCP.md)
+- [Testes de aceite](docs/12_TESTES_ACEITE.md)
+- [Integrações da comunidade e montagem de exemplo](evidence/comunidade_integrada.md)
+- [Progresso e evidências](evidence/progresso.md)
+- [Documentação unificada](DOCUMENTACAO_UNIFICADA.md)
+
+`docs/`, `contracts/` e `AGENTS.md` documentam o fluxo vigente. O kit original e seus checksums registram a especificação recebida.
 
 ---
 
-## ARQUIVO: `AGENTS.md`
+## Fonte [AGENTS.md](AGENTS.md)
 
-# Instruções permanentes para agentes locais (Inkling 2) e Codex
+# Instruções permanentes de engenharia do ARTIFEX
+
+## Pedidos ao Codex e continuação de filmes — ordem do proprietário, 2026-11-24
+
+Todo pedido em linguagem natural de criação, continuação e edição no ARTIFEX chega ao Codex via App Server. O Codex coordena as ferramentas do ARTIFEX via MCP e encaminha a geração qualificada ao ComfyUI pelo domínio e worker. A aba **Continuação e edição** leva ao Codex o contexto do projeto, da montagem e das mídias selecionadas. O Codex executa o pedido no projeto em revisões recuperáveis e usa o ComfyUI quando a continuação precisa de material novo. O app controla as autorizações para operações com impacto e lê o estado dos jobs e da timeline no backend. Esta ordem atualiza os trechos anteriores que tratavam o Codex como opcional nos pedidos. A integração e os limites estão em `docs/09_CODEX_MCP.md`.
 
 1. **Identidade e escopo:** ARTIFEX = produto NOVO. Não criar “Maestro 5.0”. Só reusar componentes legados via adapters auditados, em runtime isolado.
 2. **Usuário primeiro:** modo Simples sempre padrão, controle Avançado recolhido; o botão deve fazer algo real ou estar claramente desativado.
 3. **Fonte da verdade:** `docs/`, `contracts/`, `references/open_source_lock.json`; contratos e evidências antes de integrar código de terceiros.
-4. **Pilares:** Cinema, Imago, Sonus, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
+4. **Pilares:** Cinema, Imago, Sonus, Musica, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
 5. **Autoridade:** usuário aprova despesas, downloads, publicação, exclusão, clonagem de voz, alterações destrutivas e render de alta VRAM; Codex só propõe/solicita por API autorizada.
 6. **Arquitetura:** shell Tauri/Rust apenas nativo; UI React/TS; API FastAPI; worker independente; modelo/ComfyUI separado; MCP não implementa operações privilegiadas sozinho.
 7. **Não mentir:** status da geração vem de jobs; readiness vem do runtime; não usar tempos/resoluções de exemplo como capacidade real.
@@ -124,22 +104,19 @@ Depois da Fase 00, use `prompts/FASE_01_HOME.md`, depois `FASE_02_DADOS_API.md` 
 
 - Typecheck/lint/format adequados; testes de API e UX; mensagens de erro úteis; contratos atualizados; sem segredo; nenhum caminho hardcoded com dados pessoais; suporte Windows; reversão sem perda.
 
-## Quando chegar a vez do Codex
+## Responsabilidade de engenharia
 
-Codex recebe o projeto, `docs/`, `contracts/` e `evidence/`. Audita diff, valida arquitetura, segurança e testes; corrige de forma incremental. Não reescrever o MVP nem substituir biblioteca por capricho. O protocolo correto é **Codex App Server** + MCP do ARTIFEX; não depender de um servidor Codex-MCP removido de versões atuais.
-
-
-
+Codex implementa, consolida e testa na sessão principal. O usuário dirige o produto e aprova as produções. O protocolo é Codex App Server + MCP ARTIFEX. O planejamento vigente está em `docs/13_ROADMAP_E_TAREFAS.md`.
 
 ---
 
-## ARQUIVO: `docs/01_PRODUTO_E_ESCOPO.md`
+## Fonte [docs/01_PRODUTO_E_ESCOPO.md](docs/01_PRODUTO_E_ESCOPO.md)
 
 # 01 — Visão de produto, UX e escopo
 
 ## Proposta
 
-PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas que **não precisam aprender IA técnica**. O cliente escolhe “vídeo”, “foto” ou “áudio”; escolhe estilo, qualidade, formato, duração e motor (Auto ou explícito); insere prompt e referências; gera e salva dentro de um projeto. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
+PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário descreve em suas palavras o vídeo, a imagem ou o áudio que quer criar. O Codex recebe o pedido com o contexto do projeto e coordena as ferramentas que produzem e salvam o resultado. Cinema, Imago, Sonus e Musica têm telas próprias. Parâmetros técnicos ficam em **Avançado**. Qualquer resultado pode se tornar referência, take, personagem, elemento de timeline ou versão derivada.
 
 ## Público
 
@@ -149,24 +126,24 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 
 ## Navegação principal
 
-- **Início:** três caminhos Cinema, Imago, Sonus; últimos projetos; painel Nova criação contextual.
-- **Projetos:** busca, abrir, duplicar, arquivar; dentro: episódios, cenas, takes, personagens, mídia, montagem.
+- **Início:** Cinema, Imago, Sonus e Musica, conversa recolhida e projetos recentes. A Galeria avulsa guarda criações feitas sem projeto.
+- **Projetos:** busca, abrir, duplicar e arquivar. Cada projeto reúne episódios, cenas, takes, personagens, mídia, montagem e a aba **Continuação e edição**.
 - **Biblioteca:** imagens, vídeos, músicas, áudios, referências, versões, filtros, tags, proveniência.
 - **Modelos:** instalado/compatível/offline, família, capacidades e espaço; instalação só com permissão.
 - **Perfis:** estilo visual, cinematografia, movimento, identidade, acabamento, LoRAs.
 - **Recursos:** filas, GPU, histórico técnico, suporte e diagnóstico; sem métricas invadindo a Home.
-- **Codex:** painel/chat opcional lateral ou por atalho, com contexto do projeto/take.
+- **Codex:** conversa na Home e na aba Continuação e edição, com contexto de projeto, cena, take ou montagem.
 
 ## Funcionalidades do MVP 1 (obrigatórias)
 
 1. Criar/abrir/renomear projeto e preservar estado no disco.
-2. Nova criação por três caminhos com parâmetros claros e validação por capacidades.
+2. Nova criação pelos quatro módulos com parâmetros claros e validação por capacidades.
 3. Biblioteca de assets e referências com thumbnails, hash, versões, tags e origem.
 4. Um adaptador ComfyUI (sem modificar runtime) para geração de imagem e/ou vídeo quando qualificado; simulação só em fixture de teste, explicitamente marcada.
 5. Som: pelo menos um adaptador de transcrição/voz ou efeito local após qualificação; placeholder sem ação falsa antes disso.
 6. Visualizador, comparação lado a lado, aprovar/rejeitar, enviar mídia à timeline.
 7. Timeline com vídeo/voz/música/SFX e exportação confiável via FFmpeg, começando simples.
-8. MCP mínimo com ferramentas seguras list/read, e criação de propostas; Codex opcional.
+8. Encaminhar pedidos em linguagem natural ao Codex via App Server. Usar MCP ARTIFEX para consultar contexto, preparar geração e executar edições autorizadas em revisões da timeline.
 9. Catálogo de perfis e LoRAs com compatibilidade baseada em dados, não em heurística apenas nominal.
 10. Modo Simples/Avançado e estados honestos (indisponível, instalável, bloqueado, pronto).
 
@@ -181,18 +158,15 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 
 ## Objetivos de aceitação
 
-- Usuário inicia nova criação em até três decisões principais após escolher módulo.
+- Usuário inicia nova criação descrevendo o pedido em um único campo. O Codex solicita dados adicionais quando forem necessários para executar.
 - Abre um projeto e encontra os mesmos takes e configurações ao reiniciar.
 - Tarefas com falha mostram erro/como corrigir; não retornam "sucesso" com vídeo inexistente.
 - Alterações não destrutivas mantêm original.
 - Qualidade e durações são apenas ofertas quando suportadas por engine e orçamento da GPU.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/02_ARQUITETURA.md`
+## Fonte [docs/02_ARQUITETURA.md](docs/02_ARQUITETURA.md)
 
 # 02 — Arquitetura de referência
 
@@ -203,7 +177,7 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first para pessoas
 - **Domínio/API local:** Python 3.11+ (compatibilidade a confirmar) e FastAPI/Pydantic v2; workers sem UI; serviços não devem crescer em único arquivo enorme.
 - **Persistência:** SQLite WAL e transações, migrações versionadas; arquivos de mídia fora do banco; referências SHA-256.
 - **Execução:** jobs persistentes, journal, fila, leases GPU, cancelamento cooperativo; ComfyUI só em loopback, vídeo via FFmpeg/NVENC.
-- **Chat/IA assistente:** serviço MCP ARTIFEX (recursos e ferramentas validados) + Codex App Server local, login separado e controles de aprovação. O produto funciona sem Codex.
+- **Pedidos e edição conversacional:** Codex App Server local recebe as conversas do ARTIFEX. O Codex usa o MCP ARTIFEX para consultar contexto e executar ações tipadas pela API. A disponibilidade do Codex, o estado dos jobs e a disponibilidade dos motores têm estados próprios.
 - **Runtimes:** ComfyUI instalado pode ser referenciado inicialmente como externo. Nunca alterar o runtime antigo nem mover pesos. Atualizações em runtime DEV isolado.
 
 ## C4 simplificado
@@ -218,7 +192,7 @@ Usuario Windows
          │     ├─ Job Queue + GPU Admission
          │     ├─ Image/Video/Audio Engine Adapters
          │     └─ Timeline/FFmpeg Export Worker
-         └─ Assistant Bridge (Codex App Server) <---> MCP ARTIFEX --> API autorizada
+         └─ Nova criação / Continuação e edição -> Codex App Server -> MCP ARTIFEX -> API autorizada
 
 ARTIFEX Worker -> ComfyUI/Comfy API proxy (loopback) -> GPU/Modelos
 ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
@@ -228,6 +202,7 @@ ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
 
 - A UI **não fala com ComfyUI diretamente** e nunca conhece tokens locais.
 - O Codex **não grava arquivos de mídia nem decide permissões**; solicita ações tipadas ao mesmo domínio que a UI usa.
+- Ajustes de montagem executados pelo domínio criam revisões recuperáveis. A conversa leva os IDs do projeto e da seleção e a revisão atual da montagem.
 - Os adapters **não são donos do projeto**; recebem `GenerationRequest`, entregam `ArtifactReceipt` e erros padronizados.
 - O worker **nunca interpreta prompt livre como comando de sistema**.
 - `capabilities` é gerado pelo runtime detectado + configurações verificadas + status dos modelos, não por texto promocional.
@@ -264,24 +239,21 @@ storage/             # dados dev não versionados
 
 ## Iniciar sem Rust?
 
-Na Fase 00, construa frontend web local e API; após ficarem estáveis, encapsule com Tauri. Isso reduz atrito do Inkling e não muda o compromisso de um aplicativo desktop final.
+Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. O empacotamento Tauri para Windows permanece no roteiro de distribuição. O worker e os dados do ARTIFEX têm ciclo de vida próprio.
 
 ## Organização recomendada do API
 
 `api/routes/{projects,assets,jobs,engines,profiles,characters,timeline,audio,agent}.py`, `domain/{models,errors,services}`, `adapters/{comfy,ffmpeg,audio}`, `persistence/{db,migrations,repositories}`. Separar domínio de HTTP e de runtime.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/03_UX_E_DESIGN_SYSTEM.md`
+## Fonte [docs/03_UX_E_DESIGN_SYSTEM.md](docs/03_UX_E_DESIGN_SYSTEM.md)
 
 # 03 — UX, identidade visual e telas
 
 ## Direção de arte aprovada
 
-**Azul-marinho, laranja neon e branco**. A segunda prévia foi aprovada como direção mais limpa. A referência é `design/previa_referencia.png`: barra superior estreita, sidebar curta, hero amplo mas não gigantesco, três cartões (Cinema, Imago, Sonus), três projetos recentes e painel contextual Nova criação à direita. Não incluir faixa de paleta, cinco banners ou estatísticas falsas na Home.
+**Azul-marinho, laranja neon e branco.** A segunda prévia do pacote fornece a direção visual. A composição atual prioriza quatro entradas na Home, conversa recolhida e projetos recentes.
 
 ### Tokens normativos
 
@@ -304,32 +276,32 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 - Barra superior com ARTIFEX à esquerda, campo buscar e menus de ajuda/perfil à direita.
 - Sidebar de ~220–250 px com Início, Projetos, Biblioteca, Modelos, Perfis, Recursos. Sem números, sem 15 itens.
 - Área hero discreta com mensagem curta. Evitar textão e imagem com marca de personagem de terceiros; usar mídia licenciada/original.
-- Trio de cartões Cinema, Imago, Sonus com imagem representativa opcional e CTA acessível.
+- Quatro cartões com ações distintas: Cinema, Imago, Sonus e Musica.
 - Abaixo: Projetos recentes (miniaturas clicáveis, nome, categoria, data, número real de cenas). Estado vazio com ação “Criar projeto”.
-- Painel Nova criação à direita em desktop; contexto muda conforme seleção de Cinema/Imago/Sonus; campos básicos visíveis, avançados sob acordeão.
+- Cada cartão abre a ferramenta escolhida. A conversa geral fica em **Conversar com o Codex**. Em criações avulsas, a galeria é o destino inicial.
 - Status GPU/fila discreto em Recursos; não abrir painel de métricas ao iniciar.
 
 ## Caminho iniciante: vídeo
 
-**Vídeo → Prompt → Estilo (Realismo/Anime/CGI/Videogame/Cartoon/Quadrinhos) → Duração → Formato → Qualidade → Motor Auto ou específico → Referências opcionais → Gerar.**
+**Cinema → motor e modo → referências → Gerar vídeo.** O Codex usa as referências escolhidas e consulta a capacidade do motor.
 
 Campos: `styleProfileId`, `durationSeconds`, `aspectRatio`, `qualityTier`, `engineId`, `referenceAssetIds`, `projectId`. Mostrar duração máxima por take, diferença entre duração total da sequência e capacidade nativa; 30/60 s pode exigir múltiplos takes. Não oferecer opção impossível sem explicação.
 
 ## Caminho iniciante: foto
 
-**Foto → Prompt → Formato → Qualidade → Estilo → Motor → Gerar**. Na área de resultado: variar, usar como personagem/cenário, editar com máscara, ampliar, salvar no projeto, comparar original.
+**Imago → gerador, perfil, orientação e resolução → Gerar imagem.** Na área de resultado, o usuário pode comparar com a fonte e reutilizar a imagem como referência de personagem ou cenário.
 
 ## Caminho iniciante: áudio
 
-**Áudio → Música / Narração / Converter voz / Clonar voz / SFX / Sonorizar vídeo → campos relevantes → Gerar**. Presets de idioma, instrumental/vocal, letra, duração, emoção. Solicitar consentimento afirmativo para amostra de voz real de terceiro.
+Em **Musica**, escolha motor, perfil e vocal ou instrumental. Em **Sonus**, escolha narração ou conversão de voz. A autorização para usar a referência acompanha o pedido.
 
 ## Tela projeto
 
 - Header: nome, tipo, formato, status, botão Nova cena/take.
-- Abas: Visão, Episódios/Cenas, Personagens e locais, Biblioteca, Montagem, Histórico.
+- As abas do projeto são Estrutura, Cinema, Continuação e edição, Gerações e Histórico e backup. A mídia do projeto abre na Biblioteca.
 - Scene board: cartões com ordem, estado, referência, duração, previews e variantes por take.
 - Viewer: fonte, vídeo, play/pause, scrub, marcação com frame/timecode, comparar 2–4 versões, aprovar/rejeitar (motivo), pedir correção ao Codex.
-- Timeline em página específica, não na Home; faixas: vídeo, diálogos/vozes, música, SFX. Arrastar cortes e exportar MP4.
+- Em **Continuação e edição**, conversa e timeline compartilham o projeto aberto, a versão de montagem e a seleção atual. Pedidos de edição aplicados criam outra revisão para prévia. As faixas de vídeo, voz, música e efeitos também têm controles manuais.
 
 ## Elementos de acessibilidade
 
@@ -345,14 +317,20 @@ Dashboards de sensores no home, cinco versões da mesma ação, paleta decorativ
 
 Capturas verificáveis em 1440x900 e 390x844, vídeo/foto/áudio alternando o painel, criação sem modelo pronto mostra estado indisponível honesto, layout sem scroll horizontal e aprovação visual baseada na imagem de referência.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/04_API_E_CONTRATOS.md`
+## Fonte [docs/04_API_E_CONTRATOS.md](docs/04_API_E_CONTRATOS.md)
 
 # 04 — API REST v1 e contratos tipados
+
+## Mídia da galeria e quadro de partida
+
+| Ação | Requisição JSON local | Resposta |
+| --- | --- | --- |
+| Copiar criação avulsa | `POST /v1/assets/{id}/copy-to-project` com `projectId` e `requestId` | 201 e Asset do destino. O original conserva ID e SHA-256. |
+| Preparar âncora | `POST /v1/assets/{id}/frames` com `frame` inteiro a partir de zero e `requestId` | 201 e Asset PNG no projeto do vídeo. O índice se refere ao quadro decodificado. |
+
+Repetir a mesma operação com o mesmo requestId recupera o recibo. Ao preparar ou copiar conteúdo idêntico, a derivação reutiliza o asset no destino e registra a origem adicional quando necessário. O upload comum mantém seu retorno de duplicidade. Um índice fora da duração retorna 422. O host autentica as duas operações e limita o corpo JSON.
 
 ## API local (primeiro MVP)
 
@@ -362,30 +340,60 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 |---|---|---|---|
 | GET | `/v1/health` | API está respondendo | NÃO declarar motor pronto |
 | GET | `/v1/capabilities` | Capacidades verificadas da instalação | Inclui `checkedAt`, `status`, `reasons` |
+| POST | `/v1/codex/turns` | Iniciar pedido em texto | Responde 202 com o estado do pedido e protege repetição pelo `requestId` |
+| GET | `/v1/codex/turns/{conversationId}/{requestId}` | Ler estado e texto incremental | Exige os dois identificadores da conversa |
+| POST | `/v1/codex/turns/{conversationId}/{requestId}/cancel` | Solicitar cancelamento | Só altera o pedido identificado. O resultado final vem do App Server |
 | GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
 | GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
 | GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
+| GET | `/v1/music` | Opções do Musica | `engines` informa disponibilidade e durações, `genres` lista os perfis e `collectionId` identifica a Galeria avulsa usada em `audioGeneration.projectId` |
 | GET | `/v1/loras?engineId={id}` | LoRAs compatíveis | Família detectada, metadados, licença, status |
 | POST | `/v1/projects` | Criar projeto | Nome + tipo + metadados; idempotência |
 | GET | `/v1/projects` | Paginar projetos | Ordenação estável |
 | GET | `/v1/projects/{id}` | Detalhes | Episódios/takes e resumos, sem paths brutos |
-| PATCH | `/v1/projects/{id}` | Editar com controle de versão | `expectedRevision` obrigatório |
+| PATCH | `/v1/projects/{id}` | Editar, arquivar no G: ou restaurar | `expectedRevision` obrigatório |
+| POST | `/v1/projects/{id}/delete` | Apagar o projeto e os dados que pertencem a ele | `expectedRevision` e `confirmName` correspondem ao projeto atual |
 | POST | `/v1/projects/{id}/episodes` | Criar episódio | Ordenação, referência a projeto |
+| PATCH | `/v1/projects/{id}/episodes/{episodeId}` | Editar, reordenar ou arquivar episódio | `expectedRevision` do projeto |
 | POST | `/v1/projects/{id}/scenes` | Criar cena | Estado canônico e descrição |
-| POST | `/v1/projects/{id}/scenes/{id}/takes` | Criar take planejado | Perfil, motor elegível, parâmetros versionados |
+| PATCH | `/v1/projects/{id}/scenes/{sceneId}` | Editar, reordenar ou arquivar cena | `expectedRevision` do projeto |
+| POST | `/v1/projects/{id}/scenes/{sceneId}/takes` | Criar take planejado | Direção, ordem e vínculo com a cena |
+| PATCH | `/v1/projects/{id}/takes/{takeId}` | Editar, reordenar ou arquivar take | `expectedRevision` do projeto |
+| GET | `/v1/projects/{id}/history` | Ler revisões e alterações | Valores anteriores e novos |
+| POST | `/v1/projects/{id}/backups` | Criar cópia local verificada | `expectedRevision`, originais e SHA-256 |
+| GET | `/v1/projects/{id}/backups/{backupId}/manifest` | Baixar o manifesto da cópia | Vínculo com o projeto e a revisão |
 | POST | `/v1/assets` | Registrar upload | streaming com limites, MIME real e SHA-256 |
+| GET | `/v1/assets` | Listar biblioteca | Filtros de projeto e tipo, cursor |
 | GET | `/v1/assets/{id}` | Metadados e proveniência | Sem diretório absoluto |
 | GET | `/v1/assets/{id}/preview` | Preview autorizado | Range/Cache seguros |
-| POST | `/v1/generations` | Criar job | requestId, engineId ou auto, payload schema |
+| GET | `/v1/assets/{id}/thumbnail` | Miniatura para imagem ou vídeo | WebP gerado na importação |
+| POST | `/v1/codex/turns` com `generation` | Autorizar uma imagem no turno Imago | Projeto, perfil e autorização única do usuário |
+| GET | `/v1/generations?projectId={id}` | Listar gerações do projeto | Estados da fila e recibos |
 | GET | `/v1/generations/{id}` | Estado do job | estados, progresso, ETA só se medido |
 | POST | `/v1/generations/{id}/cancel` | Cancelamento cooperativo | Só job pertencente ao app/owner |
-| POST | `/v1/takes/{id}/versions/{id}/reviews` | Aprovar/rejeitar | revisão explícita, motivo e histórico |
-| POST | `/v1/timelines` | Criar projeto de edição | versão e tracks |
-| PATCH | `/v1/timelines/{id}` | Aplicar edição não destrutiva | expectedRevision |
-| POST | `/v1/exports` | Render/encoder de media existente | ffprobe do resultado e hash |
-| GET | `/v1/exports/{id}` | Progresso/export | estado verificável |
+| GET | `/v1/projects/{id}/cinema` | Personagens, referências, versões e marcadores | escopo do projeto |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions` | Registrar versão | mídia e recibo vinculados ao projeto |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions/{versionId}/review` | Aprovar ou rejeitar | SHA-256 exato, motivo e histórico |
+| POST | `/v1/projects/{id}/cinema/takes/{takeId}/versions/{versionId}/markers` | Marcar quadro | índice do quadro e SHA-256 |
+| GET | `/v1/projects/{id}/timeline?revision=N` | Consultar montagem atual ou histórica | ordem dos clipes e mídias originais |
+| POST | `/v1/projects/{id}/timeline` | Criar montagem a 24 fps | tamanho e quatro faixas persistidas |
+| PATCH | `/v1/projects/{id}/timeline` | Aplicar operações de edição | `expectedRevision` e `requestId` |
+| POST | `/v1/projects/{id}/timeline/restore` | Criar revisão a partir de uma anterior | histórico preservado |
+| POST | `/v1/projects/{id}/timeline/exports` | Enfileirar exportação de revisão | `revision` e `contentKind` obrigatórios |
+| GET | `/v1/projects/{id}/timeline/exports` | Estado de exportação e recibo | SHA-256, FPS, dimensões e duração |
+| GET | `/v1/projects/{id}/timeline/exports/{exportId}/media` | Prévia ou download do MP4 | arquivo local após conclusão |
 | POST | `/v1/agent/proposals` | Registrar proposta de agente | Nunca executar por default |
 | POST | `/v1/agent/proposals/{id}/approve` | Aprovar por usuário | ação confirmada |
+
+## Projetos e biblioteca na Fase 02
+
+O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
+
+Em `PATCH /v1/projects/{id}`, `archived: true` grava e verifica o pacote do projeto antes de remover os arquivos ativos. `archived: false` valida o pacote e restaura os arquivos. `archivedOnDisk` sinaliza que o projeto está no G:. `storageOperation` indica uma operação iniciada que ainda pode ser concluída. A exclusão exige o nome exato e retorna `{ "projectId": "…", "deleted": true }`. Gerações e exportações em andamento bloqueiam as operações de armazenamento com `PROJECT_WORK_ACTIVE`.
+
+Listas de projetos e mídia usam `limit` e `cursor`. O histórico usa `beforeRevision`. O detalhe do projeto contém `project`, `episodes`, `scenes` e `takes`. A biblioteca entrega [metadados públicos do asset](contracts/asset.schema.json), incluindo `previewUrl` e `thumbnailUrl` quando disponíveis.
+
+O upload envia o arquivo binário no corpo de `POST /v1/assets` com `projectId`, `requestId` e `filename` na query. O `Content-Type` pode declarar o tipo ou usar `application/octet-stream`. A API verifica extensão, assinatura e leitura da mídia. O limite é 256 MiB por arquivo e 20 GiB de originais por projeto. PNG, JPEG e WebP estáticos têm limite de 40 megapixels. A prévia de vídeo aceita MP4 H.264 e a de áudio aceita WAV e MP3. A duplicação de SHA-256 no mesmo projeto retorna `ASSET_DUPLICATE`.
 
 ## Dados mínimos do `POST /v1/generations`
 
@@ -410,17 +418,38 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 
 **Observação:** exemplo de payload, não confirmação de disponibilidade de nenhum motor. O esquema completo encontra-se em `contracts/generation-request.schema.json`.
 
+Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason: CODEX_SESSION_READY` quando a ponte ativada confirma a conta ChatGPT no App Server. Um código de indisponibilidade descreve falhas de configuração, instalação, conexão ou login. `generation` reporta `ADAPTERS_NOT_CONFIGURED`. `engines` lista candidatos com `status: unknown` enquanto o ARTIFEX aguarda qualificação. `engineCount` conta os candidatos listados.
+
+## Pedidos em texto ao Codex
+
+`POST /v1/codex/turns` recebe `conversationId` e `requestId` como UUIDs v4, `module` com `cinema`, `imago`, `sonus` ou `music`, e `prompt` de até 24 mil caracteres. `previousRequestId` é opcional. `preferences` aceita `durationSeconds` para vídeo e áudio, `format` para a proporção de vídeo ou imagem e `style` para qualquer módulo. O OpenAPI documenta os campos e a API valida o tamanho do corpo antes de interpretar o JSON.
+
+### Sonus
+
+- `GET /v1/sonus` informa a disponibilidade dos motores, os perfis de interpretação e o estado da separação de fundo. `GET /v1/engines?mediaType=audio` consulta os motores e `GET /v1/generations?projectId={id}&mediaType=audio` filtra o histórico do projeto.
+- Para texto para voz em `module=sonus`, `audioGeneration` recebe `projectId`, `profileId=sonus_drama3_ptbr_v1`, `presetId`, `text`, `title` e `userApproval=true`. O campo opcional `voiceProfileId` seleciona uma referência de clonagem autorizada. O recibo registra a interpretação, as amostras e a forma de onda.
+- Para troca de voz, `audioGeneration` recebe `projectId`, `profileId=sonus_seed_vc_v1`, `sourceAssetId`, `audioTrack`, `voiceProfileId`, `preserveBackground`, `title` e `userApproval=true`. `GET /v1/projects/{id}/sonus/conversion-source/{assetId}` informa as faixas presentes, a duração e a origem temporal do ativo.
+- `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe `requestId`, `sourceAssetId` do mesmo projeto, `ownerReference=self` e `consent=true`. Para `clone`, informe `label` e `transcript`. `allowConversion=true` amplia o consentimento à troca de voz quando a gravação tem até 30 segundos. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
+
+O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
+
+Para Imago, `generation` fixa destino, perfil, motor, modo e referências autorizadas. A criação avulsa usa o ID interno da galeria. A ponte vincula o requestId ao turno e devolve o jobId quando a fila o recebe.
+
 ## Máquina de estados de geração
 
 `DRAFT → VALIDATING → QUEUED → WAITING_FOR_RESOURCES → RUNNING → VERIFYING → COMPLETED`.
 
 Estados terminais alternativos: `FAILED`, `CANCELED`; `INTERRUPTED` exige reconciliação. Se um processo cai, não reenviar automaticamente um job incerto sem checar recibo no runtime. `PREPARED` pode existir internamente, mas não precisa ser exibido no modo simples.
 
+Na integração do controle de Cinema, o job passa por `VERIFYING` após cada geração e associa o relatório ao hash do candidato. A nova tentativa usa o pedido original, o hash recusado e o número da tentativa como chave de deduplicação. O adaptador grava o pedido de correção antes de consultar ou enviar outro job ao runtime. Um pedido pendente usa o estado observado da fila. Uma revisão esgotada retorna `FAILED` com a causa técnica. Só `review_ready` registra o MP4 composto em `artifactIds` e avança o job para `COMPLETED`. [Regras de revisão do plano](docs/07_CINEMA_E_CONTINUIDADE.md#controle-automático-antes-da-prévia)
+
 ## `ArtifactReceipt` obrigatório após saída
 
 `artifactId`, `jobId`, `kind`, `sha256`, `bytes`, `mime`, `durationSeconds` se vídeo/áudio, `width`, `height`, `fps` se vídeo/imagem, `engineId`, `engineVersion`, `workflowHash`, `modelIdentifiers`, `loraVersions`, `seed`, `createdAt`, `sourceAssetIds`, `localRelativePath`, `humanReviewStatus`.
 
 Se `ffprobe` ou abertura/decodificação falhar, o job falha; não mostrar mídia corrompida como concluída.
+
+No primeiro fluxo, `GET /v1/generations/{id}` expõe o recibo com SHA-256, dimensões nativas, seed, hash do grafo executado, modelos, versão do ComfyUI e `humanReviewStatus: PENDING`. O arquivo PNG é conferido no Pillow e registrado na Biblioteca do projeto. O cancelamento remoto usa o identificador e a propriedade confirmada do prompt.
 
 ## Erro público padrão
 
@@ -447,14 +476,37 @@ Não retornar stacktrace, token, caminhos completos, hostname ou metadados inter
 - `Auto` decide pelo catálogo qualificado, não pelo prompt do agente; resposta de preview informa seleção justificada.
 - Ao iniciar job, responder 202 + `jobId`, não esperar render síncrono no request.
 
+## Imago — edição por máscara
 
+Na sessão local, GET /v1/assets/{sourceId}/masks lista as seleções daquela imagem. POST no mesmo endereço recebe um PNG com transparência e requestId na query. As dimensões correspondem ao original após a orientação EXIF. O alfa zero protege o pixel e a opacidade parcial controla a mistura nas bordas. Cada seleção distinta recebe um ativo imutável no destino da fonte. Repetir o salvamento dos mesmos pixels recupera o ativo existente.
 
+O pedido autenticado do Codex em imageMode=mask vincula uma referência e maskAssetId. O worker envia ao motor de referência uma janela ao redor da seleção, com contexto e proporção ajustados ao perfil. Na volta desfaz o ajuste, aplica o alfa da máscara e registra o PNG nas dimensões da fonte. O recibo maskedEdit identifica a referência, a máscara, as dimensões finais e as contagens de pixels alterados dentro e fora dela. A saída reutilizável é de oito bits por canal. A versão salva e o original podem ser comparados na geração. Reabrir máscara recupera a seleção exata daquele recibo.
+
+## Imago — expansão de bordas
+
+O painel consulta `imageEngines[].supportsExpansion` em `GET /v1/capabilities`. O pedido ao Codex usa `imageMode=expand`, `intent=image_edit`, uma imagem de referência no projeto e o objeto `expansion` com `left`, `top`, `right` e `bottom` em pixels. Cada margem admite um inteiro de 0 a 2.048. Pelo menos uma margem precisa ser positiva e a saída pode ter até 40 megapixels. A API verifica o perfil Qwen e os nós locais necessários.
+
+O ativo de saída é um PNG nas dimensões da fonte orientada somadas às margens. A região original conserva os valores de cor e alfa de oito bits. O recibo `expansion` contém a referência, as quatro margens, as dimensões originais e a área acrescentada em pixels. A galeria permite abrir a fonte ou usar a versão ampliada como nova referência.
+
+## Cinema — zoom central guiado
+
+`GET /v1/cinema/options` informa disponibilidade e motivos em `engines[].cameraProfiles.center_zoom_125` no H3 Base. A autorização de vídeo admite `cameraProfile: "center_zoom_125"` com `profileId: "h3_base_native_v1"`, `clipMode: "first"` e uma referência do próprio destino. O worker consulta o runtime novamente ao despachar o job. O campo opcional fica fora da impressão digital de pedidos que usam o modo anterior. O recibo inclui `camera.targetScale` e `camera.lastFrameCrop` nas coordenadas da abertura já ajustada à saída. A escala registrada no recibo é a solicitada ao modelo.
+
+## Intercâmbio de montagem, elenco e câmera
+
+- `GET /v1/projects/{projectId}/timeline/interchange?revision=N` baixa um OTIOZ com a revisão solicitada, faixas em ordem, lacunas, intervalos de origem com fim exclusivo e uma cópia de cada mídia utilizada. O exportador verifica o SHA-256 ao empacotar. O volume por clipe fica nos metadados ARTIFEX. O MP4 de exibição continua disponível pelo exportador FFmpeg.
+- A criação e a atualização de personagem aceitam `sceneLook` com `sceneId`, `wardrobe` e de uma a três `referenceAssetIds` do projeto. Uma atualização com `expectedRevision` preserva os figurinos das outras cenas. `GET /v1/projects/{projectId}/cinema/scenes/{sceneId}/characters/{characterId}` devolve a ficha para abrir o Cinema com as imagens na ordem salva.
+- `GET /v1/loras?profileId=…&clipMode=…` qualifica os arquivos para o modo solicitado. Uma vinculação Pika Flex exige o SHA-256 da versão qualificada. O catálogo de câmera envia a direção textual ao motor. A disponibilidade do zoom guiado vem de `/v1/cinema/options`.
 
 ---
 
-## ARQUIVO: `docs/05_DADOS_E_PROJETOS.md`
+## Fonte [docs/05_DADOS_E_PROJETOS.md](docs/05_DADOS_E_PROJETOS.md)
 
 # 05 — Dados, estrutura de projeto e versionamento
+
+## Origem de uma derivação
+
+A galeria interna e os projetos têm bibliotecas separadas. Uma cópia da galeria recebe ID do destino e conserva os bytes e o hash do original. O registro de origem guarda `sourceAssetId` e `sourceSha256`. Um quadro extraído guarda também `frame`. A geração seguinte faz referência ao PNG por ID. As versões e as decisões humanas pertencem ao take. O link `#projetos/{projectId}/cena/{sceneId}` reabre a cena salva.
 
 ## Objetivo
 
@@ -482,21 +534,25 @@ Não usar nomes de personagem como chave primária; nome pode ser igual em proje
 ## Estrutura em disco (configurável)
 
 ```text
-{ARTIFEX_DATA}/
+{ARTIFEX_DATA_ROOT}/
   artifex.sqlite
   projects/{projectId}/
     project.json                  # manifesto exportável, não fonte exclusiva de verdade
     assets/{assetId}/source.ext
-    thumbs/{assetId}.webp
+    assets/{assetId}/thumbnail.webp
     episodes/{episodeId}/scenes/{sceneId}/takes/{takeId}/
     exports/
-  staging/{jobId}/
+  staging/uploads/{uploadId}/
+  staging/backups/{temporaryId}/
+  recovery/uploads/
   cache/                          # descartável
   logs/                           # retenção limitada, redigidos
   backups/                        # cópia íntegra gerenciada
 ```
 
 Paths de assets gravados em disco são relativos ao `DATA_ROOT` configurado e validados com `resolve()`. Não seguir symlinks fora da raiz; criar staging e mover atomicamente. A biblioteca usa IDs e manifestos, não basename do arquivo original.
+
+Na Fase 02, `ARTIFEX_DATA_ROOT` aponta para `storage/data` por padrão. A mídia original e a miniatura são publicadas juntas em uma pasta por asset. A API registra o SHA-256 dos bytes originais e mantém o nome enviado como metadado. Se um encerramento interromper a confirmação no SQLite, a próxima inicialização move as pastas importadas sem registro para `recovery/uploads`.
 
 ## Projetos e continuidade
 
@@ -515,18 +571,41 @@ DRAFT/REFERENCE_PENDING/APPROVED/REJECTED (com motivo). Nada substitui asset apr
 
 Use SQLite WAL + foreign keys + transações. `schema_migrations` versionado. `revision` otimista, versão `INTEGER`. Todo evento importante gera `audit_events` e `job_events`. Teste kill/restart para que job não perca identificação. Provar que reabrir app preserva estado.
 
+As migrações 1 e 2 preparam e versionam o banco próprio do ARTIFEX. A revisão do projeto cobre alterações na estrutura e importações. O histórico usa `audit_events` e guarda o antes e o depois dos campos editados e a mudança de posição quando aplicável. O identificador de aplicação do SQLite protege contra a abertura de bancos alheios com o mesmo nome.
+
+A migração 4 guarda os estados completos da montagem em `timeline_revisions`, vinculados ao mesmo projeto. Os clipes guardam `assetId`, posição, início e fim exclusivo em quadros da montagem. Uma revisão recuperada volta como nova revisão. As versões de take preservam a mídia e os parâmetros associados ao recibo. Aprovações e marcadores exigem o SHA-256 exato. O backup inclui personagens, versões, marcações e revisões da montagem junto aos originais.
+
 ## Backup/export
 
 Exportar projeto como manifesto + mídia + checksums, sem copiar pesos. Restore com verificação de hash, sem modificar projeto existente (importar como ID novo ou merge explícito). Validar espaço disponível antes de iniciar.
 
+**Criar backup local** publica `backups/{backupId}/manifest.json` junto dos originais copiados após conferir tamanho e SHA-256. O manifesto inclui estrutura, revisão, histórico e caminhos relativos dos arquivos copiados. Cada operação cria seu próprio diretório.
 
+## Arquivar, restaurar e apagar projetos
 
+**Arquivar no G:** publica `G:/Projetos_Arquivados/ARTIFEX/{projectId}.zip` com o catálogo do projeto, mídias, exportações, backups e arquivos de geração identificados pelo ARTIFEX. O manifesto registra tamanho, SHA-256 e data de modificação dos arquivos. A API relê o ZIP antes de remover os arquivos ativos. O catálogo SQLite conserva a entrada para a aba **Arquivados** e guarda a etapa da operação para retomar em caso de interrupção. `ARTIFEX_ARCHIVE_ROOT` permite definir uma raiz isolada para testes.
+
+**Restaurar** confere o ZIP e devolve os arquivos aos caminhos do projeto, mantendo o mesmo identificador. O pacote é removido depois que os arquivos ativos voltam. Projetos arquivados apenas no catálogo podem ser movidos ao G: pela aba **Arquivados**.
+
+**Apagar** exige a digitação do nome do projeto. A operação remove os arquivos e registros sob gestão do ARTIFEX, inclusive backups locais e o pacote arquivado. O recibo técnico de repetição conserva apenas o identificador. As operações bloqueiam enquanto há geração ou exportação do projeto em andamento.
 
 ---
 
-## ARQUIVO: `docs/06_MOTORES_PERFIS_LORAS.md`
+## Fonte [docs/06_MOTORES_PERFIS_LORAS.md](docs/06_MOTORES_PERFIS_LORAS.md)
 
 # 06 — Motores, capacidades, estilos, perfis e LoRAs
+
+## Oferta na sessão de criação
+
+| Família | Controles oferecidos pela receita | Entrega |
+| --- | --- | --- |
+| H3 Image e Qwen-Image 2.1 | Texto, referência, avatar e pessoa quando o runtime declara as entradas necessárias | PNG 720p, 1080p, 2K ou 4K em horizontal ou vertical |
+| Qwen + Fix e HiDream-O1 | Texto para imagem | Mesmas opções de entrega, matriz nativa indicada na tela |
+| H3 Base e Pika Flex | Texto, primeira âncora, duas âncoras ou referência | Draft, Production, Hero e Master. 124 quadros a 24 fps |
+| FastH3 V2 e Omni | V2 por texto. Omni por uma a três referências | Perfil e orientação explícitos |
+| H3 com guia | Duas âncoras e quadro intermediário de câmera fixa | Fluxo especializado de continuidade |
+
+Fonte de disponibilidade: API de motores e `/v1/cinema/options`. O teste por máquina, motor e modo está na [matriz de paridade](docs/15_MIGRACAO_MAESTRO.md). Um estilo ou uma indicação de câmera altera o texto enviado ao modelo. A prévia ilustrativa de câmera mostra a direção solicitada.
 
 ## Separar quatro conceitos
 
@@ -573,22 +652,53 @@ Reaproveitar documentação e lógica do `maestro/pemara/services/studio/h3_work
 
 ## Política de otimização
 
+Na Fase 03, o catálogo qualifica o perfil `h3_image_2560_v1` para texto em imagem no ComfyUI dedicado 0.45.0. A proporção suportada é 16:9, com 2560 × 1440 nativos. O grafo usa seis passos Euler com scheduler simple e CFG 1. A validação verifica os sete nós e os três pesos instalados. O perfil mantém a saída nativa. A indexação de LoRAs lê arquivos safetensors da pasta dedicada e registra hash, família e revisão quando presentes. A aplicação mantém a seleção de LoRA bloqueada neste perfil. [Guia oficial do H3 Image](https://docs.comfy.org/tutorials/image/minimax/minimax-h3-image)
+
 Medições fixadas por motor/VRAM, imagem referência e seed. Testar throughput, estabilidade, consistência e qualidade humana. Diferenciar velocidade vs qualidade. Perfis só passam de `experimental` para `available` com recibo e revisão.
 
 
+## Perfis de texto em imagem do Imago
 
+O catálogo verifica o ComfyUI dedicado, os nós, as opções do sampler, os pesos e o worker. Cada pedido autorizado vincula projeto, motor, orientação e perfil. O H3 preserva o perfil legado `h3_image_2560_v1`. O Qwen-Image 2.1 usa o denoiser INT8 ConvRot, o encoder Qwen3-VL 8B e o VAE BF16 da revisão `5dc5850eb514a3685f6a03a2641728a8f7549c69`. São 40 passos Euler/simple no Qwen e seis no H3. A admissão reserva 22 GiB de VRAM para o Qwen e 28 GiB para o H3. Os dois exigem 32 GiB de RAM disponível.
+
+O perfil expõe as dimensões nativas e as de entrega. A classificação 2K do seletor significa QHD (2560 × 1440) e 4K significa UHD (3840 × 2160). As dimensões são invertidas na vertical. A imagem parcial vem do sampler pelo WebSocket local e é identificada por tentativa e nó. O progresso chega a 100% quando o worker confirma a saída. Cancelamento, falha e nova tentativa encerram a exibição da miniatura transitória.
 
 ---
 
-## ARQUIVO: `docs/07_CINEMA_E_CONTINUIDADE.md`
+## Fonte [docs/07_CINEMA_E_CONTINUIDADE.md](docs/07_CINEMA_E_CONTINUIDADE.md)
 
 # 07 — Cinema, direção, takes e continuidade
+
+## Produção dentro da cena
+
+Em Estrutura, selecione uma cena para abrir elenco, takes e versões já filtrados. Pela ficha do personagem, use uma referência como primeiro quadro. Registre o vídeo do projeto como versão do take. O comparador usa dois players e posição sincronizada. Para H3 Base com uma âncora, o comando de variação reaproveita a referência. Em **Continuar deste quadro**, informe o índice, veja o PNG extraído e abra o Cinema. O recebimento ou a verificação técnica de um take mantém a revisão artística pendente. A aprovação vincula a decisão ao SHA-256 da versão. A montagem aceita a versão aprovada.
+
+## Cinema e Imago avulsos na Home
+
+Cinema e Imago abrem em telas próprias. No Cinema, modos e perfis vêm de `/v1/cinema/options`. H3 Base e Pika oferecem texto, primeiro quadro, primeiro e último quadros e referência. Omni usa imagens de referência. FastH3 V2 usa texto. A galeria conserva as criações avulsas.
+
+Os pedidos passam pelo Codex App Server com o perfil autorizado. Para preservar as chaves de mídia e a fila existentes, o backend mantém uma coleção interna de criações avulsas fora da lista de projetos. A primeira geração cria a coleção de forma idempotente. As âncoras também estão disponíveis diretamente no Cinema avulso.
+
 
 ## Jornada
 
 `Projeto → Episódio → Roteiro → Personagens/Cenários → Cenas → Storyboard → Takes → Revisões → Montagem → Exportação`.
 
 **Na Home:** clicar Cinema abre criação rápida. **Dentro do projeto:** clicar Nova cena ou Novo take. Não obrigar usuário a preencher bíblia inteira para fazer vídeo avulso; oferecer continuação guiada quando projeto cresce.
+
+## Continuação e edição
+
+O usuário abre a montagem no projeto e pede a mudança ao Codex em linguagem natural. A conversa recebe a revisão da timeline, a cena ou o trecho selecionado e as versões de takes que estão na montagem. O Codex aplica cortes, ordem ou ajustes nas faixas por ferramentas tipadas e apresenta a revisão criada para prévia. Quando faltar um take para continuar a cena, o fluxo consulta as referências aprovadas e envia a geração ao ComfyUI pela fila do ARTIFEX, conforme a autorização do pedido. O retorno fica vinculado ao take e ao pedido que o originou.
+
+## Corrigir mancha no fundo
+
+A análise começa quando um vídeo entra na montagem ou quando uma montagem ativa com vídeos existentes é aberta. O worker usa os próprios quadros do take e, quando disponíveis, as referências já vinculadas à origem. O alinhamento acompanha translação, rotação e variação de escala. A máscara depende da concordância entre as referências e da visibilidade do fundo. A correção usa o brilho dessa região em quadros sucessivos. [Rastreamento e alinhamento](https://docs.opencv.org/4.x/dc/d6b/group__video__track.html)
+
+O compositor trabalha com a geometria e a cadência nativas de MP4 H.264 progressivo de 8 bits, com cadência constante, dimensões pares e timecode que o worker consegue preservar. A duração sai da fonte. O worker usa FFmpeg e NVENC na sessão Windows, copia as faixas de áudio e verifica tempo, geometria e hashes antes de registrar cada mídia.
+
+Uma correção verificada entra automaticamente em uma nova revisão recuperável. **Continuação e edição → Corrigir mancha no fundo** abre o original e o resultado. A revisão guarda as posições e os pontos de entrada e saída dos clipes. A versão automática de um take vinculado fica pendente de revisão humana. Em regiões sem evidência suficiente, o job registra o resultado da análise e a montagem conserva a fonte. Restaurações de revisão são respeitadas pelo worker. [Regressão do fluxo automático](services/api/tests/test_automatic_background.py)
+
+**Avançado · correção manual** continua disponível para comparar candidatos anteriores do perfil de câmera fixa em 1088 × 608. [Fluxo manual](services/api/tests/test_background_repair.py)
 
 ## Cena e take
 
@@ -601,7 +711,37 @@ Medições fixadas por motor/VRAM, imagem referência e seed. Testar throughput,
 
 ## Direção de câmera e estilo
 
+No Cinema, selecione **MiniMax H3 Base → Animar uma âncora → Enquadramento final → Zoom central de 1,25×**. As duas prévias mostram a abertura e o recorte solicitado para o encerramento. O worker adapta a imagem ao quadro de saída com `ImageScale`, calcula um recorte central com `ImageCropV2` e liga as duas imagens às entradas `first_frame` e `last_frame` do H3. O modelo gera a transição. Este perfil controla o enquadramento pelas extremidades. Trajetórias 3D, paralaxe e distância focal em milímetros continuam fora do escopo qualificado. [Teste de geração e medição](evidence/cinema_zoom_central.md)
+
 Modelo sem API de câmera 3D controlável? Exibir “Direção textual de câmera” em vez de simular controle mecânico. Quando um node de depth/pose/3D existe e está qualificado, habilitar botão “Controle estrutural”. Assuntos repetidos e física são hipóteses generativas, não garantias do modelo.
+
+## Continuação com câmera fixa
+
+Use este modo quando a câmera e a luz do cenário permanecem fixas e a ação está limitada a uma área. O quadro de abertura define a geometria e os elementos protegidos. O quadro final indica a pose desejada. A máscara revisada cobre o deslocamento completo da personagem, incluindo cabelo, oclusões e sombras móveis. Na escala do quadro de abertura, preto conserva o cenário, branco recebe a imagem do H3 e cinza suaviza a borda.
+
+1. Alinhe as duas âncoras no mesmo enquadramento. Se o movimento ocupar uma área pequena, use o mesmo recorte nas duas âncoras e gere essa região com mais pixels no H3 FL2VA. O recorte precisa conter a área móvel inteira e manter suas proporções. Preserve as referências de identidade que deram origem às âncoras.
+2. O worker usa `compose_locked_take` para recolocar a região com Lanczos e compor cada quadro sobre a abertura. Nos pixels com máscara zero, a composição usa somente o quadro de abertura. A exportação usa NVENC, verifica a duração pelo timecode de todos os quadros e copia as faixas de áudio presentes. O arquivo novo tem recibo próprio, com hashes do take H3, do cenário, da máscara e do resultado.
+3. Na integração com o job de geração, o worker recebe os ativos por ID no mesmo projeto e grava o MP4 composto como nova versão do take. A revisão humana confere rosto, pele e bordas da máscara principalmente durante o movimento. O mesmo modo requer outro enquadramento ou outro tratamento quando a ação atravessa uma região que precisava ficar fixa.
+
+O compositor local foi validado com um plano live action da ceramista. A aba Vídeo aciona o modo de câmera fixa pela fila local, com duas imagens alinhadas do mesmo projeto. [Implementação do worker](services/worker/cinema_continuity.py) · [Evidência da integração](evidence/h3_video_cinema_integrado_20261124.md)
+
+### Controle automático antes da prévia
+
+O plano deriva a região da ação, a máscara e amostras de fundo a partir dos quadros aprovados. O worker chama `finish_h3_take` após a geração e examina o vídeo composto quadro a quadro. O perfil de câmera fixa gera vídeo mudo a 24 fps e aceita para revisão um take do projeto em MP4 H.264, com até 124 quadros, 1088 × 608 e esse mesmo FPS.
+
+- **Pausa acima de um segundo.** A primeira medição procura quase imobilidade. Uma segunda medição, em partes da região de ação e janelas de meio segundo, distingue deslocamento lento e progressivo de congelamento. O worker preserva o movimento lento e marca os intervalos inconclusivos. Em um take mudo com emenda segura, encurta a pausa confirmada para cerca de meio segundo e verifica o arquivo exportado. Um take inteiramente parado, uma emenda visível ou um corte que afetaria a faixa original pede nova geração.
+- **Ritmo escolhido no pedido.** A ação contínua é o padrão. Em **Avançado → Ritmo da cena**, é possível pedir que pausas planejadas sejam preservadas. O worker continua conferindo a luz, a cor e a sobreposição de poses e registra as pausas preservadas.
+- **Luz ou cor fora da referência.** O worker compara a luminosidade e a cor de cada amostra com a abertura. Um desvio sustentado e consistente recusa o candidato. Se a estrutura da amostra variar durante o desvio, o intervalo recebe uma marca de incerteza. O pedido ao H3 descreve em linguagem natural a região afetada, inclusive quando surge uma claridade localizada em uma área mais escura que a referência. O recibo guarda a medida, a caixa e os quadros da amostra.
+- **Sobreposição de poses.** A conferência procura um intervalo sustentado parecido com a fusão entre as poses de abertura e de encerramento. A correção pede movimento físico contínuo com uma pose por quadro. Se a falha aparecer em uma versão encurtada, o worker traduz os intervalos para os tempos do take original antes de pedir o retake.
+- **Fila de geração.** O adaptador grava o pedido de correção e enfileira até um retake quando o pedido original o autoriza. Reutiliza as referências e o perfil H3 de vídeo. O job aguarda em `WAITING_FOR_RESOURCES` quando o runtime está indisponível. A nova versão passa pelo mesmo controle. Se também falhar, o app mantém o diagnóstico e a correção proposta com a prévia retida. A saída que passa pelo controle fica disponível para revisão humana.
+
+O corte, as amostras de cor e a comparação de poses são locais. A máscara acompanha o contorno da área que muda entre as âncoras. Julgamentos de direção sobre o sentido de uma pausa ou de uma mudança de iluminação seguem o contrato Gemini Decision 1 quando o uso de mídia estiver autorizado. [Worker de revisão](services/worker/cinema_review.py)
+
+### Quadro intermediário e proteção do cenário
+
+No vídeo de câmera fixa, **Avançado → Quadro intermediário (experimental)** aceita uma terceira imagem alinhada do mesmo projeto. A posição usa os quadros 1 a 122 de um take nativo de 124 quadros a 24 fps. Com a opção autorizada, o worker verifica o perfil H3 Ref2VA local e usa os nós nativos Add Guide para condicionar a abertura no quadro 0, a pose intermediária na posição indicada e o fim no quadro 123. Se o pedido traz um take existente, o Cinema o examina antes e usa o perfil guiado para a tentativa adicional autorizada caso o take seja recusado. [Perfil H3 do Cinema](services/api/app/generation/cinema_profile.py) · [Documentação H3 Multiframe](https://docs.comfy.org/tutorials/video/minimax/minimax-h3-multiframe)
+
+O worker identifica porções de fundo estável nas três referências e confere se elas permanecem visíveis em cada quadro. Nas porções que passam nessa checagem, recompõe os pixels usando a abertura. Porções ocluídas pela pessoa seguem a máscara da ação. A proteção é conservadora e depende de câmera fixa e fundo alinhado. O recibo guarda o hash da máscara de fundo, a cobertura observada e a posição do quadro-guia. O resultado composto passa pelo controle de ritmo, luz, cor e pose antes da revisão humana. A geração guiada também é recusada quando a geometria da região de ação diverge fortemente da abertura nos primeiros quadros. [Composição por quadro](services/worker/cinema_background.py) · [Controle da abertura](services/worker/cinema_review.py)
 
 ## Combate realista
 
@@ -623,16 +763,45 @@ Para cenas de golpes com peso/impacto:
 
 Projeto “Yu Yu Hakusho” (nome de estudo), 1 episódio, 2 cenas, 3 takes, um personagem cadastrado por imagens fornecidas e consentidas, 1 música, 2 SFX; mudar um take não altera os outros, reabrir app mantém tudo. Ao publicar conteúdo baseado em propriedade intelectual existente, usuário precisa avaliar direitos aplicáveis.
 
+## Ensaio de movimento com duas pessoas
 
+No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens distintas do mesmo destino. Preparação abre o take no quadro 0, recuperação encerra no 123 e o diretor marca os quadros intermediários de contato e separação. Use o mesmo enquadramento e a mesma orientação nas quatro imagens. O ARTIFEX encadeia quatro nós nativos MiniMaxH3AddGuide na ordem escolhida. O recibo registra as mídias, os tempos, o modelo, a seed e o hash do workflow.
 
+**Preparar ensaio de movimento** estima os esqueletos dos dois intérpretes e interpola suas poses. Na revisão de cada versão, **Direção e análise do movimento** sincroniza o ensaio, o vídeo e as poses medidas. A análise usa a CPU local, amostra o vídeo a cada três quadros e permite investigar intervalos de extensão sustentada. O deslocamento horizontal é relativo à imagem e inclui o movimento da câmera. Oclusões, inversão de posição e desfoque podem comprometer a identificação dos atores. O marcador de adereço é manual. A decisão artística continua com o diretor.
+
+Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
+O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.
 
 ---
 
-## ARQUIVO: `docs/08_SONUS_AUDIO.md`
+## Fonte [docs/08_SONUS_AUDIO.md](docs/08_SONUS_AUDIO.md)
 
-# 08 — SONUS: geração de música, vozes e efeitos
+# 08 — Sonus e Musica
 
-## Submódulos
+## Musica
+
+A criação musical tem entrada própria na Home e na barra lateral em **Musica** (`#musica`). O destino inicial é a Galeria avulsa. Escolha o motor e o perfil, acompanhe a porcentagem e ouça a faixa na mesma tela. Para associar uma nova faixa a um projeto, escolha-o em **Salvar em**. O histórico acompanha o destino selecionado.
+
+Heavy Metal, Thrash Metal, Punk Rock e Death Metal funcionam nos dois motores sem digitar direção. Personalizado aceita uma descrição livre. No modo com vocal, é possível fornecer a letra ou pedir ao Qwen que a escreva.
+
+O Codex registra a autorização na fila do ARTIFEX. O compositor Qwen local reutiliza as instruções de gênero e o contrato de arranjo do Maestro. Uma consulta textual autorizada ao Gemini Decision confere o plano. O YuE2 usa o arranjo para criar partitura ABC e áudio no ComfyUI dedicado. O ACE-Step 1.5 Turbo recebe a direção, o andamento e a letra pelo runtime local. O perfil aceita até 120 segundos, com mínimo de 6 para YuE2 e 10 para ACE-Step. O histórico reúne o player, o WAV estéreo para revisão e a composição do Qwen.
+
+O adaptador localiza o Studio no checkout irmão `maestro/pemara/services/studio` ou em `ARTIFEX_MUSIC_STUDIO`. O checkpoint YuE2 fica em `models/checkpoints` do ComfyUI do ARTIFEX. O catálogo verifica o SHA-256, os nós, o compositor local e os arquivos do motor. [Checkpoint e licença do YuE2](https://huggingface.co/Comfy-Org/YuE2/blob/main/checkpoints/yue2_3b_int8_convrot.safetensors)
+
+
+## Voz e locução
+
+Sonus reúne **Texto para voz**, **Trocar voz de vídeo**, **Minhas vozes** e **Histórico**. O Drama 3 é o único motor de texto para voz e clonagem. O perfil `sonus_drama3_ptbr_v1` gera WAV mono PCM de 16 bits e 44,1 kHz a partir de até 600 caracteres. Narrador, Locutor, Voz grave e Entusiasmado são perfis de interpretação do mesmo motor. [Modelo Drama 3](https://huggingface.co/fishaudio/drama-3)
+
+Para clonar a própria voz, o usuário importa ou seleciona um WAV ou MP3 de 1 a 60 segundos, informa a transcrição exata e autoriza seu uso no projeto. A referência passa a aparecer no roteiro. A opção de permitir também a troca de voz exige uma referência de até 30 segundos. Revogar encerra o vínculo ativo e remove sua referência e hash. O áudio original permanece na Biblioteca. Os vínculos do piloto aceitam a autorização declarada pelo titular da própria voz.
+
+Em **Trocar voz de vídeo**, o usuário importa ou seleciona um MP4, WAV ou MP3 de até cinco minutos e escolhe uma faixa de áudio e uma voz autorizada. O Seed-VC reaproveita a fala e seu tempo. Quando solicitado, HTDemucs separa a fala e o worker recombina o fundo após a conversão. A prévia toca o vídeo original com a nova voz sincronizada e o download entrega o WAV de 44,1 kHz. O worker confere a contagem de amostras contra a duração do original antes de publicar.
+
+O App Server encaminha a autorização do turno à fila via MCP. O worker verifica escopo e integridade das referências antes de rodar e publicar, e grava duração, SHA-256 e forma de onda. O Histórico mostra os jobs e os resultados. **Sonorizar vídeo** abre a montagem com trilhas de voz, música e efeitos. Na exportação a 24 fps, o posicionamento usa 2.000 amostras a 48 kHz por quadro. A criação nativa de efeitos segue indisponível.
+
+O launcher aceita `-Drama3Source`, `-Drama3Models`, `-SeedVcAdapter`, `-SeedVcCli` e `-SeedVcModels`. Os caminhos são repassados ao backend e ao worker. O adaptador Seed-VC confere a revisão por hash dos módulos do Maestro usados no subprocesso. As licenças do modelo e dos componentes do runtime têm condições próprias, incluindo a restrição de uso do codec derivado de s2.cpp. [Aviso de licenças do runtime Drama 3](https://raw.githubusercontent.com/Eng-Ahmd/drama-3-windows/main/NOTICE.md)
+
+## Escopo de produção e funções previstas
 
 1. **Música:** instrumental / com letras; estilo, andamento opcional, idioma, duração-alvo, estrutura verso/refrão, voz masculina/feminina ou nenhuma, referências autorizadas.
 2. **Narração:** texto, idioma pt-BR, voz escolhida, emoção, velocidade, pausas, biblioteca de vozes, formato de exportação.
@@ -643,7 +812,7 @@ Projeto “Yu Yu Hakusho” (nome de estudo), 1 episódio, 2 cenas, 3 takes, um 
 
 ## Motores
 
-Adapter para motores de áudio locais compatíveis com GPU/CPU. Inventariar os já instalados antes de instalar novos (sem claims de compatibilidade por nome). Para piloto, considerar ACE-Step para música, engines TTS/STT instalados e Foley local, **somente após validar licenças, versão e qualidade**. ElevenLabs/cloud só opt-in com aviso de custo e privacidade. Não incluir chaves ou endpoints cloud reais no frontend.
+Adapter para motores de áudio locais compatíveis com GPU/CPU. Inventariar os já instalados antes de instalar novos (sem claims de compatibilidade por nome). Validar novos motores de voz, transcrição ou Foley **somente após validar licenças, versão e qualidade**. ElevenLabs/cloud só opt-in com aviso de custo e privacidade. Não incluir chaves ou endpoints cloud reais no frontend.
 
 ## Voz: consentimento e identidade
 
@@ -663,18 +832,17 @@ Adapter para motores de áudio locais compatíveis com GPU/CPU. Inventariar os j
 
 Se um engine de música suporta no máximo 30 s, o menu não oferece geração nativa de 3 min como se fosse direta; mostrar “montagem de trechos” com aviso. Não expor recursos inexistentes. Favor testar música instrumental, letra pt-BR, narração masculina, SFX curto e conversão de voz autorizada no piloto.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/09_CODEX_MCP.md`
+## Fonte [docs/09_CODEX_MCP.md](docs/09_CODEX_MCP.md)
 
 # 09 — Codex e MCP: agente de direção integrado
 
 ## Regra principal
 
-O usuário aperta Gerar diretamente e a API cria o job. **Codex é um copiloto opcional**, não um elo obrigatório para toda requisição. Quando aberto, ele lê contexto de projeto/take e propõe roteiro, takes, correções, escolhas de modelo, organização e edição. **MCP conecta Codex às ferramentas do ARTIFEX; Codex App Server conecta o app ao próprio agente.**
+O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker aciona o ComfyUI nos perfis de Cinema e Imago. No Sonus, aciona o Drama 3 para narração e clonagem e o Seed-VC para trocar a voz de uma gravação. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
+
+Cinema, Imago e Sonus oferecem contexto para a conversa. O Codex pergunta quando faltar uma informação necessária. Os julgamentos semânticos tipados do produto seguem a regra Gemini Decision 1 em `AGENTS.md`. A escolha e a capacidade do motor são verificadas no domínio.
 
 **Atenção à versão:** a modalidade histórica “Codex como servidor MCP” foi retirada em 2026; integrar pelo **Codex App Server/SDK** atual e servir um MCP ARTIFEX ao agente. Não construir sobre CLI obsoleta.
 
@@ -693,10 +861,13 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
                           ARTIFEX API
                           | -> projetos / jobs / assets / perfis
                           v
-                          worker e modelos
+                          +-> revisões da timeline / prévia via FFmpeg
+                          +-> fila -> worker -> ComfyUI / motores qualificados
 ```
 
-## MCP ferramentas mínimas (Fase 06)
+## Ferramentas MCP por etapa
+
+A criação ponta a ponta usa o recorte de contexto, criação de pedido e status já na Fase 03. A Fase 04 acrescenta a edição de montagem. A Fase 05 reaproveita as ferramentas de criação e status para a narração local. A Fase 06 valida a integração completa e a recuperação.
 
 | Nome | Leitura/escrita | Observações |
 |---|---|---|
@@ -708,13 +879,16 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |
 | `artifex_propose_shot` | escrita de rascunho | Grava proposta tipada, não envia render |
 | `artifex_propose_revision` | escrita de rascunho | Sugere retake/diff, não aprova |
-| `artifex_create_generation_request` | solicitação controlada | Requer autorização host/usuário e preflight GPU |
+| `artifex_create_generation_request` | solicitação controlada | Requer autorização do host e do usuário, com preflight GPU quando aplicável |
 | `artifex_get_job_status` | leitura | Retorna estado real |
-| `artifex_propose_timeline_edit` | escrita de rascunho | Não muda timeline sem aprovação |
+| `artifex_get_timeline_context` | leitura | Retorna revisão, clipe, mídia e take selecionados no turno autorizado |
+| `artifex_propose_timeline_edit` | escrita de rascunho | Registra as operações sobre uma versão da timeline |
+| `artifex_apply_timeline_edit` | revisão não destrutiva | Aplica o pedido autorizado na revisão esperada e retorna a nova revisão |
 
 ## Aprovações explícitas
 
 - Criar pedido só após confirmação de custo local (GPU) ou cloud (tarifa), e controle de quotas.
+- A aplicação de uma edição depende do pedido autenticado e das permissões do host. A ferramenta recebe `projectId`, `proposalId` e `expectedRevision`. O resultado preserva a versão anterior. Sobrescrita, publicação e operações com custo seguem as respectivas permissões.
 - Publicar, apagar, sobrescrever, instalar pesos, modificar modelo ou ativar clone de voz: sempre operação separada com aprovação humana.
 - `CodexProposal` tem id, autor, descrição, alterações, impacto, status e timestamp.
 - Auditar: tool, argumentos redigidos, autorizador, resultado, `jobId` e assets; não persistir prompts secretos onde não precisa.
@@ -727,13 +901,39 @@ ARTIFEX React --chat--> Agent Bridge (processo local, auth)
 - Domínio confirma autorizações, não confiar em `approved: true` enviado pelo modelo.
 - Credenciais Codex autenticadas no perfil do usuário e não copiadas para o frontend. Possíveis limites/custos dependendo da conta; implementar status de login/erro sem bloquear o Studio.
 
+## Transporte disponível na Fase 01
+
+`dev_start.ps1 -EnableCodex` autoriza o transporte nesta sessão de desenvolvimento. O Vite encaminha as requisições com um token em memória e a API valida token, host e origem do navegador. O App Server é um subprocesso do ARTIFEX com JSONL por stdio. `account/read` verifica a sessão ChatGPT local, sem expor a identidade da conta para o navegador.
+
+Cada contexto da Home abre uma conversa temporária no Codex. A ponte abre a conversa em modo somente leitura, desativa as integrações MCP herdadas no subprocesso e usa `turn/start`, eventos de resposta e `turn/interrupt`. O navegador acompanha o estado por consulta à API. O ARTIFEX mantém os rascunhos e o histórico visível na aba aberta. Uma queda do App Server pode exigir nova conversa, indicada no histórico.
+
+A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O clique em **Enviar ao Codex** autoriza o envio do texto pela conta, com uso sujeito à cota do usuário. A Fase 03 conecta o MCP do ARTIFEX e a fila qualificada de geração. [Codex App Server](https://developers.openai.com/codex/app-server)
+
+## Primeiro fluxo de geração na Fase 03
+
+Imago e Cinema oferecem geração avulsa ou vinculada a projeto. A API fixa prompt, motor, modo, perfil, tipo de produção e referências aplicáveis na autorização do turno. O MCP recebe o identificador da autorização. Repetições dentro do mesmo pedido recuperam o job.
+
+A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
+
+O worker independente publica o estado registrado da fila e o recibo. O job aparece na conversa e em **Projetos → Gerações**. O botão de cancelar a geração opera sobre o job identificado.
+
+## Edição da montagem na Fase 04
+
+Em **Projetos → Continuação e edição**, o usuário seleciona um clipe e autoriza uma alteração na revisão exibida. O App Server recebe o pedido e a autorização. O MCP consulta o contexto, valida a proposta e aplica a mudança tipada. O servidor limita o escopo ao clipe selecionado na sua faixa e compara a revisão esperada durante a aplicação. Chamadas repetidas devolvem a mesma revisão. A interface consulta o resultado persistido e abre a prévia do clipe com a versão anterior disponível ao lado.
+
+A consulta da montagem inclui o tipo de mídia nos intervalos da faixa e `openingStill` quando o vídeo selecionado vem imediatamente depois das imagens de abertura. `cut_opening_still` retira essas imagens da montagem e antecipa a faixa de vídeo pelo mesmo intervalo. O ponto de entrada do vídeo e as posições de voz, música e efeitos são preservados. O botão **Retirar abertura fixa** usa essa mesma operação diretamente na revisão exibida.
+
+Os modos **Gerar continuação** e **Refazer take** usam o H3 local quando o catálogo confirma o runtime. Em **Refazer take**, a autorização fixa o vídeo selecionado, os quadros do plano e o pedido de correção. O worker executa uma nova geração, faz a verificação técnica e registra no recibo o ativo original em `replacesAssetId`. A autorização vale para uma geração. O usuário vincula o resultado ao take e faz a revisão humana em **Cinema**. Depois da aprovação, a montagem oferece **Substituir na montagem** para o clipe de origem. A operação cria uma revisão, usa a duração integral do novo take e verifica a sobreposição com os clipes vizinhos.
+
 ## Uso real esperado
 
-Usuário em projeto pede: “Organize três takes de uma luta; preserve o protagonista, gere primeiro storyboard e peça minha autorização”. Agente consulta bíblias/engines via MCP, escreve proposta e a UI mostra “Aplicar planejamento”. Só após aprovação, backend cria jobs. Resultados entram em Scene/TakeVersion.
+Na Home, o usuário pode pedir “Crie uma cena curta de um farol acendendo”. O Codex consulta o catálogo, prepara o pedido e envia a geração autorizada à fila do ARTIFEX. O worker entrega a mídia e o recibo para vincular ao projeto.
+
+Na aba **Continuação e edição**, o usuário pode pedir “Corte a pausa antes desta fala e deixe a trilha mais baixa”. A conversa recebe `projectId`, revisão da montagem, cena, seleção e ativos autorizados. O Codex usa as ferramentas de edição para aplicar operações no trecho e apresenta a prévia da revisão. Um pedido para continuar a história pode gerar takes adicionais no ComfyUI e incorporá-los conforme a revisão e as aprovações do projeto.
 
 ## Teste de integração
 
-App funciona com Codex offline; MCP lista projetos; tentativa de path `C:\Windows` rejeitada; agente não consegue remover projeto; proposta não dispara job antes de aprovação; timeout interrompe chat mas não mata job GPU que já esteja em execução.
+Testar pedido em linguagem natural chegando ao App Server, ferramenta MCP registrando o job e worker retornando recibo. Na montagem, verificar escopo do projeto, rejeição de revisão desatualizada e prévia da nova revisão. Ao perder a conexão do Codex, a UI sinaliza a indisponibilidade e permite reabrir o projeto. Jobs em execução continuam e podem ser consultados pela API.
 
 ## Referências
 
@@ -741,14 +941,15 @@ App funciona com Codex offline; MCP lista projetos; tentativa de path `C:\Window
 - https://developers.openai.com/plugins/concepts/mcp-server
 - https://developers.openai.com/blog/openai-for-developers-2025
 
-
-
-
 ---
 
-## ARQUIVO: `docs/10_OPEN_SOURCE_REFERENCIAS.md`
+## Fonte [docs/10_OPEN_SOURCE_REFERENCIAS.md](docs/10_OPEN_SOURCE_REFERENCIAS.md)
 
 # 10 — Projetos open source a estudar, extrair e adaptar
+
+## Aplicações selecionadas para o percurso de produção
+
+OpenField orienta a escolha visual de câmera. IV Studio orienta o elenco recorrente. O guia [Imagination Studio / Slate](https://github.com/Keys-Wasserman/Imagination-Studio-by-keys-Wasserman/blob/main/docs/user-guide.md) descreve organização por cena, elenco, locação e plano. [OpenX Flow](https://github.com/OpenX-Inc/flow) documenta o encadeamento pelo último quadro. A implementação ARTIFEX usa seus próprios registros de mídia e o worker H3. O Imago já usa React Konva para editar a seleção e adota o fluxo de edição regional e expansão estudado no InvokeAI. As revisões, licenças e atribuições das integrações estão no [registro de extrações](docs/EXTRACOES.md).
 
 **IMPORTANTE:** esses repositórios são fontes técnicas, não “bases que serão coladas juntas”. O código da aplicação principal será novo. Clonar com `scripts/baixar_referencias.ps1` apenas em `_references/`, usar commits fixados em `references/open_source_lock.json`, não instalar dependências, não executar scripts sem revisão.
 
@@ -768,7 +969,7 @@ Riscos: modelos/workflows e custom nodes são específicos; requisitos no README
 
 ### C. InvokeAI — https://github.com/invoke-ai/InvokeAI
 
-Licença principal do repo: **Apache-2.0**; auditar licenças dos componentes/subprojetos, modelos e pesos. Prioritário como *referência* de Canvas, inpainting/outpainting, segmentação, seleção por máscara, camadas e gestão de imagens. Reescrever integração/editor próprio com React Konva inicialmente. Não copiar o backend completo do InvokeAI nem assumir compatibilidade com H3/ComfyUI.
+Licença principal do repo: **Apache-2.0**; auditar licenças dos componentes/subprojetos, modelos e pesos. Prioritário como *referência* de Canvas, inpainting/outpainting, segmentação, seleção por máscara, camadas e gestão de imagens. O ARTIFEX implementou o editor com React Konva e salva cada correção ou expansão como nova versão. Não copiar o backend completo do InvokeAI nem assumir compatibilidade com H3/ComfyUI.
 
 ### D. Comfy API Proxy — https://github.com/Comfy-Org/comfy-api-proxy
 
@@ -780,7 +981,7 @@ Licença: **MIT**. Ferramenta de UI canvas com interações, bounding box/transf
 
 ### F. OpenTimelineIO — https://github.com/AcademySoftwareFoundation/OpenTimelineIO
 
-Referência de metadados e intercâmbio de timeline. **Não é motor de render.** Confirmar licença do commit, versionamento de schema e adapter antes de integrar. Render continua no FFmpeg.
+A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a revisão selecionada em OTIOZ, com os cortes, as lacunas, as faixas e suas mídias. O FFmpeg renderiza o vídeo de exibição. O teste reabriu o pacote no programa oficial `otiotool` e conferiu os quadros e os hashes das mídias. [Montagem de exemplo](evidence/artifex_comunidade_montagem.otioz)
 
 ## Referências adicionais apenas para estudo
 
@@ -791,13 +992,13 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 
 | Recurso | Referência prioritária | Abordagem ARTIFEX |
 |---|---|---|
-| Estrutura de cena/take/episódio | IV Studio | Reimplementar entidades e UI |
-| Catálogo de LoRAs e compatibilidade | OpenField | Extrair lógica sob MIT e adaptar com testes |
-| Direção de câmera, preset de cena | OpenField | Adaptar catálogo, validar capacidade real |
-| Canvas de edição/inpainting | InvokeAI + React Konva | Reimplementar UI e API desacoplada |
+| Projetos e elenco | IV Studio | Ficha própria por personagem e cena, com figurino e referências que abrem no Cinema |
+| Catálogo de LoRAs e compatibilidade | OpenField | Identificação da família dos tensores e verificação por modo e SHA-256 no Pika Flex |
+| Direção de câmera, preset de cena | OpenField | Catálogo de direção textual adaptado. O H3 Base também oferece zoom central guiado, testado em Draft horizontal |
+| Canvas de edição/inpainting | InvokeAI + React Konva | Pincel, borracha, zoom e máscara reeditável. Correção regional e expansão salvas em novas versões |
 | Música, vozes, aprovações de agente | IV Studio | Criar adapters de áudio e MCP |
 | Comfy runtime e eventos | Comfy API Proxy | Avaliar integração por serviço separado |
-| Timeline e exportação | OpenTimelineIO + FFmpeg | Domínio próprio com interoperabilidade |
+| Timeline e exportação | OpenTimelineIO + FFmpeg | Exportação por revisão com mídias em OTIOZ e renderização em MP4 pelo FFmpeg |
 
 ## Processo de extração aprovado
 
@@ -810,12 +1011,9 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 
 **Uma licença permissiva do aplicativo não autoriza redistribuição irrestrita dos pesos de modelos, fontes, imagens, vozes ou arquivos de exemplo.**
 
-
-
-
 ---
 
-## ARQUIVO: `docs/11_SEGURANCA_LICENCAS.md`
+## Fonte [docs/11_SEGURANCA_LICENCAS.md](docs/11_SEGURANCA_LICENCAS.md)
 
 # 11 — Segurança, privacidade, direitos e dependências
 
@@ -834,7 +1032,7 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 ## Exceções de GPU
 
 - Uma fila GPU coerente e cooperação entre ARTIFEX e ComfyUI quando uso simultâneo; não encerrar processos que não pertencem ao ARTIFEX.
-- Inkling 2 Mini local pode consumir grande VRAM, assim render pesado deve bloquear em recurso insuficiente em vez de causar OOM; solicitar ao operador liberar modelo voluntariamente.
+- O worker mede os recursos disponíveis e aguarda memória suficiente. Descarga de cache exige fila ociosa, identificação do runtime e autorização.
 
 ## Segurança de ferramentas e agentes
 
@@ -860,14 +1058,19 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 
 - SBOM, lockfiles, atualização de dependências com CVE scan, assinatura de instalador (quando disponível), verificação de plugins, testes de upload/SSRF/path, documento de licenças, políticas de privacidade e backup/recovery.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/12_TESTES_ACEITE.md`
+## Fonte [docs/12_TESTES_ACEITE.md](docs/12_TESTES_ACEITE.md)
 
 # 12 — Testes, qualidade, Definition of Done
+
+## Teste final de produção do estúdio
+
+1. Abrir a criação avulsa do avatar sintético e copiar para um projeto. Conferir SHA-256 e IDs distintos.
+2. Abrir a cena por link. Escolher o personagem, gerar duas interpretações H3 via Codex e registrar no mesmo take. Conferir motor, origem, conclusão, progresso e arquivos.
+3. Abrir o comparador. Preparar o quadro 123 da versão A e usá-lo em um terceiro render. Conferir PNG, nova referência e vídeo após fechar e reabrir a interface.
+4. Exercitar revisão, versão aprovada na timeline, nova revisão, exportação e reabertura em base de teste. Na sessão principal, apresentar A e B ao proprietário antes de registrar uma decisão artística.
+5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. A entrega pública e o instalador Windows têm aceite próprio.
 
 ## Pirâmide de testes
 
@@ -880,15 +1083,16 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 ## Fase 00 (fundação)
 
 - `npm run typecheck`, `npm run build`, `pytest -q` (quando projetos criados) passam.
-- Home mostra azul #12355B, laranja #FF6A00, branco; modos Cinema/Imago/Sonus alternam formulários simples.
-- Nenhum botão gera mídia fictícia; engine offline mostra disponibilidade incorreta? **Teste deve falhar**.
+- Home mostra azul #12355B, laranja #FF6A00 e branco. Cinema, Imago e Sonus alteram o contexto do campo de pedido ao Codex e preservam os rascunhos da sessão.
+- Enviar ao Codex fica desabilitado enquanto a ponte estiver indisponível. A Home mostra o estado retornado pela API.
 - API /health e /capabilities respondem versão, checkedAt e status.
 - Portas loopback e nenhuma escrita em diretórios Maestro.
 
 ## Fase 01 (UX)
 
 - 1440x900, 1280x720, 390x844 sem scroll horizontal; foco e teclado íntegros; acessibilidade básica.
-- Nova criação com vídeo: duração 5/10/15 e 30/60 tratados como sequência quando necessário.
+- O pedido em linguagem natural chega ao Codex via App Server. A interface apresenta resposta, falha de conexão e recuperação sem perder o rascunho.
+- Nova criação com vídeo pode pedir duração 5/10/15 ou 30/60, tratando durações maiores como sequência quando necessário.
 - Foto: formatos, resolução, estilo. Áudio: música/narração/clone/SFX sem controles irrelevantes.
 - Modo avançado recolhido por padrão; mudanças não quebram rascunho.
 
@@ -906,12 +1110,14 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 - UI exibe resolução nativa vs acabamento/crop.
 - Durante competição de VRAM, status WAITING_FOR_RESOURCES; não desaloja trabalho legítimo.
 - Arquivo resultante tem hash/ffprobe e histórico, seed/workflow/version.
+- Um pedido feito ao Codex atravessa o MCP, entra na fila e recebe o recibo do motor qualificado.
 
 ## Fase 04 (Cinema)
 
 - Criar personagem e referências, episódio, cena, take, três versões, aprovar uma e rejeitar outra; mudanças não destrutivas.
 - Reabrir projeto recupera ordem, decisões e parâmetros exatos.
 - Montar 2 vídeos + música/SFX existentes em timeline e exportar MP4 válido com áudio e ffprobe.
+- Na aba Continuação e edição, o Codex faz um corte solicitado por conversa e apresenta uma nova revisão. A versão anterior da timeline continua acessível.
 
 ## Fase 05 (Sonus)
 
@@ -921,7 +1127,7 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 
 ## Fase 06 (Codex MCP)
 
-- Studio funciona sem Codex; Codex consulta dados e propõe takes; **não inicia render antes da autorização**.
+- Codex encaminha o pedido com a autorização do host. O projeto e os jobs existentes podem ser consultados se o App Server ficar indisponível.
 - Ferramenta MCP aceita somente project IDs legítimos; rejeita caminhos arbitrários, comandos, campos extras.
 - Falha de Codex não cancela worker em execução.
 
@@ -937,36 +1143,43 @@ Cada fase gera `evidence/fase_NN.md` com commit SHA, máquina/versões relevante
 - Gestão de GPU não interfere em trabalhos antigos.
 - Somente módulos prontos aparecem como operacionais.
 
-
-
+O [ensaio Nilo na oficina](evidence/producao_nilo_20261124.md) registra a jornada executada, os arquivos e o limite entre verificação técnica e revisão humana.
 
 ---
 
-## ARQUIVO: `docs/13_ROADMAP_E_TAREFAS.md`
+## Fonte [docs/13_ROADMAP_E_TAREFAS.md](docs/13_ROADMAP_E_TAREFAS.md)
 
-# 13 — Roadmap para Inkling 2 Mini (execução incremental)
+# 13 — Plano de implantação do estúdio
 
-## Regras de escopo e ordem
+Responsável de engenharia: Codex. O proprietário define o produto e decide a aprovação artística. O objetivo desta entrega é fechar uma produção curta na sessão principal, da imagem avulsa à comparação e à continuação.
 
-Inkling implementa a base em **incrementos pequenos**, preferencialmente 1 módulo + 1 conjunto de testes por sessão. Codex depois revisa arquitetura, segurança e refinamento UX, sem reescrever do zero. Não iniciar fase seguinte enquanto a anterior tiver falha bloqueante.
+| Ordem | O que implantar | Onde | Critério para avançar |
+| --- | --- | --- | --- |
+| 1. Paridade | Confrontar registros ativos, aposentadorias, âncoras, presets e modos; separar render comprovado de capacidade consultada | Catálogo FastAPI, seleção do Cinema e do Imago | [Matriz por motor e fonte](docs/15_MIGRACAO_MAESTRO.md) |
+| 2. Galeria e elenco | Copiar criação para projeto com rastreio, abrir referência da ficha no gerador | Galeria avulsa, Assets, CinemaBoard | Mesmos bytes, IDs distintos, repetição segura, referência preenchida |
+| 3. Direção e versões | Ver a cena, selecionar movimento e estilo, gerar variação, comparar e preparar âncora | Estrutura do projeto, Cinema, FFmpeg e Biblioteca | Controle de câmera explícito, dois players e quadro reproduzível |
+| 4. Validação técnica | Exercitar a jornada na interface e executar as regressões de contrato, revisão e timeline | Edge, API e worker local | Três recibos, mídia íntegra, metadados e reabertura |
+| 5. Revisão humana | Escolher versão, comparar o encadeamento, inserir versão aprovada na montagem | Cena e Continuação e edição | Decisão do proprietário associada ao hash e nova revisão salva |
 
-| Fase | Escopo | Entregável comprovável |
-|---|---|---|
-| 00 | Preparar monorepo, preflight, API mínima, front Vite e tokens | Home compilando; API /health e /capabilities |
-| 01 | Home refinada + painel contextual Cinema/Imago/Sonus | Componente acessível responsivo e formulários validados |
-| 02 | Persistência projetos/episódios/cenas/takes/assets | CRUD + testes reinício + biblioteca |
-| 03 | Catálogo modelos/LoRAs/perfis e Comfy adapter isolado | Preflight correto, 1 job qualificado e recibo |
-| 04 | Cinema: storyboard, versões, aprovação, timeline básica | Projeto com 3 takes, comparação e export de mídia existente |
-| 05 | Sonus: voz/música/SFX adapter | Job real qualificado e biblioteca de áudio |
-| 06 | MCP ARTIFEX + Codex App Server bridge | Proposta e aprovação pelo agente sem bypass |
-| 07 | Pacote Tauri Windows, instalador, backup, UX polish | Instalação limpa e recuperação |
-| 08 | Codex review/QA/otimização | Auditoria, correções e benchmarks antes de release |
+## Resultado desta implantação
+
+As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](evidence/producao_nilo_20261124.md). A prévia A + C está na Biblioteca e as três versões podem ser revistas na cena. A etapa 5 aguarda a escolha do proprietário. A mudança de cor entre takes e os artefatos circulares observados em A exigem avaliação antes de usar o material em uma entrega final.
+
+## Implantação seguinte
+
+O Imago permite [editar uma seleção](evidence/imago_edicao_mascara.md) e [expandir as bordas](evidence/imago_expansao_bordas.md) em versões recuperáveis. A expansão foi exercitada com Qwen-Image 2.1 no runtime dedicado.
+
+Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Para distribuição, validar instalador Tauri em Windows limpo, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
+
+O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
+
+As fases 00 a 05 têm evidências históricas em `evidence/`. As fases 06 a 08 cobrem ampliação de MCP e recuperação, empacotamento e auditoria de distribuição. O ensaio de produção não certifica essas etapas.
 
 ## Backlog de engenharia (IDs)
 
 - **A-001:** gerar estrutura e scripts dev sem modificar o Maestro.
-- **A-002:** componentes Home com sidebar e 3 entradas; tokens visuais.
-- **A-003:** fluxo Form de criação tipado Cinema/Imago/Sonus.
+- **A-002:** componentes Home com sidebar e quatro entradas; tokens visuais.
+- **A-003:** painel de pedidos em linguagem natural para Cinema, Imago e Sonus.
 - **A-004:** API health/capabilities e schemas versionados.
 - **A-005:** SQLite migrations `projects`, `episodes`, `scenes`, `takes`, `assets`, `jobs`.
 - **A-006:** biblioteca com thumbnail/asset registries e checksum.
@@ -975,10 +1188,10 @@ Inkling implementa a base em **incrementos pequenos**, preferencialmente 1 módu
 - **A-009:** fila durável + ownership GPU + protocolo de cancelamento.
 - **A-010:** adapter ComfyUI de uma engine qualificada; smoke de 1 output.
 - **A-011:** projeto Cinema cenas/takes/versões/revisões.
-- **A-012:** timeline e export FFmpeg.
-- **A-013:** música/voz/SFX via 1 provider qualificado.
-- **A-014:** MCP read-only inicial e propostas tipadas.
-- **A-015:** Codex Bridge com aprovação host-owned.
+- **A-012:** timeline versionada, edição pelo Codex e export FFmpeg.
+- **A-013:** Musica e Sonus em interfaces próprias, conforme qualificação.
+- **A-014:** MCP ARTIFEX com contexto, propostas e ferramentas tipadas para geração e edição.
+- **A-015:** ponte Codex App Server com autorização pelo host. Começar pelo transporte na Fase 01.
 - **A-016:** Tauri sidecar Windows, logs e distribuição.
 - **A-017:** projeto demo original e screenshots/responsividade.
 - **A-018:** catálogo de licenças, SBOM, backup/restore.
@@ -987,33 +1200,31 @@ Inkling implementa a base em **incrementos pequenos**, preferencialmente 1 módu
 
 Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 não gera com qualidade consistente. UX simples e pipeline 100% honesto têm maior prioridade que recursos experimentais.
 
-## Padrão de entrega ao revisor Codex
+## Padrão de entrega por fase
 
-- Branch `inkling/phase-XX`, PR/diff, arquivos alterados, `evidence/`, testes, TODOs, riscos.
-- Codex valida schemas, regressões, comandos de build e licenças; se refinar, criar commits isolados.
-- Revisor não ativa cloud nem muda paths/instalação sem autorização.
+- Checkpoint Git identificado pela fase, arquivos alterados, testes e pendências em `evidence/`.
+- Validar schemas, regressões, comandos de build e licenças pertinentes.
 
+## Integrações da comunidade entregues em 25/11/2026
 
+Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](docs/04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](evidence/comunidade_integrada.md)
 
+**Pendência do ensaio de Íris em 25/11.** O pedido chegou ao worker com as duas referências da cena. O render Pika Flex aguardava memória na última consulta. Quando houver MP4 e recibo, conferir o arquivo e avaliar se o take reproduz o figurino e as referências. [Estado do job na sessão local](http://127.0.0.1:5180/v1/generations/e6237bac-a57d-46c4-b915-adb5a30a82c3)
 
 ---
 
-## ARQUIVO: `docs/14_GPU_E_OPERACAO.md`
+## Fonte [docs/14_GPU_E_OPERACAO.md](docs/14_GPU_E_OPERACAO.md)
 
-# 14 — GPU, VRAM, Inkling 2 Mini e operações Windows
+# 14 — GPU, VRAM e operação no Windows
 
 ## Ambiente-alvo conhecido
 
 PC principal com **NVIDIA RTX 5090 32 GB, Ryzen 9 7900X3D e 96 GB RAM**. Confirmar com inventário local no início do projeto; não codificar hardware fixo. ComfyUI, modelos, pesos e arquivos principais do Maestro permanecem onde já estão.
 
-## Inkling 2 Mini
-
-Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https://thinkingmachines.ai/news/inkling-2-mini/ (lançamento 20/11/2026). Pesos distribuídos ~20 GB (NVFP4/MXFP8); modelos GGUF quantizados podem variar memória. VRAM da inferência ainda inclui KV cache/overhead. **O fato de caber na 5090 não significa que o H3 caberá simultaneamente.**
-
 ## Política de scheduler
 
 - Início do job: medir VRAM total, livre e reservada + ComfyUI queue/history + processo proprietário. Se inspeção falhar, não descarregar nada.
-- Se Inkling estiver ativo em codificação, novo job pesado de vídeo só entra após aviso/ação do operador ou quando houver capacidade livre comprovada.
+- A fila usa a VRAM e RAM livres medidas pelo worker para decidir quando o motor pode iniciar.
 - Um lease persistente com `jobId`, owner, pid, heartbeat, child ownership, model, VRAM budget estimado e timeouts; lock cross-process.
 - Se o processo do worker cair: reconciliar estado do ComfyUI antes de repetir.
 - Nunca matar pelo nome `python.exe`, `ollama.exe`, `comfyui.exe` nem por PID sem provar ownership.
@@ -1022,6 +1233,8 @@ Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https:/
 
 ## Capacidade real vs estimativa
 
+O primeiro perfil Imago usa admissão de 28 GiB de VRAM livre e 32 GiB de RAM disponível antes de iniciar um prompt. O valor de VRAM é uma margem operacional baseada na bancada H3 Image local. O worker lê a fila no runtime dedicado, guarda um lease exclusivo na raiz de dados e usa o `jobId` como `prompt_id`. Uma resposta de submissão perdida leva à reconciliação por esse identificador. O worker mantém o job em `WAITING_FOR_RESOURCES` enquanto houver fila ativa ou memória insuficiente.
+
 - VRAM estimada por motor vem de benchmark local registrado. Sem dados, classificar `unknown` e exigir preflight/smoke.
 - Duração e resolução do render não implicam capacidade do modelo. Cine visual "1080p" pode ser 720p nativo + upscale; UI deve explicar.
 - O arquivo de vídeo recebe hash, ffprobe, duração, fps e tipo real.
@@ -1029,7 +1242,7 @@ Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https:/
 ## Paths e isolamento
 
 - `ARTIFEX_ROOT` configurável, sugerido `E:\Pemara\artifex`.
-- `ARTIFEX_DATA` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
+- `ARTIFEX_DATA_ROOT` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
 - Runtimes DEV no diretório próprio. Nunca `pip install -U` na instalação Python/ComfyUI do Maestro.
 - Tauri sidecar bundle só quando projeto estável; usar PyInstaller/embalagem de Python isolada, no ambiente build, conforme docs Tauri.
 
@@ -1039,14 +1252,22 @@ Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https:/
 - Picos de VRAM e tempo de inferência por engine são métricas, mas não ficam visíveis para novatos salvo tooltip.
 - Configurações e modelo ativo devem suportar restauração e rollback.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/15_MIGRACAO_MAESTRO.md`
+## Fonte [docs/15_MIGRACAO_MAESTRO.md](docs/15_MIGRACAO_MAESTRO.md)
 
 # 15 — Como reaproveitar o Maestro sem contaminar o ARTIFEX
+
+## Matriz de paridade levantada na instalação
+
+| Maestro (fonte em `pemara/services/studio`) | ARTIFEX | Situação e prova |
+| --- | --- | --- |
+| `image_engines.py` e `retired_models.py` | Qwen, Qwen + Fix e HiDream em Imago. H3 Image também está no catálogo dedicado. | Quatro opções de imagem. Resoluções e orientações cobertas por contrato. O recibo Qwen confirma referência real. |
+| `video_engines/registry.py`, `h3_workflow.py`, `h3_omni.py`, `h3_pika_flex.py` | H3 Base, V2, Omni e Pika no Cinema. Câmera fixa tem receita especializada. | Tipos de âncoras conferidos pelo catálogo. O teste desta implantação usa H3 Base com primeira âncora. A presença de arquivos de adapters antigos não habilita motores retirados. |
+| `anchor_intelligence/` e `h3_scene_profiles.py` | Ficha de elenco, referências persistentes, estilo por texto, preparação de quadro | O seletor de estilo não qualifica automaticamente os adaptadores especializados de realismo e movimento. A qualificação de cada LoRA permanece individual. |
+| Composição Qwen, YuE2, ACE-Step e perfis musicais | Musica avulso e por projeto | Consultar os recibos de Musica. Voz, conversão e consentimento ficam em Sonus. |
+
+Evidências visuais, limites e escopo de GPU em [criação visual](evidence/auditoria_criacao_visual_20261124.md).
 
 ## Regra: nunca editar o original
 
@@ -1078,44 +1299,29 @@ Fonte original: https://thinkingmachines.ai/model-card/inkling-2-mini/ e https:/
 4. Comparar vídeo/foto/áudio e hashes.
 5. Só então considerar migração em lote sob backup auditado.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/16_COMPONENTES_E_ESTADOS_UI.md`
+## Fonte [docs/16_COMPONENTES_E_ESTADOS_UI.md](docs/16_COMPONENTES_E_ESTADOS_UI.md)
 
 # 16 — Componentes funcionais, wireframe e estados de UI
 
-## Wireframe 1440px (referência, não pixels absolutos)
+## Percurso de navegação
 
-```text
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│ ARTIFEX          [Buscar projetos, arquivos...]                    [?] [⚙] [perfil] │
-├────────────┬──────────────────────────────────────┬───────────────────────────────┤
-│ Início     │ [Hero ARTIFEX — frase curta]         │ Nova criação                  │
-│ Projetos   │                                      │ [Vídeo] [Foto] [Áudio]        │
-│ Biblioteca │ [ Cinema ] [ Imago ] [ Sonus ]        │ Prompt / referências          │
-│ Modelos    │                                      │ Estilo · duração · formato    │
-│ Perfis     │ Projetos recentes  [Ver todos]       │ Qualidade · Motor            │
-│ Recursos   │ [project A] [project B] [project C]  │ [Avançado ▾] [Gerar]         │
-│            │                                      │                               │
-└────────────┴──────────────────────────────────────┴───────────────────────────────┘
-```
-
-Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia com largura. 16px base de borda de cartão, espaçamento 8/16/24px, tipografia sans moderna. Laranja neon só CTA, item ativo ou foco. Sem grandes marcas d'água, banners extras, paleta de cores na Home ou cinco módulos em fila.
+Home → Cinema, Imago, Sonus ou Musica. A conversa geral fica recolhida. O resultado pode permanecer na Galeria ou ser copiado para um projeto.
+Em Projetos → Estrutura, a seleção de cena limita o quadro de produção aos takes daquela cena. A aba Cinema reúne o elenco e todos os takes do projeto.
+A ficha de personagem contém nome, aparência e imagens. Cada imagem abre o Cinema com referência preenchida. Na comparação, **Preparar âncora** exibe o quadro exato antes de abrir outra geração.
 
 ## Mobile/narrow desktop
 
-- Em 900–1100px, painel Nova criação vira drawer/aba ao clicar; cartões fluem 1–2 colunas.
-- Em 390px, sidebar vira drawer, prompt ocupa largura, duração/formato em controles empilhados e CTA sempre acessível sem scroll horizontal.
+- Cartões se reorganizam conforme a largura. Os formulários dos geradores ocupam a área principal.
+- Em 390px, a navegação fica recolhida em um menu e o campo de pedido ocupa a largura do painel. A tela mantém o scroll vertical sem transbordar na horizontal.
 - Não esconder acesso ao Codex dentro de ícone sem rótulo: botão “Assistente” acessível.
 
 ## Componentes e contratos (nomes sugeridos)
 
 - `AppShell`: topbar, sidebar colapsável, layout responsivo, theme.
 - `CreativeModeCard`: ícone, title, resumo, selecção ativa.
-- `QuickCreatePanel`: tipo atual (`video/image/audio`), campos contextuais e confirmação.
+- `QuickCreatePanel`: pedido em linguagem natural, contexto atual (`video/image/audio`) e estado da conversa com o Codex.
 - `EnginePicker`: opções reais com estado `available/unknown/unavailable`, mensagens corretivas.
 - `StyleProfileGallery`: filtros realismo/anime/CGI/videogame/etc.
 - `AdvancedSettings`: apenas valores que a capacidade específica permite; colapsado por padrão.
@@ -1124,28 +1330,25 @@ Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia c
 - `ProjectWorkspace`: cenas, takes, versões, personagens, biblioteca e timeline.
 - `TakeViewer`: player, timecode, marcações de problema, versões, comparador, aprovação.
 - `JobProgress`: queued/waiting/running/verifying/done/failed; estimativas só quando confiáveis.
-- `CodexAssistant`: drawer com stream, propostas, pré-visualização de alteração e autorização.
-- `AudioWorkspace`: música, narração, voz e SFX com waveform e player.
+- `CodexAssistant`: conversa em Nova criação e na aba Continuação e edição, com resposta, propostas, prévia da revisão e autorização quando exigida.
+- `SonusWorkspace` atende voz e narração. `MusicWorkspace` reúne motor, perfil, letra, histórico e player.
 
 ## Microinterações
 
-- Selecionar Cinema/Imago/Sonus muda apenas contexto e dados da nova criação.
+- Cada módulo abre sua tela. Alternar entre a Home e os geradores mantém os rascunhos compatíveis com o contexto.
 - Alterar motor atualiza durações e resoluções elegíveis; parâmetro inválido é corrigido ou bloqueado com explicação.
 - Voltar a um projeto reabre a aba/cena ativa e restabelece seleção sem descartar dados.
 - “Novo take” guarda versão/dados antes de render, e “Cancelar” não elimina trabalhos de outros usuários/processos.
 - Toasters breves com link “Detalhes”, sem erro sumir antes da pessoa ler.
-- “Gerar” desabilitado quando engine indisponível. Se for teste de UI, botão informa “modo demonstração, não conectado”.
+- “Enviar ao Codex” fica desabilitado enquanto a ponte estiver indisponível. A conversa conectada informa quando o motor necessário estiver indisponível.
 
 ## Estados por componente
 
 Sempre implementar: `empty`, `loading`, `ready`, `submitting`, `success`, `error`, `offline`, `permission_required`, `disabled`. Não mostrar skeleton eterno. Empty state orienta próxima ação. Erro apresenta causa e ação recomendada. Ação em andamento não deve gerar duplicatas por clique duplo; backend protege por requestId.
 
-
-
-
 ---
 
-## ARQUIVO: `docs/EXTRACOES.md`
+## Fonte [docs/EXTRACOES.md](docs/EXTRACOES.md)
 
 # Registro de extrações open source
 
@@ -1153,26 +1356,41 @@ Preencher para cada módulo ou arquivo de código incorporado:
 
 | Data | Origem | Commit SHA | Arquivos | Licença | Alterações | Teste | Responsável |
 |---|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — | — |
+| 24/11/2026 | npm konva 9.3.22 e react-konva 18.2.14 | Releases npm fixadas por versão e integridade no package-lock | Dependências de ImageMaskEditor.tsx | MIT, avisos em apps/web/public/notices/imago-canvas.txt | Integração React escrita no ARTIFEX | Build e edição por máscara | Codex |
+| 25/11/2026 | OpenField, src/catalog.ts e server/loras.ts | 1c364121cd299da3959d7c8e77e12e9295a37943 | CameraDirection.tsx e cinema_loras.py | MIT, aviso em apps/web/public/notices/openfield.txt | Direções de câmera em português e identificação de famílias adaptada aos perfis locais | Compatibilidade por modo, família e hash | Codex |
+| 25/11/2026 | OpenTimelineIO, distribuição oficial PyPI | Versão 0.18.1 | services/api/requirements.txt e timeline/interchange.py | Apache-2.0, LICENSE e NOTICE em apps/web/public/notices/opentimelineio*.txt | Serialização OTIO e empacotamento das mídias | Reabertura de revisões, cortes e referências | Codex |
 
 Qualquer cópia de código deve acompanhar licenças/avisos de copyright e uma revisão das dependências. Se não houver extração, manter este arquivo apenas como registro.
 
+A ficha de elenco por cena segue a organização de personagens e referências do IV Studio. O fluxo de seleção e expansão do Imago segue o desenho de edição regional do InvokeAI. As implementações desses dois fluxos são locais. Os commits consultados constam em `references/open_source_lock.json`.
 
-
+Na expansão do Imago, o worker monta um grafo com os nós nativos `VAEEncode` e `SetLatentNoiseMask` do serviço ComfyUI. A extensão por reflexão usa `copyMakeBorder` do OpenCV já instalado. A composição e a gravação do PNG usam o Pillow da API. O adaptador usa essas interfaces sem copiar implementações de terceiros.
 
 ---
 
-## ARQUIVO: `prompts/FASE_00_FUNDACAO.md`
+## Fonte [contracts/README.md](contracts/README.md)
 
-# PROMPT — FASE 00: Fundação técnica (Inkling 2 Mini)
+# Contratos
 
-Você já leu `AGENTS.md`, `00_COMECE_AQUI_INKLING_2.md` e os docs 01/02/03/13. Faça APENAS Fase 00. Não altere Maestro, pesos, ComfyUI ou instalações globais.
+Os JSON Schemas e exemplos complementam o OpenAPI da aplicação. Eles registram o contrato de persistência e troca de dados entre frontend, Codex/MCP, workers e API.
+
+`sqlite_schema_v1.sql` inicia o catálogo próprio do ARTIFEX. As migrações seguintes vivem em `services/api/app/persistence/migrations`. Os contratos públicos para projetos e mídia usam `project.schema.json` e `asset.schema.json`. Consulte `/openapi.json` da API local para os contratos de edição, ordenação, importação e backup.
+
+As operações copy-to-project e frames recebem IDs e devolvem Asset. O OpenAPI inclui CopyRequest e FrameRequest. A API exige autenticação de sessão, limite JSON e idempotência por requestId. Exemplos e códigos de retorno estão no [capítulo 04](docs/04_API_E_CONTRATOS.md).
+
+---
+
+## Fonte [prompts/FASE_00_FUNDACAO.md](prompts/FASE_00_FUNDACAO.md)
+
+# PROMPT — FASE 00: Fundação técnica
+
+Você já leu `AGENTS.md`, `README.md` e os docs 01/02/03/13. Faça APENAS Fase 00. Não altere Maestro, pesos, ComfyUI ou instalações globais.
 
 ## Entrega
 
 1. Preflight somente leitura do Windows: Node/npm, Python, Rust/Cargo se instalado, FFmpeg, versão do ComfyUI se já responder local, porta 8188, arquitetura. Escrever `evidence/preflight.md`; não instalar nada automaticamente.
 2. Monorepo modular com `apps/web`, `apps/desktop`, `services/api`, `services/worker`, `services/mcp`, `packages/ui`, `packages/contracts`, `tests`, `evidence`.
-3. Inicializar Vite React TS + eslint/typecheck e design tokens de `design/tokens.css`. Criar Home com sidebar curta, hero, 3 cartões, projetos recentes DEMO e painel Nova criação com botões que alteram contexto. Confirmar ações via estados sem render real.
+3. Inicializar Vite React TS + eslint/typecheck e design tokens de `design/tokens.css`. Criar Home com sidebar curta, hero, 4 cartões, projetos recentes DEMO e painel Nova criação com botões que alteram contexto. Confirmar ações via estados sem render real.
 4. Inicializar FastAPI em `services/api`: GET /v1/health e /v1/capabilities; a resposta correta para modelos ausentes é `unavailable`, não `ready`.
 5. Criar scripts para iniciar/encerrar dev sem afetar serviços existentes; porta API dev diferente das do Maestro, configurável.
 6. Testes de schema/cors/health e frontend. Capturas, validação de teclado, build e evidencia `evidence/fase_00.md`.
@@ -1185,32 +1403,24 @@ Sem scroll horizontal, sem ``Gerar`` fingindo sucesso, sem arquivos maiores que 
 
 Mostre diff/arquivos, o que foi executado, testes com pass/fail e próximo prompt. Se faltar dependência, diagnostique e continue sem prometer instalação.
 
-
-
-
 ---
 
-## ARQUIVO: `prompts/FASE_01_HOME.md`
+## Fonte [prompts/FASE_01_HOME.md](prompts/FASE_01_HOME.md)
 
-# PROMPT — FASE 01: Experiência de criação
+# PROMPT — FASE 01: Pedidos em linguagem natural
 
-Implemente apenas UI/UX com base em `docs/03_UX_E_DESIGN_SYSTEM.md`, contratos e preview aprovada. Home é simples: três cartões Cinema/Imago/Sonus; projetos recentes; painel Nova criação por contexto, logo ARTIFEX, barra de busca e sidebar curta. Avançado fica recolhido.
+Leia `docs/03_UX_E_DESIGN_SYSTEM.md` e `docs/09_CODEX_MCP.md`. A Home tem quatro ferramentas e uma conversa geral recolhida. Implemente o transporte da conversa pelo Codex App Server com estado de sessão, resposta, erro e cancelamento. Avançado fica recolhido.
 
-- Cinema: entrada por texto/imagem/vídeo quando compatível, duração, aspecto, qualidade, estilo, motor Auto/explicito, upload de referências; aviso de takes múltiplos para durações longas.
-- Imago: gerar imagem, editar máscara, proporção, tamanho, qualidade, estilo, motor, múltiplas variantes (sem fake render).
-- Sonus: Música, Narração, SFX, Clonar/Converter voz. Campos específicos por tarefa, bloco de consentimento quando voz.
-- Renderizar estados `not installed`, `unavailable`, `ready` vindos da API. Não inventar motor conectado.
-- Ações reais: trocar formulários, validar dados, salvar rascunhos, criar pedido via API quando disponível; else exibir estado claro.
+- Cinema, Imago e Sonus oferecem exemplos e preferências opcionais. O pedido continua em linguagem natural. Duração, formato, estilo e referências ficam em Avançado quando suportados.
+- O bridge usa a sessão do usuário e transporta a conversa. A criação do primeiro job autorizado pertence à Fase 03.
+- Renderizar disponibilidade do App Server separada da prontidão dos motores. Preservar rascunho em falhas de conexão.
 - Vitrine de imagens com miniaturas somente de assets do projeto ou fixtures DEMO com identificação, nunca usar mídia externa não licenciada.
 
-Testes: TypeScript build, foco teclado, tela 1440x900/390x844, form validation, nenhuma regressão em api health. Salvar evidence/fase_01.md.
-
-
-
+Validar transporte com fixture, respostas incrementais, cancelamento, teclado, layout em 1440x900 e 390x844 e regressão da API. Registrar o teste com a instalação local do App Server e a autorização disponível. Salvar `evidence/fase_01.md`.
 
 ---
 
-## ARQUIVO: `prompts/FASE_02_DADOS_API.md`
+## Fonte [prompts/FASE_02_DADOS_API.md](prompts/FASE_02_DADOS_API.md)
 
 # PROMPT — FASE 02: Projetos, cenas, takes, assets e banco
 
@@ -1218,27 +1428,23 @@ Leia `docs/04_API_E_CONTRATOS.md`, `docs/05_DADOS_E_PROJETOS.md`, `contracts/`. 
 
 Não misture dados do Maestro e não utilize SQLite de projetos antigos. Crie fixtures do projeto demo com mídia gerada apenas se usuário fornecer; dados de texto podem ser DEMO. Teste após kill/restart, ids inválidos, path traversal, MIME falso, limite de tamanho, conflito de revision, idempotência. Registre comandos e evidência. Não implemente inferência nesta fase.
 
-
-
-
 ---
 
-## ARQUIVO: `prompts/FASE_03_MOTORES.md`
+## Fonte [prompts/FASE_03_MOTORES.md](prompts/FASE_03_MOTORES.md)
 
 # PROMPT — FASE 03: EngineRegistry, LoRAs e ComfyUI isolado
 
 Leia `docs/06_MOTORES_PERFIS_LORAS.md`, `docs/14_GPU_E_OPERACAO.md` e contrato de engine. Implemente EngineRegistry (capabilities reais), indexador LoRA seguro por metadata, perfil versionado, validation `Auto`/manual, job lifecycle persistido e adapter ComfyUI de mínima superfície. ComfyUI do Maestro NÃO deve ser atualizado nem modificado.
 
-Comece com FakeComfyServer nos testes (simula status e metadados, sempre rotulado fixture); nenhuma mídia fake na biblioteca real. Só após aceite do proprietário e preflight, smoke de um job real com modelo instalado; output verificado hash+ffprobe/Pillow. Qualquer runtime/version incompatível resulta status unavailable. Policy GPU com lock/ownership e estado WAITING_FOR_RESOURCES; não interromper Inkling ou outros processos.
+Comece com FakeComfyServer nos testes (simula status e metadados, sempre rotulado fixture); nenhuma mídia fake na biblioteca real. Só após aceite do proprietário e preflight, smoke de um job real com modelo instalado; output verificado hash+ffprobe/Pillow. Qualquer runtime/version incompatível resulta status unavailable. Policy GPU com lock/ownership e estado WAITING_FOR_RESOURCES; preservar os processos alheios.
+
+Conecte a conversa da Home ao caminho MCP ARTIFEX → API → worker → ComfyUI. O primeiro aceite ponta a ponta começa com um pedido em linguagem natural e termina com um job e seu recibo. Use o recorte de ferramentas em `docs/09_CODEX_MCP.md`.
 
 Registrar evidência e perguntas abertas; não adicionar novos modelos por iniciativa própria.
 
-
-
-
 ---
 
-## ARQUIVO: `prompts/FASE_04_CINEMA.md`
+## Fonte [prompts/FASE_04_CINEMA.md](prompts/FASE_04_CINEMA.md)
 
 # PROMPT — FASE 04: Cinema, takes, timeline
 
@@ -1246,12 +1452,11 @@ Leia `docs/07_CINEMA_E_CONTINUIDADE.md`, `docs/05_DADOS_E_PROJETOS.md`. Implemen
 
 Timeline MVP: faixas vídeo, voz, música, efeitos; arrastar/recortar clips sem modificar mídias originais, salvar estado e exportar usando FFmpeg local. Não reproduzir todos os recursos de Premiere; primeiro export válido de duas mídias fornecidas e um áudio, com hashes/duração. Depois ampliar. Testes de continuidade e timeline. Nenhum render GPU em lote sem autorização.
 
-
-
+Crie a aba **Continuação e edição**. Ligue a seleção da timeline à conversa do Codex e às ferramentas MCP para aplicar operações tipadas em uma nova revisão. Teste um corte pedido em linguagem natural e mostre a prévia e a revisão anterior. Quando a continuação precisar de um take novo, use o fluxo de geração da Fase 03 com as referências e permissões do projeto.
 
 ---
 
-## ARQUIVO: `prompts/FASE_05_SONUS.md`
+## Fonte [prompts/FASE_05_SONUS.md](prompts/FASE_05_SONUS.md)
 
 # PROMPT — FASE 05: SONUS
 
@@ -1259,25 +1464,19 @@ Leia `docs/08_SONUS_AUDIO.md`, `docs/11_SEGURANCA_LICENCAS.md`. Criar UI Music/N
 
 Salvar assets áudios e metadados com hashes; preview, waveform, duração, stems se disponíveis, salvar na biblioteca de projeto. Sincronia FFmpeg de trilhas. Testes de ausência de consentimento, uploads inválidos, motor sem capacidade, saída corrompida, projeto reaberto.
 
-
-
-
 ---
 
-## ARQUIVO: `prompts/FASE_06_CODEX_MCP.md`
+## Fonte [prompts/FASE_06_CODEX_MCP.md](prompts/FASE_06_CODEX_MCP.md)
 
 # PROMPT — FASE 06: Codex/Artifex MCP
 
-Leia `docs/09_CODEX_MCP.md`. Criar `services/mcp` com servidor **MCP ARTIFEX** e ferramentas tipadas list/read e propostas. Criar bridge para **Codex App Server** atual, não um servidor Codex MCP obsoleto. Preservar login do usuário externo ao app, sem chaves no UI.
+Leia `docs/09_CODEX_MCP.md`. Complete e valide o **MCP ARTIFEX** e a ponte com o **Codex App Server** que começaram nas fases 01, 03 e 04. Preserve login do usuário e credenciais no host.
 
-Em um projeto aberto, agente pode listar cenas, identificar versões e sugerir retake ou criar draft/plan. O host apresenta mudança para aprovação. Operação de gerar, gastar, clonar voz, deletar ou editar timeline requer autorização por usuário e limites. Não dar shell genérico. Testes de conexão, tool authorization, prompt injection, offline e timeout; Studio continua gerando sem Codex.
-
-
-
+Testar escopo do projeto, aprovação pelo host, propostas, edição versionada, operações com custos, entrada não confiável, timeout e recuperação. Jobs existentes continuam e o projeto pode ser aberto se a conversa ficar indisponível.
 
 ---
 
-## ARQUIVO: `prompts/FASE_07_DESKTOP.md`
+## Fonte [prompts/FASE_07_DESKTOP.md](prompts/FASE_07_DESKTOP.md)
 
 # PROMPT — FASE 07: Desktop Windows, confiabilidade e distribuição
 
@@ -1285,17 +1484,20 @@ Encapsular UI pronta em Tauri 2/Rust Windows. Sidecar Python isolado conforme do
 
 Testar instalação em perfil Windows novo; ffmpeg, Python sidecar, Tauri/WebView2, execução sem privilégios admin, Windows Defender, cancelamento, atualização/rollback, desinstalar sem apagar mídias por default. Sem publicar binário ou release automaticamente.
 
-
-
-
 ---
 
-## ARQUIVO: `prompts/FASE_08_REFINO_CODEX.md`
+## Fonte [prompts/FASE_08_REFINO_CODEX.md](prompts/FASE_08_REFINO_CODEX.md)
 
 # PROMPT — FASE 08: Revisão profissional posterior com Codex
 
-Você é Codex, revisor técnico do código criado inicialmente pelo Inkling 2 Mini. Leia AGENTS.md, docs/ e evidence/; faça AUDITORIA por risco e diffs, não uma reescrita total. Valide API schemas, invariantes de banco, auth local, uploads, paths, GPU, MCP, licença das extrações, UX e acessibilidade. Classifique bloqueios P0/P1/P2.
+Você é Codex, responsável pela engenharia do ARTIFEX. Leia AGENTS.md, docs/ e evidence/; faça AUDITORIA por risco e diffs, não uma reescrita total. Valide API schemas, invariantes de banco, auth local, uploads, paths, GPU, MCP, licença das extrações, UX e acessibilidade. Classifique bloqueios P0/P1/P2.
 
 Depois: corrigir bugs com testes, refatorar arquivos grandes incrementalmente, executar suite e benchmark fixado, criar CI Windows, validar instalação limpa, fluxo projeto + geração + montagem + export e recuperação após queda. Preserve a marca (azul #12355B, laranja #FF6A00, branco). Registre before/after com evidência. Não ativar cloud nem gastar recursos sem aprovação.
 
+---
 
+## Fonte [prompts/RESUMO_PARA_NOVA_SESSAO.md](prompts/RESUMO_PARA_NOVA_SESSAO.md)
+
+# Retomar a engenharia do ARTIFEX
+
+Leia o README, AGENTS, a matriz do Maestro, o plano de implantação e a evidência mais recente. Confira a sessão e as filas antes de retomar. Preserve IDs, mídias, decisões humanas e autorizações específicas de cada execução.

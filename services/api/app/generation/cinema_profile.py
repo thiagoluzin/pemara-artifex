@@ -170,9 +170,16 @@ def workflow(
 
 class CinemaRegistry:
     def __init__(self, client: ComfyClient | None):
+        from .registry import LoraIndex
+
         self.client = client
+        self.loras = LoraIndex(client.root if client else None)
         self._lock = Lock()
         self._cache: dict[bool, tuple[float, dict]] = {}
+        self._native_cache = {}
+        self._unreachable_until = 0.0
+        self._quick_until = 0.0
+        self._quick_result = ("unknown", [])
 
     def check(self, *, guided: bool = False, fresh: bool = False) -> dict:
         with self._lock:
@@ -210,11 +217,44 @@ class CinemaRegistry:
                 self._cache[guided] = (monotonic() + 8, manifest)
             return manifest
 
+    def native_status(self, profile, mode, camera_profile=None):
+        from . import quick_video as video
+        if profile == video.PROFILE:
+            return self.quick_status()
+        key = (profile, mode, camera_profile)
+        with self._lock:
+            until, result = self._native_cache.get(key, (0, None))
+            if monotonic() >= until:
+                count = {"text": 0, "first": 1, "pair": 2, "reference": 1}[mode]
+                if profile == video.CHOREO:
+                    count = 4
+                graph = video.native_graph({"profileId": profile, "clipMode": mode, "cameraProfile": camera_profile,
+                                            "referenceAssetIds": [""] * count}, 0, "check")
+                result = self._status(graph, video.files_for(profile, mode))
+                if profile == video.PIKA and result[0] == "available":
+                    from .cinema_loras import binding
+
+                    required = video.files_for(profile, mode)[-1][1]
+                    if not any(binding(item, required) == "bound" for item in self.loras.list()):
+                        result = ("incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"])
+                self._native_cache[key] = (monotonic()+30, result)
+            return result
+
+    def quick_status(self) -> tuple[str, list[str]]:
+        from . import quick_video
+        with self._lock:
+            if monotonic() >= self._quick_until:
+                self._quick_result = self._status(quick_video.GRAPH, quick_video.FILES)
+                self._quick_until = monotonic() + 8
+            return self._quick_result
+
     def _status(self, graph: dict, model_files: tuple) -> tuple[str, list[str]]:
         if not self.client:
             return "disabled", ["VIDEO_RUNTIME_NOT_CONFIGURED"]
         if not all(shutil.which(name) for name in ("ffmpeg", "ffprobe")):
             return "disabled", ["VIDEO_TOOLS_NOT_AVAILABLE"]
+        if monotonic() < self._unreachable_until:
+            return "unknown", ["COMFY_UNREACHABLE"]
         try:
             self.client.runtime()
             nodes = {
@@ -246,13 +286,15 @@ class CinemaRegistry:
                 return "missing_model", missing
             if (
                 "minimax" not in _options(nodes["CLIPLoader"], "type")
-                or "res_multistep"
+                or ("lcm" if "ManualSigmas" in nodes else "res_multistep")
                 not in _options(nodes["KSamplerSelect"], "sampler_name")
-                or "simple" not in _options(nodes["BasicScheduler"], "scheduler")
+                or ("BasicScheduler" in nodes and "simple" not in _options(nodes["BasicScheduler"], "scheduler"))
             ):
                 return "incompatible_runtime", ["COMFY_WORKFLOW_OPTIONS_CHANGED"]
             return "available", []
         except ComfyError as exc:
+            if exc.code == "COMFY_UNREACHABLE":
+                self._unreachable_until = monotonic() + 4
             return (
                 "incompatible_runtime"
                 if exc.code == "COMFY_RUNTIME_INCOMPATIBLE"

@@ -29,7 +29,17 @@ def require_revision(project: sqlite3.Row, expected: int) -> None:
         )
 
 
+def require_storage_idle(row: sqlite3.Row) -> None:
+    if "storage_phase" in row.keys() and row["storage_phase"] is not None:
+        raise WorkspaceError(
+            409,
+            "PROJECT_STORAGE_PENDING",
+            "Conclua a operação de armazenamento deste projeto em Projetos.",
+        )
+
+
 def require_active(row: sqlite3.Row) -> None:
+    require_storage_idle(row)
     if row["archived_at"] is not None:
         raise WorkspaceError(
             409,

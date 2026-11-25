@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.persistence.assets import Assets
 from app.persistence.database import Database, utc_now
-from app.persistence.workspace_queries import audit, require_active, require_project
+from app.persistence.workspace_queries import audit, require_active, require_project, require_storage_idle
 from app.workspace.errors import WorkspaceError
 
 from .contracts import FPS, ExportTimeline
@@ -160,6 +160,10 @@ class Exports:
 
     def path(self, project_id: str, export_id: str) -> Path:
         with self.database.transaction() as conn:
+            project = require_project(conn, project_id)
+            require_storage_idle(project)
+            if project["archive_id"]:
+                raise WorkspaceError(409, "PROJECT_MEDIA_ARCHIVED", "Restaure o projeto no menu Projetos para abrir esta exportação.")
             if self._get(conn, project_id, export_id)["status"] != "COMPLETED":
                 raise WorkspaceError(
                     409, "EXPORT_NOT_READY", "A exportação ainda não terminou."

@@ -1,5 +1,14 @@
 # 04 — API REST v1 e contratos tipados
 
+## Mídia da galeria e quadro de partida
+
+| Ação | Requisição JSON local | Resposta |
+| --- | --- | --- |
+| Copiar criação avulsa | `POST /v1/assets/{id}/copy-to-project` com `projectId` e `requestId` | 201 e Asset do destino. O original conserva ID e SHA-256. |
+| Preparar âncora | `POST /v1/assets/{id}/frames` com `frame` inteiro a partir de zero e `requestId` | 201 e Asset PNG no projeto do vídeo. O índice se refere ao quadro decodificado. |
+
+Repetir a mesma operação com o mesmo requestId recupera o recibo. Ao preparar ou copiar conteúdo idêntico, a derivação reutiliza o asset no destino e registra a origem adicional quando necessário. O upload comum mantém seu retorno de duplicidade. Um índice fora da duração retorna 422. O host autentica as duas operações e limita o corpo JSON.
+
 ## API local (primeiro MVP)
 
 Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprovada e token local de sessão (ou IPC nativo). Operações de escrita com validação de schema, rate limit e eventos auditados.
@@ -14,11 +23,13 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 | GET | `/v1/engines?mediaType=video` | Catálogo filtrado | Tipo, entrada, duração/formatos, disponibilidade |
 | GET | `/v1/engines/{id}` | Capacidade detalhada | Modelo/version/workflow/limites e condicionantes |
 | GET | `/v1/profiles` | Perfis de estilo, câmera, movimento, áudio | `compatibleEngineIds`, efeitos esperados e avisos |
+| GET | `/v1/music` | Opções do Musica | `engines` informa disponibilidade e durações, `genres` lista os perfis e `collectionId` identifica a Galeria avulsa usada em `audioGeneration.projectId` |
 | GET | `/v1/loras?engineId={id}` | LoRAs compatíveis | Família detectada, metadados, licença, status |
 | POST | `/v1/projects` | Criar projeto | Nome + tipo + metadados; idempotência |
 | GET | `/v1/projects` | Paginar projetos | Ordenação estável |
 | GET | `/v1/projects/{id}` | Detalhes | Episódios/takes e resumos, sem paths brutos |
-| PATCH | `/v1/projects/{id}` | Editar com controle de versão | `expectedRevision` obrigatório |
+| PATCH | `/v1/projects/{id}` | Editar, arquivar no G: ou restaurar | `expectedRevision` obrigatório |
+| POST | `/v1/projects/{id}/delete` | Apagar o projeto e os dados que pertencem a ele | `expectedRevision` e `confirmName` correspondem ao projeto atual |
 | POST | `/v1/projects/{id}/episodes` | Criar episódio | Ordenação, referência a projeto |
 | PATCH | `/v1/projects/{id}/episodes/{episodeId}` | Editar, reordenar ou arquivar episódio | `expectedRevision` do projeto |
 | POST | `/v1/projects/{id}/scenes` | Criar cena | Estado canônico e descrição |
@@ -53,7 +64,9 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 
 ## Projetos e biblioteca na Fase 02
 
-O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. O campo `archived` permite arquivar e restaurar. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
+O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
+
+Em `PATCH /v1/projects/{id}`, `archived: true` grava e verifica o pacote do projeto antes de remover os arquivos ativos. `archived: false` valida o pacote e restaura os arquivos. `archivedOnDisk` sinaliza que o projeto está no G:. `storageOperation` indica uma operação iniciada que ainda pode ser concluída. A exclusão exige o nome exato e retorna `{ "projectId": "…", "deleted": true }`. Gerações e exportações em andamento bloqueiam as operações de armazenamento com `PROJECT_WORK_ACTIVE`.
 
 Listas de projetos e mídia usam `limit` e `cursor`. O histórico usa `beforeRevision`. O detalhe do projeto contém `project`, `episodes`, `scenes` e `takes`. A biblioteca entrega [metadados públicos do asset](../contracts/asset.schema.json), incluindo `previewUrl` e `thumbnailUrl` quando disponíveis.
 
@@ -86,17 +99,18 @@ Na Fase 01, `/v1/capabilities` indica `assistant.status: available` com `reason:
 
 ## Pedidos em texto ao Codex
 
-`POST /v1/codex/turns` recebe `conversationId` e `requestId` como UUIDs v4, `module` com `cinema`, `imago` ou `sonus`, e `prompt` de até 24 mil caracteres. `previousRequestId` é opcional. `preferences` aceita `durationSeconds` para vídeo e áudio, `format` para a proporção de vídeo ou imagem e `style` para qualquer módulo. O OpenAPI documenta os campos e a API valida o tamanho do corpo antes de interpretar o JSON.
+`POST /v1/codex/turns` recebe `conversationId` e `requestId` como UUIDs v4, `module` com `cinema`, `imago`, `sonus` ou `music`, e `prompt` de até 24 mil caracteres. `previousRequestId` é opcional. `preferences` aceita `durationSeconds` para vídeo e áudio, `format` para a proporção de vídeo ou imagem e `style` para qualquer módulo. O OpenAPI documenta os campos e a API valida o tamanho do corpo antes de interpretar o JSON.
 
 ### Sonus
 
-- `GET /v1/sonus` informa o perfil real, as vozes disponíveis e o estado dos modos de áudio. `GET /v1/engines?mediaType=audio` consulta o motor e `GET /v1/generations?projectId={id}&mediaType=audio` filtra o histórico.
-- Em `module=sonus`, `audioGeneration` autoriza uma narração com `projectId`, `profileId=sonus_narration_ptbr_v1`, `voiceId`, `text`, `rate` e `userApproval=true`. O perfil usa duração natural. A autorização vale para o texto e a voz enviados. O job retorna `receipt.audio` com amostragem, formato, voz e forma de onda.
-- `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe o UUID do ativo de áudio do mesmo projeto, `ownerReference=self` e `consent=true`. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
+- `GET /v1/sonus` informa a disponibilidade dos motores, os perfis de interpretação e o estado da separação de fundo. `GET /v1/engines?mediaType=audio` consulta os motores e `GET /v1/generations?projectId={id}&mediaType=audio` filtra o histórico do projeto.
+- Para texto para voz em `module=sonus`, `audioGeneration` recebe `projectId`, `profileId=sonus_drama3_ptbr_v1`, `presetId`, `text`, `title` e `userApproval=true`. O campo opcional `voiceProfileId` seleciona uma referência de clonagem autorizada. O recibo registra a interpretação, as amostras e a forma de onda.
+- Para troca de voz, `audioGeneration` recebe `projectId`, `profileId=sonus_seed_vc_v1`, `sourceAssetId`, `audioTrack`, `voiceProfileId`, `preserveBackground`, `title` e `userApproval=true`. `GET /v1/projects/{id}/sonus/conversion-source/{assetId}` informa as faixas presentes, a duração e a origem temporal do ativo.
+- `GET` e `POST /v1/projects/{id}/sonus/voice-profiles` consultam e registram consentimentos para `clone` ou `convert`. O registro recebe `requestId`, `sourceAssetId` do mesmo projeto, `ownerReference=self` e `consent=true`. Para `clone`, informe `label` e `transcript`. `allowConversion=true` amplia o consentimento à troca de voz quando a gravação tem até 30 segundos. `POST /v1/projects/{id}/sonus/voice-profiles/{id}/revoke` revoga a autorização e retorna o estado persistido.
 
 O estado é `pending`, `running`, `cancelling`, `completed`, `canceled` ou `failed`. `text` contém o trecho mais recente da resposta. `error` contém um código público nas falhas. `contextReset` indica que o pedido abriu outra sessão do Codex depois que a conversa anterior ficou indisponível. O histórico corrente guarda até 12 pedidos por conversa em memória. A UI consulta o pedido original quando a conexão cai durante o envio.
 
-Para Imago, `generation` opcional recebe `projectId`, `profileId`, `aspectRatio`, `engineSelection` e `userApproval: true`. A interface envia esses campos quando o usuário marca **Autorizar uma imagem local** e escolhe o projeto. A ponte associa o `requestId` a uma autorização de uso único no turno. O snapshot devolve `jobId` assim que a ferramenta MCP registra a fila. O cancelamento da conversa encerra a autorização. Um job já enfileirado tem cancelamento próprio.
+Para Imago, `generation` fixa destino, perfil, motor, modo e referências autorizadas. A criação avulsa usa o ID interno da galeria. A ponte vincula o requestId ao turno e devolve o jobId quando a fila o recebe.
 
 ## Máquina de estados de geração
 
@@ -138,3 +152,25 @@ Não retornar stacktrace, token, caminhos completos, hostname ou metadados inter
 - Endpoints com ações irreversíveis exigem autorização explícita e trilha auditável.
 - `Auto` decide pelo catálogo qualificado, não pelo prompt do agente; resposta de preview informa seleção justificada.
 - Ao iniciar job, responder 202 + `jobId`, não esperar render síncrono no request.
+
+## Imago — edição por máscara
+
+Na sessão local, GET /v1/assets/{sourceId}/masks lista as seleções daquela imagem. POST no mesmo endereço recebe um PNG com transparência e requestId na query. As dimensões correspondem ao original após a orientação EXIF. O alfa zero protege o pixel e a opacidade parcial controla a mistura nas bordas. Cada seleção distinta recebe um ativo imutável no destino da fonte. Repetir o salvamento dos mesmos pixels recupera o ativo existente.
+
+O pedido autenticado do Codex em imageMode=mask vincula uma referência e maskAssetId. O worker envia ao motor de referência uma janela ao redor da seleção, com contexto e proporção ajustados ao perfil. Na volta desfaz o ajuste, aplica o alfa da máscara e registra o PNG nas dimensões da fonte. O recibo maskedEdit identifica a referência, a máscara, as dimensões finais e as contagens de pixels alterados dentro e fora dela. A saída reutilizável é de oito bits por canal. A versão salva e o original podem ser comparados na geração. Reabrir máscara recupera a seleção exata daquele recibo.
+
+## Imago — expansão de bordas
+
+O painel consulta `imageEngines[].supportsExpansion` em `GET /v1/capabilities`. O pedido ao Codex usa `imageMode=expand`, `intent=image_edit`, uma imagem de referência no projeto e o objeto `expansion` com `left`, `top`, `right` e `bottom` em pixels. Cada margem admite um inteiro de 0 a 2.048. Pelo menos uma margem precisa ser positiva e a saída pode ter até 40 megapixels. A API verifica o perfil Qwen e os nós locais necessários.
+
+O ativo de saída é um PNG nas dimensões da fonte orientada somadas às margens. A região original conserva os valores de cor e alfa de oito bits. O recibo `expansion` contém a referência, as quatro margens, as dimensões originais e a área acrescentada em pixels. A galeria permite abrir a fonte ou usar a versão ampliada como nova referência.
+
+## Cinema — zoom central guiado
+
+`GET /v1/cinema/options` informa disponibilidade e motivos em `engines[].cameraProfiles.center_zoom_125` no H3 Base. A autorização de vídeo admite `cameraProfile: "center_zoom_125"` com `profileId: "h3_base_native_v1"`, `clipMode: "first"` e uma referência do próprio destino. O worker consulta o runtime novamente ao despachar o job. O campo opcional fica fora da impressão digital de pedidos que usam o modo anterior. O recibo inclui `camera.targetScale` e `camera.lastFrameCrop` nas coordenadas da abertura já ajustada à saída. A escala registrada no recibo é a solicitada ao modelo.
+
+## Intercâmbio de montagem, elenco e câmera
+
+- `GET /v1/projects/{projectId}/timeline/interchange?revision=N` baixa um OTIOZ com a revisão solicitada, faixas em ordem, lacunas, intervalos de origem com fim exclusivo e uma cópia de cada mídia utilizada. O exportador verifica o SHA-256 ao empacotar. O volume por clipe fica nos metadados ARTIFEX. O MP4 de exibição continua disponível pelo exportador FFmpeg.
+- A criação e a atualização de personagem aceitam `sceneLook` com `sceneId`, `wardrobe` e de uma a três `referenceAssetIds` do projeto. Uma atualização com `expectedRevision` preserva os figurinos das outras cenas. `GET /v1/projects/{projectId}/cinema/scenes/{sceneId}/characters/{characterId}` devolve a ficha para abrir o Cinema com as imagens na ordem salva.
+- `GET /v1/loras?profileId=…&clipMode=…` qualifica os arquivos para o modo solicitado. Uma vinculação Pika Flex exige o SHA-256 da versão qualificada. O catálogo de câmera envia a direção textual ao motor. A disponibilidade do zoom guiado vem de `/v1/cinema/options`.

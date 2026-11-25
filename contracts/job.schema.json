@@ -89,6 +89,8 @@
       "type": "boolean"
     },
     "mediaType": {"enum": ["image", "video", "audio"]},
+    "title": {"type": "string", "minLength": 1, "maxLength": 120},
+    "intent": {"enum": ["music", "narration", "voice_clone", "voice_conversion"]},
     "backgroundRepair": {
       "type": "object",
       "required": ["clipId", "timelineId"],
@@ -122,18 +124,33 @@
       "required": ["artifactId", "jobId", "kind", "sha256", "bytes", "mime", "engineId", "engineVersion", "workflowHash", "createdAt", "humanReviewStatus"],
       "properties": {
         "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "camera": {"type":"object","required":["profile","targetScale","lastFrameCrop"],"properties":{"profile":{"const":"center_zoom_125"},"targetScale":{"const":1.25},"lastFrameCrop":{"type":"object","required":["x","y","width","height"],"properties":{"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}}}},
+        "expansion": {
+          "type":"object","required":["sourceAssetId","margins","sourceWidth","sourceHeight","addedPixels"],
+          "properties":{
+            "sourceAssetId":{"type":"string","format":"uuid"},"sourceWidth":{"type":"integer","minimum":1},
+            "sourceHeight":{"type":"integer","minimum":1},"addedPixels":{"type":"integer","minimum":1},
+            "margins":{"type":"object","required":["left","top","right","bottom"],"propertyNames":{"enum":["left","top","right","bottom"]},"additionalProperties":{"type":"integer","minimum":0,"maximum":2048}}
+          }
+        },
+        "maskedEdit": {"type":"object","required":["sourceAssetId","maskAssetId","changedPixels","outsideChangedPixels","width","height"],"properties":{"sourceAssetId":{"type":"string","format":"uuid"},"maskAssetId":{"type":"string","format":"uuid"},"changedPixels":{"type":"integer","minimum":1},"outsideChangedPixels":{"const":0},"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},
         "replacesAssetId": {"type": "string", "format": "uuid"},
         "audio": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["sampleRate", "sampleCount", "channels", "codec", "locale", "voiceId", "waveform"],
+          "required": ["sampleRate", "sampleCount", "channels", "codec", "waveform"],
           "properties": {
             "sampleRate": {"type": "integer", "minimum": 8000, "maximum": 48000},
             "sampleCount": {"type": "integer", "minimum": 1},
-            "channels": {"const": 1},
+            "channels": {"enum": [1, 2]},
             "codec": {"const": "pcm_s16le"},
             "locale": {"const": "pt-BR"},
             "voiceId": {"enum": ["daniel", "maria"]},
+            "presetId": {"enum": ["narrador", "locutor", "grave", "entusiasmado"]},
+            "sourceAssetId": {"type": "string", "format": "uuid"},
+            "audioTrack": {"type": "integer", "minimum": 0, "maximum": 255},
+            "sourceSamples": {"type": "integer", "minimum": 1},
+            "preservedBackground": {"type": "boolean"},
             "waveform": {
               "type": "array", "minItems": 96, "maxItems": 96,
               "items": {"type": "number", "minimum": 0, "maximum": 1}

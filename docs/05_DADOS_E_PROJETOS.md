@@ -1,5 +1,9 @@
 # 05 — Dados, estrutura de projeto e versionamento
 
+## Origem de uma derivação
+
+A galeria interna e os projetos têm bibliotecas separadas. Uma cópia da galeria recebe ID do destino e conserva os bytes e o hash do original. O registro de origem guarda `sourceAssetId` e `sourceSha256`. Um quadro extraído guarda também `frame`. A geração seguinte faz referência ao PNG por ID. As versões e as decisões humanas pertencem ao take. O link `#projetos/{projectId}/cena/{sceneId}` reabre a cena salva.
+
 ## Objetivo
 
 Usuário pode abrir "Yu Yu Hakusho", ver personagens aprovados, cenas, takes, imagens, trilhas e continuar de onde parou, sem arquivos órfãos ou identidades mudando silenciosamente. A aplicação oferece ferramenta de criação; referência a personagem/obra existente não concede direitos sobre imagens, músicas ou vozes de terceiros.
@@ -63,7 +67,7 @@ DRAFT/REFERENCE_PENDING/APPROVED/REJECTED (com motivo). Nada substitui asset apr
 
 Use SQLite WAL + foreign keys + transações. `schema_migrations` versionado. `revision` otimista, versão `INTEGER`. Todo evento importante gera `audit_events` e `job_events`. Teste kill/restart para que job não perca identificação. Provar que reabrir app preserva estado.
 
-As migrações 1 e 2 preparam e versionam o banco próprio do ARTIFEX. A revisão do projeto cobre alterações na estrutura e importações. O histórico usa `audit_events` e guarda o antes e o depois dos campos editados e a mudança de posição quando aplicável. Arquivar preserva os registros e permite restaurar. O identificador de aplicação do SQLite protege contra a abertura de bancos alheios com o mesmo nome.
+As migrações 1 e 2 preparam e versionam o banco próprio do ARTIFEX. A revisão do projeto cobre alterações na estrutura e importações. O histórico usa `audit_events` e guarda o antes e o depois dos campos editados e a mudança de posição quando aplicável. O identificador de aplicação do SQLite protege contra a abertura de bancos alheios com o mesmo nome.
 
 A migração 4 guarda os estados completos da montagem em `timeline_revisions`, vinculados ao mesmo projeto. Os clipes guardam `assetId`, posição, início e fim exclusivo em quadros da montagem. Uma revisão recuperada volta como nova revisão. As versões de take preservam a mídia e os parâmetros associados ao recibo. Aprovações e marcadores exigem o SHA-256 exato. O backup inclui personagens, versões, marcações e revisões da montagem junto aos originais.
 
@@ -71,4 +75,12 @@ A migração 4 guarda os estados completos da montagem em `timeline_revisions`, 
 
 Exportar projeto como manifesto + mídia + checksums, sem copiar pesos. Restore com verificação de hash, sem modificar projeto existente (importar como ID novo ou merge explícito). Validar espaço disponível antes de iniciar.
 
-**Criar backup local** publica `backups/{backupId}/manifest.json` junto dos originais copiados após conferir tamanho e SHA-256. O manifesto inclui estrutura, revisão, histórico e caminhos relativos dos arquivos copiados. Cada operação cria seu próprio diretório. O restore e o pacote ZIP estão na Fase 07.
+**Criar backup local** publica `backups/{backupId}/manifest.json` junto dos originais copiados após conferir tamanho e SHA-256. O manifesto inclui estrutura, revisão, histórico e caminhos relativos dos arquivos copiados. Cada operação cria seu próprio diretório.
+
+## Arquivar, restaurar e apagar projetos
+
+**Arquivar no G:** publica `G:/Projetos_Arquivados/ARTIFEX/{projectId}.zip` com o catálogo do projeto, mídias, exportações, backups e arquivos de geração identificados pelo ARTIFEX. O manifesto registra tamanho, SHA-256 e data de modificação dos arquivos. A API relê o ZIP antes de remover os arquivos ativos. O catálogo SQLite conserva a entrada para a aba **Arquivados** e guarda a etapa da operação para retomar em caso de interrupção. `ARTIFEX_ARCHIVE_ROOT` permite definir uma raiz isolada para testes.
+
+**Restaurar** confere o ZIP e devolve os arquivos aos caminhos do projeto, mantendo o mesmo identificador. O pacote é removido depois que os arquivos ativos voltam. Projetos arquivados apenas no catálogo podem ser movidos ao G: pela aba **Arquivados**.
+
+**Apagar** exige a digitação do nome do projeto. A operação remove os arquivos e registros sob gestão do ARTIFEX, inclusive backups locais e o pacote arquivado. O recibo técnico de repetição conserva apenas o identificador. As operações bloqueiam enquanto há geração ou exportação do projeto em andamento.

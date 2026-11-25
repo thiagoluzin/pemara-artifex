@@ -57,6 +57,17 @@
     "text": {"type": "string", "minLength": 1, "maxLength": 600},
     "voiceId": {"enum": ["daniel", "maria"]},
     "rate": {"type": "number", "minimum": 0.75, "maximum": 1.25, "default": 1.0},
+    "title": {"type": "string", "minLength": 1, "maxLength": 120},
+    "genre": {"enum": ["from_prompt", "heavy_metal", "thrash_metal", "punk_rock", "death_metal"]},
+    "style": {"type": "string", "maxLength": 1500},
+    "lyrics": {"type": "string", "maxLength": 4096},
+    "instrumental": {"type": "boolean"},
+    "reviewApproval": {"const": true},
+    "presetId": {"enum": ["narrador", "locutor", "grave", "entusiasmado"]},
+    "voiceProfileId": {"type": ["string", "null"], "format": "uuid"},
+    "sourceAssetId": {"type": "string", "format": "uuid"},
+    "audioTrack": {"type": "integer", "minimum": 0, "maximum": 255},
+    "preserveBackground": {"type": "boolean"},
     "engineSelection": {
       "oneOf": [
         {
@@ -90,6 +101,30 @@
         }
       ]
     },
+    "maskAssetId": {"type":["string","null"],"format":"uuid"},
+    "imageMode": {"enum":["text","reference","avatar","person","mask","expand"]},
+    "expansion": {
+      "type": ["object","null"], "additionalProperties": false,
+      "required": ["left","top","right","bottom"],
+      "properties": {
+        "left": {"type":"integer","minimum":0,"maximum":2048}, "right": {"type":"integer","minimum":0,"maximum":2048},
+        "top": {"type":"integer","minimum":0,"maximum":2048}, "bottom": {"type":"integer","minimum":0,"maximum":2048}
+      },
+      "not": {"type":"object","properties":{"left":{"const":0},"right":{"const":0},"top":{"const":0},"bottom":{"const":0}}}
+    },
+    "motion": {
+      "type":["object","null"], "required":["contact","release"], "additionalProperties":false,
+      "properties":{
+        "action":{"enum":["travel","lift"]},
+        "contact":{"type":"integer","minimum":1,"maximum":121},
+        "release":{"type":"integer","minimum":2,"maximum":122},
+        "propPoints":{"type":["array","null"],"minItems":4,"maxItems":4,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}}}
+      }
+    },
+    "clipMode": {"enum":["text","first","pair","reference"]},
+    "cameraProfile": {"enum":["center_zoom_125",null]},
+    "videoTier": {"enum":["draft","production","hero","master"]},
+    "orientation": {"enum":["landscape","portrait"]},
     "styleProfileId": {
       "type": [
         "string",
@@ -253,6 +288,31 @@
     }
   },
   "allOf": [
+    {"if":{"required":["cameraProfile"],"properties":{"cameraProfile":{"const":"center_zoom_125"}}},"then":{"required":["profileId","clipMode","referenceAssetIds","contentKind"],"properties":{"profileId":{"const":"h3_base_native_v1"},"clipMode":{"const":"first"},"mediaType":{"const":"video"},"intent":{"const":"image_to_video"},"referenceAssetIds":{"minItems":1,"maxItems":1}}}},
+    {"if":{"required":["imageMode"],"properties":{"imageMode":{"const":"expand"}}},"then":{"required":["expansion","referenceAssetIds"],"properties":{"intent":{"const":"image_edit"},"mediaType":{"const":"image"},"expansion":{"type":"object"},"referenceAssetIds":{"minItems":1,"maxItems":1}}},"else":{"properties":{"expansion":{"type":"null"}}}},
+    {"if":{"required":["imageMode"],"properties":{"imageMode":{"const":"mask"}}},"then":{"required":["maskAssetId","referenceAssetIds"],"properties":{"intent":{"const":"image_edit"},"mediaType":{"const":"image"},"maskAssetId":{"type":"string"},"referenceAssetIds":{"minItems":1,"maxItems":1}}},"else":{"properties":{"maskAssetId":{"type":"null"}}}},
+    {
+      "if":{"required":["profileId"],"properties":{"profileId":{"const":"h3_choreography_v1"}}},
+      "then":{"required":["motion","referenceAssetIds","clipMode","contentKind","prompt"],"properties":{"motion":{"type":"object"},"intent":{"const":"reference_to_video"},"mediaType":{"const":"video"},"clipMode":{"const":"reference"},"referenceAssetIds":{"minItems":4,"maxItems":4}}},
+      "else":{"properties":{"motion":{"type":"null"}}}
+    },
+    {
+      "if": {"required": ["profileId"], "properties": {"profileId": {"const": "fasth3_text_video_v1"}}},
+      "then": {"required": ["prompt", "contentKind", "automaticRetakes"],
+               "properties": {"intent": {"const": "text_to_video"}, "mediaType": {"const": "video"}, "automaticRetakes": {"const": 0}}}
+    },
+    {
+      "if": {"properties": {"intent": {"const": "music"}}},
+      "then": {
+        "required": ["profileId", "title", "genre", "durationSeconds", "instrumental", "reviewApproval"],
+        "properties": {"mediaType": {"const": "audio"}, "profileId": {"enum": ["music_yue2_v1", "music_ace_turbo_v1"]}, "durationSeconds": {"type": "integer", "minimum": 6, "maximum": 120}},
+        "allOf": [
+          {"if": {"properties": {"instrumental": {"const": true}}}, "then": {"properties": {"lyrics": {"maxLength": 0}}}},
+          {"if": {"properties": {"genre": {"const": "from_prompt"}}}, "then": {"required": ["style"], "properties": {"style": {"minLength": 8}}}},
+          {"if": {"properties": {"profileId": {"const": "music_ace_turbo_v1"}}}, "then": {"properties": {"durationSeconds": {"minimum": 10}}}}
+        ]
+      }
+    },
     {
       "if": {"properties": {"intent": {"const": "background_repair"}}},
       "then": {
@@ -266,15 +326,33 @@
         }
       },
       "else": {
-        "if": {"properties": {"intent": {"not": {"const": "narration"}}}},
+        "if": {"properties": {"intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "music"]}}}},
         "then": {"required": ["prompt"]}
       }
     },
     {
       "if": {"properties": {"intent": {"const": "narration"}}},
       "then": {
-        "required": ["profileId", "voiceId", "text"],
-        "properties": {"mediaType": {"const": "audio"}, "profileId": {"const": "sonus_narration_ptbr_v1"}}
+        "required": ["profileId", "text"],
+        "properties": {"mediaType": {"const": "audio"}},
+        "oneOf": [
+          {"required": ["voiceId"], "properties": {"profileId": {"const": "sonus_narration_ptbr_v1"}}},
+          {"required": ["presetId"], "properties": {"profileId": {"const": "sonus_drama3_ptbr_v1"}, "voiceProfileId": {"type": "null"}}}
+        ]
+      }
+    },
+    {
+      "if": {"properties": {"intent": {"const": "voice_clone"}}},
+      "then": {
+        "required": ["profileId", "text", "presetId", "voiceProfileId"],
+        "properties": {"mediaType": {"const": "audio"}, "profileId": {"const": "sonus_drama3_ptbr_v1"}, "voiceProfileId": {"type": "string"}}
+      }
+    },
+    {
+      "if": {"properties": {"intent": {"const": "voice_conversion"}}},
+      "then": {
+        "required": ["profileId", "sourceAssetId", "audioTrack", "voiceProfileId", "preserveBackground"],
+        "properties": {"mediaType": {"const": "audio"}, "profileId": {"const": "sonus_seed_vc_v1"}, "voiceProfileId": {"type": "string"}}
       }
     },
     {
@@ -303,14 +381,15 @@
       }
     },
     {
-      "if": {"properties": {"intent": {"const": "first_last_frame"}}},
+      "if": {"properties": {"intent": {"const": "first_last_frame"}}, "not":{"required":["clipMode"]}},
       "then": {
         "properties": {"mediaType": {"const": "video"}},
         "required": ["firstFrameAssetId", "lastFrameAssetId", "contentKind", "automaticRetakes"]
       },
       "else": {
-        "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration"]}}}},
-        "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}
+        "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration", "voice_clone", "voice_conversion", "music"]}}}},
+        "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_pika_native_v1","h3_choreography_v1"]}}}},
+                 "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}}
       }
     },
     {
@@ -319,7 +398,8 @@
           "mediaType": {
             "const": "video"
           },
-          "intent": {"not": {"enum": ["first_last_frame", "background_repair"]}}
+          "intent": {"not": {"enum": ["first_last_frame", "background_repair"]}},
+          "profileId": {"not": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_pika_native_v1","h3_choreography_v1"]}}
         },
         "required": [
           "mediaType"
@@ -355,7 +435,7 @@
           "mediaType": {
             "const": "audio"
           },
-          "intent": {"not": {"const": "narration"}}
+          "intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "music"]}}
         },
         "required": [
           "mediaType"

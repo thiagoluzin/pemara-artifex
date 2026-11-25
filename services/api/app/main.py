@@ -20,6 +20,7 @@ from app.generation.service import GenerationService
 from app.persistence.assets import Assets
 from app.persistence.backups import Backups
 from app.persistence.database import Database
+from app.persistence.project_storage import ProjectStorage
 from app.persistence.projects import Projects
 from app.routes import (
     assets,
@@ -43,6 +44,7 @@ def create_app(
     bridge: CodexBridge | None = None,
     *,
     data_root: Path | None = None,
+    archive_root: Path | None = None,
     generation_service: GenerationService | None = None,
 ) -> FastAPI:
     database = Database(data_root if data_root is not None else settings.data_root)
@@ -88,6 +90,7 @@ def create_app(
     )
     api.state.codex = codex
     api.state.projects = Projects(database)
+    api.state.project_storage = ProjectStorage(database, archive_root or settings.archive_root, settings.comfy_root)
     api.state.assets = library
     api.state.backups = Backups(database, library)
     api.state.timelines = Timelines(database)

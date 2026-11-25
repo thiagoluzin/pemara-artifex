@@ -19,6 +19,8 @@ from app.generation.contracts import NarrationRequest
 from app.generation.registry import EngineRegistry
 from app.generation.service import GenerationService
 from app.generation.sonus_profile import SELECTION, SonusRegistry
+from app.generation.sonus_references import require_voice_reference
+from app.generation.sonus_seedvc import MODEL_SHA, SeedVCRegistry
 from app.generation.worker import Worker
 from app.main import create_app
 from app.persistence.assets import Assets
@@ -42,6 +44,50 @@ REPO = Path(__file__).resolve().parents[3]
 SAMPLE = (
     "A luz do farol atravessa a neblina. O porto desperta devagar na manhã de outono."
 )
+
+
+def write_fixture_wave(path, channels, samples=2 * 44100):
+    signal = (np.sin(np.arange(samples) * (2 * np.pi * 440 / 44100)) * 6000).astype("<i2")
+    with wave.open(str(path), "wb") as output:
+        output.setparams((channels, 2, 44100, 0, "NONE", "not compressed"))
+        output.writeframes(np.repeat(signal, channels).tobytes())
+
+
+class FixtureDrama(SonusRegistry):
+    def __init__(self):
+        super().__init__(REPO, REPO)
+
+    @property
+    def configured(self):
+        return True
+
+    def check(self):
+        return super().check() | {"status": "available", "reasons": []}
+
+    def synthesize(self, request, output, keep_running, *, seed, reference):
+        assert keep_running()
+        write_fixture_wave(output, 1)
+        return {"version": "0.2.1", "finishReason": "eos"}
+
+
+class FixtureSeedVC(SeedVCRegistry):
+    @property
+    def configured(self):
+        return True
+
+    def check(self):
+        return super().check() | {"status": "available", "reasons": []}
+
+    def _ready(self):
+        return True
+
+    def background_ready(self):
+        return True
+
+    def synthesize(self, request, source, reference, output, keep_running, *, seed):
+        assert keep_running()
+        write_fixture_wave(output, 2, source.media["samples"])
+        return {"modelSha256": MODEL_SHA, "outputSamples": source.media["samples"], "wavSha256": hashlib.sha256(output.read_bytes()).hexdigest()}
 
 
 def _validate_contract(name, payload):
@@ -73,38 +119,34 @@ def _pcm(path):
     return np.frombuffer(data, dtype="<i2").astype(float)
 
 
-def test_sonus_real_narration_mcp_library_reopen_and_frame_sync(
+def test_sonus_narration_mcp_library_reopen_and_frame_sync(
     tmp_path, monkeypatch, media
 ):
-    registry = SonusRegistry()
+    registry = FixtureDrama()
     manifest = registry.check()
-    if manifest["status"] != "available":
-        pytest.skip("A narração pt-BR do Windows não está disponível neste ambiente")
-    voices = manifest["capabilities"]["modesInfo"]["narration"]["voices"]
     database = Database(tmp_path / "sonus-data")
     database.initialize()
     service = GenerationService(database, EngineRegistry(None), sonus=registry)
-    worker = Worker(database, None, sonus_registry=registry)
+    worker = Worker(database, None, sonus_registry=registry, gpu_probe=lambda _: 29000)
     worker.tick()
     with serve_artifex(database, service, monkeypatch) as http:
         project_id = create_project(http, "Sonus Aceite")["id"]
         capabilities = http.get("/v1/sonus").json()
         assert capabilities["narration"]["reason"] == "LOCAL_NARRATION_READY"
-        assert capabilities["music"]["status"] == "unavailable"
+        assert capabilities["clone"]["engineId"] == "drama3_local"
         engines = http.get("/v1/engines", params={"mediaType": "audio"}).json()["items"]
-        assert (
-            len(engines) == 1 and engines[0]["capabilities"] == manifest["capabilities"]
-        )
-        _validate_contract("engine-manifest.schema.json", engines[0])
+        narration_engine = next(item for item in engines if "narration" in item["modes"])
+        assert narration_engine["capabilities"] == manifest["capabilities"]
+        assert "voice_clone" in narration_engine["modes"]
+        _validate_contract("engine-manifest.schema.json", narration_engine)
         request = new_request(
             conversationId=str(uuid4()),
             module="sonus",
             prompt="Use o texto de narração confirmado no Sonus.",
             audioGeneration={
                 "projectId": project_id,
-                "voiceId": voices[0]["id"],
+                "presetId": "locutor",
                 "text": SAMPLE,
-                "rate": 1,
                 "userApproval": True,
             },
         )
@@ -241,7 +283,8 @@ def test_local_voice_consent_revoke_and_leave_original_intact(workspace):
     assert media.status_code == 201, media.text
     asset = media.json()
     payload = new_request(
-        sourceAssetId=asset["id"], ownerReference="self", scope="clone", consent=False
+        sourceAssetId=asset["id"], ownerReference="self", scope="clone", consent=False,
+        label="Voz de teste", transcript="Teste.", allowConversion=True,
     )
     refused = http.post(path, json=payload)
     assert (
@@ -261,6 +304,9 @@ def test_local_voice_consent_revoke_and_leave_original_intact(workspace):
     assert (
         profile["consentStatus"] == "ACTIVE" and profile["sourceAssetId"] == asset["id"]
     )
+    assert profile["readyForClone"] and profile["readyForConversion"]
+    with Database(root).transaction() as conn:
+        assert require_voice_reference(conn, Assets(Database(root)), project, profile["id"], conversion=True).sha256 == asset["sha256"]
     assert http.post(path, json=payload).json() == profile
     revoked = http.post(f"{path}/{profile['id']}/revoke").json()
     assert (
@@ -274,8 +320,8 @@ def test_local_voice_consent_revoke_and_leave_original_intact(workspace):
     assert http.get(asset["previewUrl"]).content == original
     with Database(root).transaction() as conn:
         assert conn.execute(
-            "SELECT source_asset_id, source_sha256 FROM sonus_voice_profiles"
-        ).fetchone()[:] == (None, None)
+            "SELECT source_asset_id, source_sha256, transcript FROM sonus_voice_profiles"
+        ).fetchone()[:] == (None, None, None)
 
 
 def test_unavailable_voice_and_corrupt_output_do_not_publish_audio(
@@ -286,22 +332,25 @@ def test_unavailable_voice_and_corrupt_output_do_not_publish_audio(
     database = Database(root)
     registry = SonusRegistry()
     service = GenerationService(database, EngineRegistry(None), sonus=registry)
-    worker = Worker(database, None, sonus_registry=registry)
+    worker = Worker(database, None, sonus_registry=registry, gpu_probe=lambda _: 29000)
     worker.tick()
     request = NarrationRequest(
-        requestId=uuid4(), projectId=project, voiceId="maria", text=SAMPLE
+        requestId=uuid4(), projectId=project, presetId="grave", text=SAMPLE
     )
-    monkeypatch.setattr(SonusRegistry, "voices", lambda self: [])
+    monkeypatch.setattr("app.config.settings.drama3_source", None)
+    monkeypatch.setattr("app.config.settings.drama3_models", None)
     assert (
-        http.get("/v1/sonus").json()["narration"]["reason"] == "SONUS_VOICE_UNAVAILABLE"
+        http.get("/v1/sonus").json()["narration"]["reason"] == "SONUS_RUNTIME_NOT_CONFIGURED"
     )
-    with pytest.raises(WorkspaceError, match="SONUS_VOICE_UNAVAILABLE"):
+    registry.source = None
+    registry.models = None
+    with pytest.raises(WorkspaceError, match="SONUS_RUNTIME_NOT_CONFIGURED"):
         service.prepare(request)
     monkeypatch.setattr(registry, "select", lambda _: SELECTION)
     monkeypatch.setattr(
         registry,
         "synthesize",
-        lambda request, path, check: path.write_bytes(b"RIFF corrupt audio"),
+        lambda request, path, check, **options: path.write_bytes(b"RIFF corrupt audio"),
     )
     job = service.jobs.submit(request, SELECTION)
     worker.tick()

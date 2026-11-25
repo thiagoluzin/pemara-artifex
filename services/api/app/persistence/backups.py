@@ -19,6 +19,7 @@ from .workspace_queries import (
     audit,
     fingerprint,
     replay,
+    require_active,
     require_project,
     require_revision,
     save_receipt,
@@ -42,6 +43,7 @@ class Backups:
             if original:
                 return original
             project = require_project(conn, project_id)
+            require_active(project)
             require_revision(project, payload.expectedRevision)
             detail = project_detail(conn, project)
             detail["cinema"] = CinemaBoard.snapshot(conn, project_id)
@@ -72,9 +74,9 @@ class Backups:
                 original = replay(conn, backup_id, digest)
                 if original:
                     return original
-                require_revision(
-                    require_project(conn, project_id), payload.expectedRevision
-                )
+                current = require_project(conn, project_id)
+                require_active(current)
+                require_revision(current, payload.expectedRevision)
                 if destination.exists():
                     # Recupera a cópia que foi publicada antes de um encerramento da API.
                     self.manifest(

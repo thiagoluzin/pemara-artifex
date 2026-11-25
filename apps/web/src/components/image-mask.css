@@ -1,0 +1,4 @@
+.image-mask { display:grid; gap:.65rem; min-width:0; }
+.mask-scroll { width:100%; min-width:0; max-height:470px; overflow:auto; background:#17222c; border-radius:6px; }
+.mask-scroll .konvajs-content { touch-action:none; cursor:crosshair; }
+.image-mask [aria-pressed=true] { outline:2px solid #ff6a00; }

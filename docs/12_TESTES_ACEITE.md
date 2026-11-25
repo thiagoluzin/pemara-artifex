@@ -1,5 +1,13 @@
 # 12 — Testes, qualidade, Definition of Done
 
+## Teste final de produção do estúdio
+
+1. Abrir a criação avulsa do avatar sintético e copiar para um projeto. Conferir SHA-256 e IDs distintos.
+2. Abrir a cena por link. Escolher o personagem, gerar duas interpretações H3 via Codex e registrar no mesmo take. Conferir motor, origem, conclusão, progresso e arquivos.
+3. Abrir o comparador. Preparar o quadro 123 da versão A e usá-lo em um terceiro render. Conferir PNG, nova referência e vídeo após fechar e reabrir a interface.
+4. Exercitar revisão, versão aprovada na timeline, nova revisão, exportação e reabertura em base de teste. Na sessão principal, apresentar A e B ao proprietário antes de registrar uma decisão artística.
+5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. A entrega pública e o instalador Windows têm aceite próprio.
+
 ## Pirâmide de testes
 
 - Unitários: schemas, compatibilidade LoRA, capabilities, regras de duração, timestamps, paths, upload MIME, seleção de engine.
@@ -70,3 +78,5 @@ Cada fase gera `evidence/fase_NN.md` com commit SHA, máquina/versões relevante
 - Geração não pode ter saída falsa.
 - Gestão de GPU não interfere em trabalhos antigos.
 - Somente módulos prontos aparecem como operacionais.
+
+O [ensaio Nilo na oficina](../evidence/producao_nilo_20261124.md) registra a jornada executada, os arquivos e o limite entre verificação técnica e revisão humana.

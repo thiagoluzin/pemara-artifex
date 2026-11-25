@@ -1,5 +1,5 @@
 import type { Asset } from './types'
-import type { CinemaConsent, GenerationJob } from './generation'
+import type { CinemaConsent, GenerationJob, MotionTiming } from './generation'
 
 export type TrackKind = 'video' | 'voice' | 'music' | 'sfx'
 export type ContentKind = 'live_action' | 'animation' | 'mixed'
@@ -55,6 +55,7 @@ export interface ExportJob {
   receipt: { width: number; height: number; frames: number; fps: number; durationSeconds: number; sha256: string } | null
 }
 export interface Character {
+  sceneLooks: Record<string, {wardrobe: string; referenceAssetIds: string[]}>
   id: string
   name: string
   appearance: string
@@ -70,7 +71,7 @@ export interface TakeVersion {
   reviewNote: string
   parameters: {
     model: string | null; seed: number | null; style: string | null; referenceAssetIds: string[]; loras: string[]
-    receipt?: { replacesAssetId?: string }
+    receipt?: { motion?: MotionTiming; replacesAssetId?: string; frames?: number; fps?: number }
   }
   markers: { id: string; frame: number; note: string }[]
 }

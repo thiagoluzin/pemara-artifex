@@ -1,5 +1,9 @@
 # 10 — Projetos open source a estudar, extrair e adaptar
 
+## Aplicações selecionadas para o percurso de produção
+
+OpenField orienta a escolha visual de câmera. IV Studio orienta o elenco recorrente. O guia [Imagination Studio / Slate](https://github.com/Keys-Wasserman/Imagination-Studio-by-keys-Wasserman/blob/main/docs/user-guide.md) descreve organização por cena, elenco, locação e plano. [OpenX Flow](https://github.com/OpenX-Inc/flow) documenta o encadeamento pelo último quadro. A implementação ARTIFEX usa seus próprios registros de mídia e o worker H3. O Imago já usa React Konva para editar a seleção e adota o fluxo de edição regional e expansão estudado no InvokeAI. As revisões, licenças e atribuições das integrações estão no [registro de extrações](EXTRACOES.md).
+
 **IMPORTANTE:** esses repositórios são fontes técnicas, não “bases que serão coladas juntas”. O código da aplicação principal será novo. Clonar com `scripts/baixar_referencias.ps1` apenas em `_references/`, usar commits fixados em `references/open_source_lock.json`, não instalar dependências, não executar scripts sem revisão.
 
 ## Prioridades
@@ -18,7 +22,7 @@ Riscos: modelos/workflows e custom nodes são específicos; requisitos no README
 
 ### C. InvokeAI — https://github.com/invoke-ai/InvokeAI
 
-Licença principal do repo: **Apache-2.0**; auditar licenças dos componentes/subprojetos, modelos e pesos. Prioritário como *referência* de Canvas, inpainting/outpainting, segmentação, seleção por máscara, camadas e gestão de imagens. Reescrever integração/editor próprio com React Konva inicialmente. Não copiar o backend completo do InvokeAI nem assumir compatibilidade com H3/ComfyUI.
+Licença principal do repo: **Apache-2.0**; auditar licenças dos componentes/subprojetos, modelos e pesos. Prioritário como *referência* de Canvas, inpainting/outpainting, segmentação, seleção por máscara, camadas e gestão de imagens. O ARTIFEX implementou o editor com React Konva e salva cada correção ou expansão como nova versão. Não copiar o backend completo do InvokeAI nem assumir compatibilidade com H3/ComfyUI.
 
 ### D. Comfy API Proxy — https://github.com/Comfy-Org/comfy-api-proxy
 
@@ -30,7 +34,7 @@ Licença: **MIT**. Ferramenta de UI canvas com interações, bounding box/transf
 
 ### F. OpenTimelineIO — https://github.com/AcademySoftwareFoundation/OpenTimelineIO
 
-Referência de metadados e intercâmbio de timeline. **Não é motor de render.** Confirmar licença do commit, versionamento de schema e adapter antes de integrar. Render continua no FFmpeg.
+A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a revisão selecionada em OTIOZ, com os cortes, as lacunas, as faixas e suas mídias. O FFmpeg renderiza o vídeo de exibição. O teste reabriu o pacote no programa oficial `otiotool` e conferiu os quadros e os hashes das mídias. [Montagem de exemplo](../evidence/artifex_comunidade_montagem.otioz)
 
 ## Referências adicionais apenas para estudo
 
@@ -41,13 +45,13 @@ Referência de metadados e intercâmbio de timeline. **Não é motor de render.*
 
 | Recurso | Referência prioritária | Abordagem ARTIFEX |
 |---|---|---|
-| Estrutura de cena/take/episódio | IV Studio | Reimplementar entidades e UI |
-| Catálogo de LoRAs e compatibilidade | OpenField | Extrair lógica sob MIT e adaptar com testes |
-| Direção de câmera, preset de cena | OpenField | Adaptar catálogo, validar capacidade real |
-| Canvas de edição/inpainting | InvokeAI + React Konva | Reimplementar UI e API desacoplada |
+| Projetos e elenco | IV Studio | Ficha própria por personagem e cena, com figurino e referências que abrem no Cinema |
+| Catálogo de LoRAs e compatibilidade | OpenField | Identificação da família dos tensores e verificação por modo e SHA-256 no Pika Flex |
+| Direção de câmera, preset de cena | OpenField | Catálogo de direção textual adaptado. O H3 Base também oferece zoom central guiado, testado em Draft horizontal |
+| Canvas de edição/inpainting | InvokeAI + React Konva | Pincel, borracha, zoom e máscara reeditável. Correção regional e expansão salvas em novas versões |
 | Música, vozes, aprovações de agente | IV Studio | Criar adapters de áudio e MCP |
 | Comfy runtime e eventos | Comfy API Proxy | Avaliar integração por serviço separado |
-| Timeline e exportação | OpenTimelineIO + FFmpeg | Domínio próprio com interoperabilidade |
+| Timeline e exportação | OpenTimelineIO + FFmpeg | Exportação por revisão com mídias em OTIOZ e renderização em MP4 pelo FFmpeg |
 
 ## Processo de extração aprovado
 

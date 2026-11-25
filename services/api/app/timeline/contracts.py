@@ -150,6 +150,18 @@ class TimelineApplyInput(TimelineContextInput):
     expectedRevision: Revision
 
 
+class SceneLook(StrictModel):
+    sceneId: UUID4
+    wardrobe: Note
+    referenceAssetIds: Annotated[list[UUID4], Field(min_length=1, max_length=3)]
+
+    @model_validator(mode="after")
+    def distinct_images(self):
+        if len(set(self.referenceAssetIds)) != len(self.referenceAssetIds):
+            raise ValueError("Escolha referências distintas para a cena.")
+        return self
+
+
 class PutCharacter(Command):
     name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     appearance: Note = ""
@@ -157,6 +169,7 @@ class PutCharacter(Command):
         default_factory=list
     )
     expectedRevision: Revision | None = None
+    sceneLook: SceneLook | None = None
 
     @model_validator(mode="after")
     def unique_references(self) -> PutCharacter:

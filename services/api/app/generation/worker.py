@@ -19,7 +19,10 @@ from app.persistence.database import Database, utc_now
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import PNG
 
-from . import cinema_profile
+from . import cinema_profile, music, quick_video, visual_refs
+from .registry import FIX, HIDREAM, ENGINE_NAMES, ENGINE_FILES
+from .music_production import produce
+from .sonus_profile import SonusCanceled
 from .cinema_run import (
     CinemaRun,
     automatic_background,
@@ -29,10 +32,11 @@ from .cinema_run import (
 )
 from .live_preview import LivePreview
 from .comfy import ComfyClient, ComfyError, Runtime
-from .contracts import BACKGROUND_ENGINE_ID, SONUS_ENGINE_ID
+from .contracts import BACKGROUND_ENGINE_ID
 from .jobs import ACTIVE, QUEUED, Jobs, prompt_identity
 from .sonus_profile import SonusRegistry
 from .sonus_run import SonusRun
+from .sonus_seedvc import SeedVCRegistry
 from .registry import (
     PROFILES,
     QWEN,
@@ -83,10 +87,13 @@ class Worker:
         cinema_client: ComfyClient | None = None,
         cinema_encoder: str = "h264_nvenc",
         sonus_registry: SonusRegistry | None = None,
+        seedvc_registry: SeedVCRegistry | None = None,
     ):
         self.database = database
         self.client = client
         self.registry = EngineRegistry(client)
+        self.music = music.MusicRegistry(client)
+        self.extra_images = {e: EngineRegistry(client, e) for e in (FIX, HIDREAM)}
         self.qwen = EngineRegistry(client, QWEN)
         self.jobs = Jobs(database)
         self.assets = Assets(database)
@@ -97,7 +104,7 @@ class Worker:
         self.live = LivePreview()
         self.cinema_registry = cinema_profile.CinemaRegistry(cinema_client)
         self.cinema = CinemaRun(database, cinema_client, encoder=cinema_encoder)
-        self.sonus = SonusRun(database, sonus_registry or SonusRegistry())
+        self.sonus = SonusRun(database, sonus_registry or SonusRegistry(), seedvc_registry or SeedVCRegistry())
 
     @contextmanager
     def lease(self):
@@ -137,7 +144,7 @@ class Worker:
                     "video",
                     engine_id=None if self.cinema.client else BACKGROUND_ENGINE_ID,
                 ),
-                self.jobs.next("audio", engine_id=SONUS_ENGINE_ID),
+                self.jobs.next("audio"),
             )
             if row is not None
         )
@@ -156,9 +163,14 @@ class Worker:
             self.live.close()
             return
         self._last_kind = job["media_type"]
-        if job["media_type"] == "audio":
+        if job["media_type"] == "audio" and job["engine_id"] not in (music.ENGINE, music.ACE):
             self.live.close()
-            self.sonus.run(job, self.id)
+            self.sonus.run(job, self.id, self.gpu_probe(0))
+            return
+        if job["media_type"] == "audio" and job["status"] in ACTIVE and (
+            job["engine_id"] == music.ACE or job["stage"] == "MUSIC_COMPOSING"
+        ):
+            self.jobs.transition(job["id"], ACTIVE, "INTERRUPTED", "INTERRUPTED", error="MUSIC_INTERRUPTED")
             return
         if job["media_type"] == "video" and initial_candidate(job):
             if job["status"] in QUEUED and not self.jobs.dispatch(job["id"], self.id):
@@ -174,12 +186,18 @@ class Worker:
         identifier = job["id"]
         cinema = self.cinema if job["media_type"] == "video" else None
         client = cinema.client if cinema else self.client
-        manifest = (
-            self.cinema_registry.check(guided=guided(job))
-            if cinema
-            else (self.qwen if job["engine_id"] == QWEN else self.registry).check()
-        )
-        if client is None or manifest["status"] != "available":
+        is_quick = job["engine_id"] in quick_video.ENGINE_IDS
+        if is_quick:
+            recipe = json.loads(job["request_json"])["request"]
+            status = self.cinema_registry.native_status(recipe["profileId"], recipe.get("clipMode", "text"), recipe.get("cameraProfile"))[0]
+        elif cinema:
+            status = self.cinema_registry.check(guided=guided(job))["status"]
+        elif job["media_type"] == "audio":
+            status = self.music.check(job["engine_id"])["status"]
+        else:
+            registry = self.qwen if job["engine_id"] == QWEN else self.extra_images.get(job["engine_id"], self.registry)
+            status = registry.check()["status"]
+        if client is None or status != "available":
             self.jobs.wait(
                 identifier,
                 "CINEMA_ENGINE_UNAVAILABLE" if cinema else "ENGINE_UNAVAILABLE",
@@ -207,7 +225,8 @@ class Worker:
         vram_min, ram_min = (
             (cinema_profile.VRAM_MIN, cinema_profile.RAM_MIN)
             if cinema
-            else (QWEN_VRAM_MIN if job["engine_id"] == QWEN else VRAM_MIN, RAM_MIN)
+            else (music.VRAM_MIN, music.RAM_MIN) if job["media_type"] == "audio"
+            else (QWEN_VRAM_MIN if job["engine_id"] in (QWEN, FIX) else VRAM_MIN, RAM_MIN)
         )
         if (
             min(free * 1024**2, runtime.vram_free) < vram_min
@@ -223,20 +242,33 @@ class Worker:
             return
 
         try:
-            if cinema:
+            if is_quick:
+                visual_refs.stage(self.assets, client, job, recipe)
+                workflow = quick_video.workflow(job)
+            elif cinema:
                 cinema.prepare(job)
-            workflow = cinema_graph(job) if cinema else _graph(job)
-        except (ValueError, OSError, WorkspaceError):
+                workflow = cinema_graph(job)
+            else:
+                workflow = None if job["media_type"] == "audio" else _graph(job)
+                if job["media_type"] == "image":
+                    visual_refs.stage(self.assets, client, job, json.loads(job["request_json"])["request"])
+        except (ValueError, OSError, WorkspaceError) as exc:
+            code = exc.code if isinstance(exc, WorkspaceError) and exc.code.startswith(("MASK_", "EXPANSION_")) else "CINEMA_INPUT_INVALID"
             self.jobs.transition(
                 identifier,
                 QUEUED,
                 "FAILED",
-                "CINEMA_INPUT_INVALID",
-                error="CINEMA_INPUT_INVALID",
+                code,
+                error=code,
             )
             return
         if not self.jobs.dispatch(identifier, self.id):
             return
+        if job["media_type"] == "audio":
+            workflow = produce(self, job)
+            if workflow is None:
+                return
+            self.jobs.transition(identifier, ACTIVE, "RUNNING", "COMFY_PENDING")
         try:
             self.live.attach(client.port, prompt_identity(job))
             client.submit(prompt_identity(job), workflow)
@@ -267,7 +299,13 @@ class Worker:
         try:
             runtime = client.runtime()
             self.live.attach(client.port, prompt_id)
-            steps, image = self.live.read("16" if job["media_type"] == "video" else "5")
+            if job["media_type"] == "video":
+                sampler = "16"
+                if job["engine_id"] in quick_video.ENGINE_IDS:
+                    sampler = "13" if job["engine_id"] == "pika_flex" else "11"
+            else:
+                sampler = "9" if job["engine_id"] == HIDREAM else "5"
+            steps, image = self.live.read(sampler)
             if steps or image:
                 self.jobs.update_live(identifier, prompt_id, steps, image)
             history = client.history(prompt_id)
@@ -336,6 +374,9 @@ class Worker:
         if not self.jobs.verify(identifier):
             return
         try:
+            if job["engine_id"] == music.ENGINE:
+                music.register_music(self.assets, self.jobs, job, self.client.music(identifier, history), runtime.version)
+                return
             content = self.client.image(identifier, history)
             with Image.open(io.BytesIO(content), formats=["PNG"]) as image:
                 profile = _image_profile(job)
@@ -349,13 +390,16 @@ class Worker:
             self.jobs.transition(
                 identifier, ACTIVE, "FAILED", "FAILED", error="COMFY_OUTPUT_INVALID"
             )
-        except (OSError, SyntaxError, ValueError):
+        except SonusCanceled:
+            self.jobs.transition(identifier, ACTIVE, "CANCELED", "CANCELED")
+        except (OSError, SyntaxError, ValueError, subprocess.SubprocessError):
             self.jobs.transition(
                 identifier, ACTIVE, "FAILED", "FAILED", error="COMFY_OUTPUT_INVALID"
             )
-        except WorkspaceError:
+        except WorkspaceError as exc:
+            code = exc.code if exc.code.startswith(("MASK_", "EXPANSION_")) else "ASSET_REGISTER_FAILED"
             self.jobs.transition(
-                identifier, ACTIVE, "FAILED", "FAILED", error="ASSET_REGISTER_FAILED"
+                identifier, ACTIVE, "FAILED", "FAILED", error=code
             )
 
     def _verify_cinema(
@@ -364,7 +408,9 @@ class Worker:
         if not self.jobs.verify(job["id"]):
             return
         try:
-            if automatic_background(job):
+            if job["engine_id"] in quick_video.ENGINE_IDS:
+                quick_video.finish(self, job, runtime, history)
+            elif automatic_background(job):
                 self.cinema.repair_automatically(
                     job,
                     lambda progress: self.jobs.background_progress(
@@ -408,10 +454,21 @@ class Worker:
     def _register(self, job: sqlite3.Row, runtime: Runtime, content: bytes) -> dict:
         identifier = job["id"]
         project_id = job["project_id"]
-        sha = hashlib.sha256(content).hexdigest()
         profile = _image_profile(job)
-        qwen = profile["engineId"] == QWEN
-        label = "Qwen-Image 2.1" if qwen else "H3 Image"
+        request = json.loads(job["request_json"])["request"]
+        masked = None
+        expanded = None
+        if request.get("maskAssetId"):
+            from .image_masks import compose
+
+            content, masked = compose(self.assets, job, request, content, profile)
+        elif request.get("expansion"):
+            from .image_expansion import compose
+
+            content, expanded = compose(self.assets, job, request, content, profile)
+        sha = hashlib.sha256(content).hexdigest()
+        qwen = profile["engineId"] in (QWEN, FIX)
+        label = ENGINE_NAMES[profile["engineId"]]
         stage = self.assets.stage(
             project_id, f"{label} {identifier[:8]}.png", PNG, len(content)
         )
@@ -423,7 +480,9 @@ class Worker:
             request_id = str(uuid5(NAMESPACE_URL, f"artifex:artifact:{identifier}"))
             try:
                 asset = self.assets.register(
-                    project_id, request_id, stage, sha, len(content), job_id=identifier
+                    project_id, request_id, stage, sha, len(content), job_id=identifier,
+                    derivation=({"type": "masked_edit", **masked} if masked else
+                                {"type": "canvas_expansion", **expanded} if expanded else None)
                 )
             except WorkspaceError as exc:
                 if exc.code != "ASSET_DUPLICATE":
@@ -442,8 +501,10 @@ class Worker:
                 "sha256": sha,
                 "bytes": len(content),
                 "mime": "image/png",
-                "width": profile["width"],
-                "height": profile["height"],
+                "width": asset["width"],
+                "height": asset["height"],
+                **({"maskedEdit": masked} if masked else {}),
+                **({"expansion": expanded} if expanded else {}),
                 "nativeWidth": profile["nativeWidth"],
                 "nativeHeight": profile["nativeHeight"],
                 "resize": profile["resize"],
@@ -451,14 +512,14 @@ class Worker:
                 "engineVersion": runtime.version,
                 "modelRevision": "5dc5850eb514a3685f6a03a2641728a8f7549c69"
                 if qwen
-                else MODEL_REVISION,
+                else "hidream_o1_image_bf16" if profile["engineId"] == HIDREAM else MODEL_REVISION,
                 "workflowId": profile["id"],
                 "workflowHash": graph_hash(_graph(job)),
-                "modelIdentifiers": [f[1] for f in QWEN_FILES] if qwen else MODEL_REFS,
-                "loraVersions": [],
+                "modelIdentifiers": [f[1] for f in ENGINE_FILES[profile["engineId"]]],
+                "loraVersions": [ENGINE_FILES[FIX][-1][1]] if profile["engineId"] == FIX else [],
                 "seed": json.loads(job["request_json"])["seed"],
                 "createdAt": utc_now(),
-                "sourceAssetIds": [],
+                "sourceAssetIds": json.loads(job["request_json"])["request"].get("referenceAssetIds", []),
                 "localRelativePath": f"projects/{project_id}/assets/{asset['id']}/source.png",
                 "humanReviewStatus": "PENDING",
                 "previewUrl": asset["previewUrl"],
@@ -478,5 +539,5 @@ def _graph(job: sqlite3.Row) -> dict:
         detail["request"]["prompt"],
         detail["seed"],
         job["id"],
-        detail["request"]["profileId"],
+        detail["request"]["profileId"], detail["request"].get("imageMode", "text"),
     )

@@ -1,3 +1,3 @@
-# Como retomar após contexto do Inkling acabar
+# Retomar a engenharia do ARTIFEX
 
-Leia `AGENTS.md`, `docs/13_ROADMAP_E_TAREFAS.md`, o último `evidence/fase_XX.md`, `evidence/progresso.md` e o prompt da fase atual. Resuma status em 10 linhas, execute exatamente a próxima tarefa pequena pendente, faça testes e atualize evidência. Não reabrir todas as referências open source nem carregar dezenas de arquivos se a fase não exigir.
+Leia o README, AGENTS, a matriz do Maestro, o plano de implantação e a evidência mais recente. Confira a sessão e as filas antes de retomar. Preserve IDs, mídias, decisões humanas e autorizações específicas de cada execução.

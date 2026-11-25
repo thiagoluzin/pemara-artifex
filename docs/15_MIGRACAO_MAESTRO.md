@@ -1,5 +1,16 @@
 # 15 — Como reaproveitar o Maestro sem contaminar o ARTIFEX
 
+## Matriz de paridade levantada na instalação
+
+| Maestro (fonte em `pemara/services/studio`) | ARTIFEX | Situação e prova |
+| --- | --- | --- |
+| `image_engines.py` e `retired_models.py` | Qwen, Qwen + Fix e HiDream em Imago. H3 Image também está no catálogo dedicado. | Quatro opções de imagem. Resoluções e orientações cobertas por contrato. O recibo Qwen confirma referência real. |
+| `video_engines/registry.py`, `h3_workflow.py`, `h3_omni.py`, `h3_pika_flex.py` | H3 Base, V2, Omni e Pika no Cinema. Câmera fixa tem receita especializada. | Tipos de âncoras conferidos pelo catálogo. O teste desta implantação usa H3 Base com primeira âncora. A presença de arquivos de adapters antigos não habilita motores retirados. |
+| `anchor_intelligence/` e `h3_scene_profiles.py` | Ficha de elenco, referências persistentes, estilo por texto, preparação de quadro | O seletor de estilo não qualifica automaticamente os adaptadores especializados de realismo e movimento. A qualificação de cada LoRA permanece individual. |
+| Composição Qwen, YuE2, ACE-Step e perfis musicais | Musica avulso e por projeto | Consultar os recibos de Musica. Voz, conversão e consentimento ficam em Sonus. |
+
+Evidências visuais, limites e escopo de GPU em [criação visual](../evidence/auditoria_criacao_visual_20261124.md).
+
 ## Regra: nunca editar o original
 
 - Maestro permanece executável e fonte de comparações; ARTIFEX nasce em outro repo/pasta e portas.

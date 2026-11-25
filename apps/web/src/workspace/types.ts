@@ -3,6 +3,13 @@ export const PROJECT_KINDS = {
 } as const
 
 export type ProjectKind = keyof typeof PROJECT_KINDS
+export type ProjectStorageOperation = 'archive' | 'restore' | 'delete'
+
+export const PROJECT_STORAGE_RESULT = {
+  archive: 'Projeto arquivado no G:',
+  restore: 'Projeto restaurado.',
+  delete: 'Projeto apagado definitivamente.',
+}
 
 export interface Project {
   id: string
@@ -12,6 +19,8 @@ export interface Project {
   summary: string
   revision: number
   archivedAt: string | null
+  archivedOnDisk?: boolean
+  storageOperation?: ProjectStorageOperation | null
   updatedAt: string
 }
 
@@ -40,6 +49,7 @@ export interface Page<T> { items: T[]; nextCursor: string | null }
 export interface ChangeReceipt { entityId: string; projectRevision: number }
 
 export interface Asset {
+  createdAt: string
   id: string
   projectId: string | null
   filename: string

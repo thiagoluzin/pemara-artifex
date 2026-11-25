@@ -192,7 +192,9 @@ button, input, textarea { font: inherit; }
   gap: 12px;
 }
 
-.modules { grid-area: modules; }
+.modules { grid-area: modules; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+a.module-card { text-decoration: none; }
+@media (min-width: 541px) and (max-width: 1150px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .module-card {
   position: relative;
@@ -504,3 +506,11 @@ button, input, textarea { font: inherit; }
   }
   .panel { padding: 16px; }
 }
+
+.content.home-creation { grid-template-columns: minmax(0,1fr); grid-template-areas: 'hero' 'modules' 'chat' 'recent'; }
+.home-chat { grid-area: chat; }
+.home-chat > summary { cursor: pointer; padding: .75rem 0; font-weight: 600; }
+.visual-studio .panel { width: 100%; max-width: 64rem; box-sizing: border-box; }
+.reference-picker { display: grid; gap: .6rem; border-inline-start: 2px solid var(--artifex-border); padding-inline-start: 1rem; }
+.reference-picker input { max-width: 100%; }
+.reference-picker img { max-height: 120px; object-fit: contain; }

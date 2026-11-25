@@ -21,6 +21,7 @@ from .workspace_queries import (
     replay,
     require_active,
     require_project,
+    require_storage_idle,
     revise_project,
     save_receipt,
 )
@@ -83,6 +84,7 @@ class Assets:
         size: int,
         *,
         job_id: str | None = None,
+        derivation: dict | None = None,
         finalize: Callable[[sqlite3.Connection, dict], None] | None = None,
     ) -> dict:
         digest = fingerprint(
@@ -92,6 +94,7 @@ class Assets:
                 "filename": stage.filename,
                 "mime": stage.media.mime,
                 "sha256": sha256,
+                **({"derivation": derivation} if derivation else {}),
                 **({"jobId": job_id} if job_id else {}),
             },
         )
@@ -109,6 +112,18 @@ class Assets:
             previous = replay(conn, request_id, digest)
             if previous:
                 return previous
+            if derivation:
+                existing = conn.execute("SELECT * FROM assets WHERE project_id=? AND sha256=?", (project_id, sha256)).fetchone()
+                if existing:
+                    project = require_project(conn, project_id)
+                    require_active(project)
+                    origin = json.loads(existing["origin_json"])
+                    aliases = origin.get("derivations", [])
+                    if not all(origin.get(k) == v for k, v in derivation.items()) and derivation not in aliases:
+                        origin["derivations"] = [*aliases, derivation]
+                        conn.execute("UPDATE assets SET origin_json=? WHERE id=?", (json.dumps(origin), existing["id"]))
+                        revise_project(conn, project, "asset.source_linked", existing["id"], derivation, utc_now())
+                    return save_receipt(conn, request_id, digest, asset_view(existing), utc_now())
             project = self._check_new(conn, project_id, sha256, size)
             bundle = f"projects/{project_id}/assets/{stage.identifier}"
             destination = self.files.path(bundle)
@@ -137,6 +152,7 @@ class Assets:
                             {
                                 "type": "generation" if job_id else "upload",
                                 "filename": stage.filename,
+                                **(derivation or {}),
                                 **({"jobId": job_id} if job_id else {}),
                             }
                         ),
@@ -197,10 +213,13 @@ class Assets:
     def list(
         self, project_id: str | None, kind: str | None, cursor: str | None, limit: int
     ) -> dict:
-        conditions, params = [], []
+        conditions = ["COALESCE(json_extract(origin_json,'$.type'), '') != 'imago_mask'"]
+        params = []
         if project_id:
             conditions.append("project_id=?")
             params.append(project_id)
+        else:
+            conditions.append("NOT EXISTS (SELECT 1 FROM projects p WHERE p.id=assets.project_id AND (p.archive_id IS NOT NULL OR p.storage_phase IS NOT NULL))")
         if kind:
             conditions.append("kind=?")
             params.append(kind)
@@ -232,6 +251,11 @@ class Assets:
     def preview(self, asset_id: str, *, thumbnail: bool = False) -> tuple[Path, str]:
         with self.database.transaction() as conn:
             row = require_asset(conn, asset_id)
+            if row["project_id"]:
+                project = require_project(conn, row["project_id"])
+                require_storage_idle(project)
+                if project["archive_id"]:
+                    raise WorkspaceError(409, "PROJECT_MEDIA_ARCHIVED", "Restaure o projeto no menu Projetos para abrir esta mídia.")
         media = MEDIA_BY_MIME.get(row["mime"])
         if media is None or (thumbnail and media.kind == "audio"):
             raise WorkspaceError(

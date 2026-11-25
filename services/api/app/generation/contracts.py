@@ -18,9 +18,13 @@ Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{1,99}$"
 BACKGROUND_ENGINE_ID = "artifex_cinema_compositor"
 BACKGROUND_PROFILE_ID = "cinema_background_repair_v1"
 AUTOMATIC_BACKGROUND_PROFILE_ID = "cinema_background_automatic_v1"
-SONUS_ENGINE_ID = "windows_speech"
-SONUS_PROFILE_ID = "sonus_narration_ptbr_v1"
+SONUS_ENGINE_ID = "drama3_local"
+SONUS_PROFILE_ID = "sonus_drama3_ptbr_v1"
 SONUS_TEXT_LIMIT = 600
+SEEDVC_ENGINE_ID = "seed_vc_local"
+SEEDVC_PROFILE_ID = "sonus_seed_vc_v1"
+SonusPreset = Literal["narrador", "locutor", "grave", "entusiasmado"]
+AudioTitle = Annotated[str, StringConstraints(min_length=1, max_length=120)]
 
 
 class StrictModel(BaseModel):
@@ -44,6 +48,22 @@ class LoraSelection(StrictModel):
     strength: Annotated[float, Field(strict=True, ge=-2, le=2, allow_inf_nan=False)]
 
 
+Margin = Annotated[int, Field(strict=True, ge=0, le=2048)]
+
+
+class Expansion(StrictModel):
+    left: Margin
+    top: Margin
+    right: Margin
+    bottom: Margin
+
+    @model_validator(mode="after")
+    def require_margin(self):
+        if not any((self.left, self.top, self.right, self.bottom)):
+            raise ValueError("Escolha pelo menos uma borda para expandir.")
+        return self
+
+
 class ImageConsent(StrictModel):
     projectId: UUID4
     profileId: Identifier
@@ -55,6 +75,19 @@ class ImageConsent(StrictModel):
     loraSelections: Annotated[list[LoraSelection], Field(max_length=8)] = Field(
         default_factory=list
     )
+    imageMode: Literal["text", "reference", "avatar", "person", "mask", "expand"] = "text"
+    expansion: Expansion | None = None
+    maskAssetId: UUID4 | None = None
+
+    @model_validator(mode="after")
+    def check_references(self):
+        if (self.imageMode == "expand") != (self.expansion is not None):
+            raise ValueError("Informe as margens somente ao expandir a tela.")
+        if (self.imageMode == "mask") != (self.maskAssetId is not None):
+            raise ValueError("Selecione a máscara salva para a edição regional.")
+        if len(self.referenceAssetIds) != (0 if self.imageMode == "text" else 1):
+            raise ValueError("Escolha uma imagem de referência para este modo.")
+        return self
 
 
 class AuthorizedImage(ImageConsent):
@@ -65,9 +98,82 @@ class GenerationRequest(ImageConsent):
     schemaVersion: Literal["1.0"] = "1.0"
     requestId: UUID4
     mediaType: Literal["image"] = "image"
-    intent: Literal["text_to_image"] = "text_to_image"
+    intent: Literal["text_to_image", "image_edit"] = "text_to_image"
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     qualityTier: Literal["draft", "high", "max"] = "high"
+
+    @model_validator(mode="after")
+    def check_image_intent(self):
+        expected = "text_to_image" if self.imageMode == "text" else "image_edit"
+        if self.intent != expected:
+            raise ValueError("A intenção deve corresponder ao modo de imagem.")
+        return self
+
+
+class MotionTiming(StrictModel):
+    action: Literal["travel", "lift"] = "travel"
+    contact: Annotated[int, Field(strict=True, ge=1, le=121)]
+    release: Annotated[int, Field(strict=True, ge=2, le=122)]
+    propPoints: Annotated[list[tuple[Annotated[float, Field(ge=0,le=1)], Annotated[float, Field(ge=0,le=1)]]], Field(min_length=4,max_length=4)] | None = None
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.release <= self.contact:
+            raise ValueError("A separação deve vir depois do contato.")
+        return self
+
+
+class TextVideoConsent(StrictModel):
+    projectId: UUID4
+    profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_pika_native_v1", "h3_choreography_v1"]
+    clipMode: Literal["text", "first", "pair", "reference"] = "text"
+    videoTier: Literal["draft", "production", "hero", "master"] = "production"
+    orientation: Literal["landscape", "portrait"] = "landscape"
+    referenceAssetIds: list[UUID4] = Field(default_factory=list, max_length=4)
+    motion: MotionTiming | None = None
+    cameraProfile: Literal["center_zoom_125"] | None = None
+
+    @model_validator(mode="after")
+    def check_mode(self):
+        if self.cameraProfile and (self.profileId != "h3_base_native_v1" or self.clipMode != "first"):
+            raise ValueError("O zoom guiado requer o H3 Base com uma âncora inicial.")
+        if self.profileId == "fasth3_text_video_v1" and self.clipMode != "text":
+            raise ValueError("FastH3 V2 aceita texto.")
+        if self.profileId == "h3_omni_native_v1" and self.clipMode != "reference":
+            raise ValueError("Omni exige referência de imagem.")
+        count = len(self.referenceAssetIds)
+        expected = {"text": (0,), "first": (1,), "pair": (2,), "reference": (1, 2, 3)}
+        if self.profileId == "h3_choreography_v1":
+            if self.clipMode != "reference" or not self.motion:
+                raise ValueError("A coreografia requer quatro guias e tempos de contato e separação.")
+            expected["reference"] = (4,)
+        elif self.motion is not None:
+            raise ValueError("Use o perfil de coreografia para dirigir o movimento.")
+        if count not in expected[self.clipMode] or len(set(self.referenceAssetIds)) != count:
+            raise ValueError("Selecione as referências distintas do modo de vídeo.")
+        return self
+
+    contentKind: Literal["live_action", "mixed", "animation"]
+
+
+class AuthorizedTextVideo(TextVideoConsent):
+    userApproval: Literal[True]
+
+
+class TextVideoRequest(TextVideoConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["video"] = "video"
+    intent: Literal["text_to_video", "image_to_video", "first_last_frame", "reference_to_video"] = "text_to_video"
+    automaticRetakes: Literal[0] = 0
+    prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
+
+    @model_validator(mode="after")
+    def check_video_intent(self):
+        expected = {"text": "text_to_video", "first": "image_to_video", "pair": "first_last_frame", "reference": "reference_to_video"}
+        if self.intent != expected[self.clipMode]:
+            raise ValueError("A intenção deve corresponder ao modo de vídeo.")
+        return self
 
 
 class CinemaGuide(StrictModel):
@@ -162,13 +268,14 @@ class AutomaticBackgroundRequest(StrictModel):
 
 class NarrationConsent(StrictModel):
     projectId: UUID4
-    profileId: Literal["sonus_narration_ptbr_v1"] = SONUS_PROFILE_ID
-    voiceId: Literal["daniel", "maria"]
+    profileId: Literal["sonus_drama3_ptbr_v1"] = SONUS_PROFILE_ID
+    presetId: SonusPreset = "narrador"
+    voiceProfileId: UUID4 | None = None
+    title: AudioTitle = "Nova narração"
     text: Annotated[str, StringConstraints(min_length=1, max_length=SONUS_TEXT_LIMIT)]
-    rate: Annotated[float, Field(strict=True, ge=0.75, le=1.25)] = 1.0
 
 
-class AuthorizedNarration(NarrationConsent):
+class AudioApproval(StrictModel):
     userApproval: Literal[True]
 
     @field_validator("userApproval", mode="before")
@@ -179,20 +286,105 @@ class AuthorizedNarration(NarrationConsent):
         return value
 
 
+class AuthorizedNarration(NarrationConsent, AudioApproval):
+    pass
+
+
 class NarrationRequest(NarrationConsent):
     schemaVersion: Literal["1.0"] = "1.0"
     requestId: UUID4
     mediaType: Literal["audio"] = "audio"
-    intent: Literal["narration"] = "narration"
+    intent: Literal["narration", "voice_clone"] = "narration"
+
+    @model_validator(mode="after")
+    def check_reference_scope(self) -> NarrationRequest:
+        if (self.voiceProfileId is not None) != (self.intent == "voice_clone"):
+            raise ValueError("A clonagem exige um perfil de voz autorizado.")
+        return self
+
+
+class MusicConsent(StrictModel):
+    projectId: UUID4
+    profileId: Literal["music_yue2_v1", "music_ace_turbo_v1"]
+    genre: Literal["heavy_metal", "thrash_metal", "punk_rock", "death_metal", "from_prompt"]
+    reviewApproval: Literal[True]
+    title: AudioTitle
+    style: Annotated[str, StringConstraints(max_length=1500)] = ""
+    durationSeconds: Annotated[int, Field(strict=True, ge=6, le=120)]
+    instrumental: StrictBool
+    lyrics: Annotated[str, StringConstraints(max_length=4096)] = ""
+
+    @field_validator("reviewApproval", mode="before")
+    @classmethod
+    def confirm_review(cls, value: object) -> object:
+        if value is not True:
+            raise ValueError("Confirme a consulta textual ao Decision.")
+        return value
+
+    @model_validator(mode="after")
+    def check_lyrics(self) -> MusicConsent:
+        if self.genre == "from_prompt" and len(self.style) < 8:
+            raise ValueError("Descreva o estilo ou escolha um perfil.")
+        if self.profileId == "music_ace_turbo_v1" and self.durationSeconds < 10:
+            raise ValueError("O ACE-Step precisa de pelo menos dez segundos.")
+        if self.instrumental and self.lyrics:
+            raise ValueError("Use letra somente no modo cantado e preencha a letra nesse modo.")
+        return self
+
+
+class AuthorizedMusic(MusicConsent, AudioApproval):
+    pass
+
+
+class MusicRequest(MusicConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["audio"] = "audio"
+    intent: Literal["music"] = "music"
+
+
+class ConversionConsent(StrictModel):
+    projectId: UUID4
+    profileId: Literal["sonus_seed_vc_v1"] = SEEDVC_PROFILE_ID
+    voiceProfileId: UUID4
+    sourceAssetId: UUID4
+    audioTrack: Annotated[int, Field(strict=True, ge=0, le=255)]
+    preserveBackground: StrictBool = True
+    title: AudioTitle = "Troca de voz"
+
+
+class AuthorizedConversion(ConversionConsent, AudioApproval):
+    pass
+
+
+class ConversionRequest(ConversionConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["audio"] = "audio"
+    intent: Literal["voice_conversion"] = "voice_conversion"
 
 
 LocalGeneration = (
-    GenerationRequest | CinemaRequest | AutomaticBackgroundRequest | NarrationRequest
+    GenerationRequest | TextVideoRequest | CinemaRequest | AutomaticBackgroundRequest | NarrationRequest | ConversionRequest | MusicRequest
 )
 
 
 def generation_payload(request: LocalGeneration) -> dict:
     payload = request.model_dump(mode="json")
+    if isinstance(request, GenerationRequest) and request.expansion is None:
+        payload.pop("expansion")
+    if isinstance(request, GenerationRequest) and request.maskAssetId is None:
+        payload.pop("maskAssetId")
+    if isinstance(request, GenerationRequest) and request.imageMode == "text":
+        payload.pop("imageMode")
+    if isinstance(request, TextVideoRequest):
+        if request.cameraProfile is None:
+            payload.pop("cameraProfile")
+        if request.motion is None:
+            payload.pop("motion")
+        for key, default in (("clipMode", "text"), ("orientation", "landscape"), ("videoTier", "production"), ("referenceAssetIds", [])):
+            if payload[key] == default:
+                payload.pop(key)
     # Keep the fingerprint of requests saved before the pacing option existed.
     if isinstance(request, CinemaRequest):
         if request.pacing == "continuous":

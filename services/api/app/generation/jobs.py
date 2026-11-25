@@ -27,6 +27,10 @@ TERMINAL = {"COMPLETED", "FAILED", "CANCELED", "INTERRUPTED"}
 QUEUED = {"QUEUED", "WAITING_FOR_RESOURCES"}
 ACTIVE = {"RUNNING", "VERIFYING"}
 ERROR_MESSAGES = {
+    "EXPANSION_TOO_LARGE": "A tela expandida ultrapassa 40 megapixels.",
+    "MASK_NO_CHANGE": "O motor não produziu alteração visível na área selecionada.",
+    "MASK_COLOR_DEPTH": "Use um original RGB de até oito bits por canal para editar por máscara.",
+    "MASK_SOURCE_MISMATCH": "Escolha uma máscara salva para este original.",
     "COMFY_PROMPT_REJECTED": "O ComfyUI recusou o workflow do ARTIFEX.",
     "COMFY_EXECUTION_FAILED": "O ComfyUI registrou falha durante a geração.",
     "COMFY_SUBMISSION_UNCONFIRMED": "O estado da execução ficou incerto. O ARTIFEX preservou o pedido para consulta.",
@@ -44,7 +48,14 @@ ERROR_MESSAGES = {
     "BACKGROUND_COMPOSITION_FAILED": "A correção de fundo falhou na composição ou na verificação do vídeo original.",
     "BACKGROUND_FORMAT_UNSUPPORTED": "O compositor ainda não consegue preservar a geometria ou o timecode deste vídeo.",
     "BACKGROUND_TOOLS_UNAVAILABLE": "A correção automática precisa do OpenCV, FFmpeg e ffprobe locais.",
-    "SONUS_SYNTHESIS_FAILED": "O motor de voz do Windows não concluiu a narração.",
+    "SONUS_SYNTHESIS_FAILED": "O Drama 3 não concluiu a leitura com o orçamento do pedido.",
+    "SONUS_CONVERSION_FAILED": "O Seed-VC não concluiu a troca de voz e a checagem de sincronia.",
+    "MUSIC_COMPOSITION_FAILED": "O Qwen ou a verificação textual não concluiu o plano musical.",
+    "MUSIC_INTERRUPTED": "A produção musical foi interrompida antes da entrega.",
+    "MUSIC_ACE_FAILED": "O ACE-Step não entregou um áudio válido.",
+    "SONUS_ENGINE_RETIRED": "O motor deste pedido foi retirado do Sonus.",
+    "VOICE_CONSENT_REQUIRED": "A referência deixou de ter autorização ativa para este pedido.",
+    "VOICE_SOURCE_INVALID": "O vídeo ou a faixa de áudio do pedido ficou indisponível.",
     "SONUS_OUTPUT_INVALID": "A narração não contém áudio WAV válido para a biblioteca.",
     "SONUS_INTERRUPTED": "O worker foi reiniciado antes de registrar a narração. Envie um novo pedido para gerar novamente.",
 }
@@ -128,6 +139,8 @@ class Jobs:
                 if selection["engineId"] == BACKGROUND_ENGINE_ID
                 else "one_local_image"
                 if request.mediaType == "image"
+                else "one_local_music"
+                if request.intent == "music"
                 else "one_local_narration"
                 if request.mediaType == "audio"
                 else "cinema_local",
@@ -153,14 +166,17 @@ class Jobs:
             return job_view(row) if row else None
 
     def list(
-        self, project_id: str, limit: int, media_type: str | None = None
+        self, project_id: str, limit: int, media_type: str | None = None, intent: str | None = None
     ) -> list[dict]:
         with self.database.transaction() as conn:
-            require_project(conn, project_id)
+            from app.persistence.projects import QUICK_COLLECTION
+            if project_id != QUICK_COLLECTION:
+                require_project(conn, project_id)
             rows = conn.execute(
                 """SELECT * FROM jobs WHERE project_id=? AND (? IS NULL OR media_type=?)
+                   AND (? IS NULL OR json_extract(request_json, '$.request.intent')=?)
                    ORDER BY created_at DESC, id DESC LIMIT ?""",
-                (project_id, media_type, media_type, limit),
+                (project_id, media_type, media_type, intent, intent, limit),
             )
             return [job_view(row) for row in rows]
 
@@ -609,4 +625,6 @@ def job_view(row: sqlite3.Row) -> dict:
             else {}
         ),
         "error": json.loads(row["error_json"]) if row["error_json"] else None,
+        **({"title": request["request"]["title"], "intent": request["request"]["intent"]}
+           if row["media_type"] == "audio" and "title" in request["request"] else {}),
     }

@@ -2,7 +2,7 @@
 
 ## Regra principal
 
-O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker aciona o ComfyUI nos perfis de Cinema e Imago e o motor local de áudio no perfil de narração do Sonus. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
+O caminho principal de criação e edição começa com uma conversa em linguagem natural. **Codex App Server recebe o pedido do ARTIFEX.** O Codex consulta o projeto e usa o **MCP ARTIFEX** para executar o pedido no domínio. O worker aciona o ComfyUI nos perfis de Cinema e Imago. No Sonus, aciona o Drama 3 para narração e clonagem e o Seed-VC para trocar a voz de uma gravação. A UI mostra o retorno da conversa, o estado real do job e a revisão criada.
 
 Cinema, Imago e Sonus oferecem contexto para a conversa. O Codex pergunta quando faltar uma informação necessária. Os julgamentos semânticos tipados do produto seguem a regra Gemini Decision 1 em `AGENTS.md`. A escolha e a capacidade do motor são verificadas no domínio.
 
@@ -73,7 +73,7 @@ A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O cliqu
 
 ## Primeiro fluxo de geração na Fase 03
 
-A Home em Imago oferece **Autorizar uma imagem local** e escolha do projeto. A API fixa o prompt original, o projeto e o perfil na autorização do turno. O MCP stdio publica `artifex_list_engines`, `artifex_list_profiles`, `artifex_get_project`, `artifex_create_generation_request` e `artifex_get_job_status`. A ferramenta de geração recebe apenas `authorizationId` e repetições recuperam o mesmo job.
+Imago e Cinema oferecem geração avulsa ou vinculada a projeto. A API fixa prompt, motor, modo, perfil, tipo de produção e referências aplicáveis na autorização do turno. O MCP recebe o identificador da autorização. Repetições dentro do mesmo pedido recuperam o job.
 
 A ponte valida que somente o MCP do ARTIFEX tem ferramentas acessíveis no subprocesso. A política de aprovação das cinco ferramentas é específica desse MCP. A API confirma a autorização ativa antes de enfileirar uma imagem. O token interno fica em memória e a rota privada fica fora do proxy do navegador. Permissões de shell e escrita do Codex continuam restritas.
 

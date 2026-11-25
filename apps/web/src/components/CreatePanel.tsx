@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { ModuleId } from '../types'
 import { useCapabilities } from '../useCapabilities'
@@ -8,22 +8,37 @@ import { AdvancedPreferences } from './AdvancedPreferences'
 import { useWorkspaceResource } from '../workspace/api'
 import type { Page, ProjectCard } from '../workspace/types'
 import { ActiveGeneration } from '../workspace/GenerationJobs'
+import { emptyAnchors } from '../workspace/generation'
+import { CameraDirection } from './CameraDirection'
+import { CinemaControls, type CinemaOptions, type ShotDraft } from './CinemaControls'
+import { ReferencePicker } from './ReferencePicker'
+import type { ImageMode, Margins } from '../workspace/generation'
 import { CinemaGenerationFields, EMPTY_CINEMA } from './CinemaGenerationFields'
 import type { GenerationConsent, ImageProfile } from '../workspace/generation'
 
+const ImageMaskEditor = lazy(() => import('./ImageMaskEditor').then(module => ({ default: module.ImageMaskEditor })))
+const sides = { left: 'Esquerda', right: 'Direita', top: 'Superior', bottom: 'Inferior' } as const
+
 interface CreatePanelProps {
+  initialBrief?: {name: string; scene: string; direction: string; appearance: string; wardrobe: string; referenceAssetIds: string[]}
   module: ModuleId
-  onModuleChange: (id: ModuleId) => void
+  initialProject?: string
+  initialMask?: string
+  initialAsset?: string
+  direct: boolean
+  setDirect: (value: boolean) => void
   headingRef: Ref<HTMLHeadingElement>
 }
 
 const MODES = [
   { id: 'cinema', label: 'Vídeo', example: 'Crie uma cena curta de um farol acendendo ao anoitecer.' },
   { id: 'imago', label: 'Imagem', example: 'Quero uma imagem do mesmo farol visto do mar.' },
-  { id: 'sonus', label: 'Áudio', example: 'Crie uma trilha instrumental calma, com piano e som do mar.' },
+  { id: 'sonus', label: 'Áudio', example: 'Crie uma narração calma para a abertura do filme.' },
 ] as const
 
 const MESSAGES: Record<string, string> = {
+  EXPANSION_UNAVAILABLE: 'O Qwen e os nós de expansão precisam estar disponíveis no runtime local.',
+  EXPANSION_TOO_LARGE: 'Reduza as margens para manter a tela em até 40 megapixels.',
   CODEX_BRIDGE_NOT_CONFIGURED: 'A conversa com o Codex está desativada nesta sessão do ARTIFEX.',
   CODEX_EXECUTABLE_MISSING: 'O executável do Codex não foi encontrado neste computador.',
   CODEX_LOGIN_REQUIRED: 'Entre no Codex com a sua conta ChatGPT e verifique a conexão novamente.',
@@ -86,19 +101,27 @@ function Transcript({ entries, module }: { entries: ConversationTurn[]; module: 
   )
 }
 
-export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelProps) {
-  const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: '', imago: '', sonus: '' })
+export function CreatePanel({ module, headingRef, direct, setDirect, initialProject, initialAsset, initialMask, initialBrief }: CreatePanelProps) {
+  const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: initialBrief ? [
+    initialBrief.scene, initialBrief.direction, initialBrief.name, initialBrief.appearance,
+    initialBrief.wardrobe && 'Figurino da cena: ' + initialBrief.wardrobe,
+  ].filter(Boolean).join('\n') : '', imago: '', sonus: '' })
   const [preferences, setPreferences] = useState<Record<ModuleId, Preferences>>({ cinema: {}, imago: {}, sonus: {} })
   const [imageEngine, setImageEngine] = useState('')
   const [imageRatio, setImageRatio] = useState<ImageProfile['aspectRatio']>('16:9')
   const [imageTier, setImageTier] = useState('2K')
+  const [imageLook, setImageLook] = useState('')
+  const [cinemaLook, setCinemaLook] = useState('')
+  const [camera, setCamera] = useState('')
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
   const [projectId, setProjectId] = useState('')
   const { state, retry, markUnavailable } = useCapabilities()
+  const submitted = useRef<{ prompt: string; draft: string } | null>(null)
   const chat = useCodexConversation((turn) => {
-    setDrafts((current) => current[turn.module].trim() === turn.prompt
+    const original = submitted.current?.prompt === turn.prompt ? submitted.current.draft : turn.prompt
+    setDrafts((current) => turn.module !== 'music' && current[turn.module].trim() === original
       ? { ...current, [turn.module]: '' } : current)
   }, markUnavailable)
   const mode = MODES.find(({ id }) => id === module)
@@ -115,6 +138,31 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const profile = module === 'imago' ? outputs.find(p => p.aspectRatio === imageRatio && (p.tier ?? '2K') === imageTier) : undefined
   const cinemaProfile = module === 'cinema' && 'cinemaProfile' in state ? state.cinemaProfile : undefined
   const guideReady = 'cinemaGuideReady' in state && state.cinemaGuideReady === true
+  const quick = useWorkspaceResource<{ collectionId: string; videoReady: boolean }>('/v1/quick')
+  const catalog = useWorkspaceResource<CinemaOptions>(direct && module === 'cinema' ? '/v1/cinema/options' : null)
+  const [shot, setShot] = useState<ShotDraft>({profileId:'h3_base_native_v1', mode:initialBrief ? 'reference' : initialAsset ? 'first' : 'text', tier:'production', orientation:'landscape', refs:initialBrief?.referenceAssetIds ?? (initialAsset ? [initialAsset] : []), guide:'', contentKind:''})
+  const [imageMode, setImageMode] = useState<ImageMode>(initialMask ? 'mask' : initialAsset ? 'reference' : 'text')
+  const [maskId, setMaskId] = useState('')
+  const [reference, setReference] = useState(initialAsset ?? '')
+  const [margins, setMargins] = useState<Margins>({ left: 64, top: 0, right: 64, bottom: 0 })
+  const expanding = direct && module === 'imago' && imageMode === 'expand'
+  const source = useWorkspaceResource<{ id: string; width: number; height: number }>(expanding && reference ? '/v1/assets/' + reference : null)
+  const original = source.data?.id === reference ? source.data : undefined
+  const width = (original?.width ?? 0) + margins.left + margins.right
+  const height = (original?.height ?? 0) + margins.top + margins.bottom
+  const expansionEngine = engines.find(engine => engine.available && engine.supportsExpansion)
+  const validExpansion = !!original && expansionEngine?.id === chosenEngine && width * height <= 40_000_000
+    && Object.values(margins).every(v => Number.isInteger(v) && v >= 0 && v <= 2048) && Object.values(margins).some(v => v > 0)
+  const [destinationProject, setDestinationProject] = useState(initialProject ?? '')
+  const destination = destinationProject || quick.data?.collectionId || ''
+  const sources = useWorkspaceResource<Page<ProjectCard>>(direct ? '/v1/projects?limit=100' : null)
+  const fixed = shot.mode === 'fixed'
+  const shotReady = catalog.data?.workerReady && (fixed ? guideReady && !!shot.guide : catalog.data.engines.find(e=>e.profileId===shot.profileId)?.modes[shot.mode]?.available)
+    && (!shot.cameraProfile || catalog.data.engines.find(e=>e.profileId===shot.profileId)?.cameraProfiles?.[shot.cameraProfile]?.available)
+    && (shot.profileId === 'h3_choreography_v1' ? shot.refs.length === 4 && !!shot.motion && shot.motion.contact < shot.motion.release : shot.mode === 'reference' ? shot.refs.length >= 1 && shot.refs.length <= 3 : shot.refs.length === emptyAnchors(shot.mode).length)
+    && shot.refs.every(Boolean) && new Set(shot.refs).size === shot.refs.length && !!shot.contentKind
+  const refSupport = (engines.find(e => e.id === chosenEngine)?.maxReferences ?? 0) > 0
+  const standalone = direct && module !== 'sonus'
   const wantsVideo = module === 'cinema' && videoApproved
   const canGenerateVideo = wantsVideo && cinemaProfile && cinema.projectId && cinema.firstFrameAssetId && cinema.lastFrameAssetId && cinema.firstFrameAssetId !== cinema.lastFrameAssetId
     && (!cinema.guide || guideReady)
@@ -123,7 +171,9 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
   const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
   const canGenerate = approveImage && projectChoices.data?.items.some(({ project }) => project.id === projectId)
   const canSend = state.status === 'available' && !chat.active && !!draft.trim() && latest?.status !== 'unconfirmed'
-    && (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo)
+    && (!expanding || validExpansion)
+    && (standalone ? !!destination && (module === 'imago' ? !!profile && (imageMode === 'text' || (refSupport && !!reference && (imageMode !== 'mask' || !!maskId))) : shotReady)
+      : (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo))
   const statusMessage = state.status === 'checking' ? 'Consultando a API local…'
     : state.status === 'error' ? 'Não foi possível consultar a API local do ARTIFEX.'
       : state.status === 'available' ? 'Codex conectado.'
@@ -135,40 +185,45 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
 
   return (
     <aside className="panel" id="create-panel" aria-labelledby="panel-title">
-      <h2 id="panel-title" ref={headingRef} tabIndex={-1}>Nova criação</h2>
+      <h2 id="panel-title" ref={headingRef} tabIndex={-1}>{standalone ? (module === 'imago' ? 'Imago' : 'Cinema') : 'Conversa com o Codex'}</h2>
 
-      <div className="panel-tabs" role="group" aria-label="Tipo de criação">
-        {MODES.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={module === id}
-            className={`panel-tab${module === id ? ' active' : ''}`}
-            onClick={() => onModuleChange(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
+      {module !== 'sonus' && <div className="workspace-actions">
+        <button type="button" className="text-button" onClick={() => setDirect(!standalone)}>{standalone ? 'Conversar ou usar um projeto' : 'Criar sem projeto'}</button>
+        <a className="text-button" href="#avulsos">Galeria avulsa</a>
+      </div>}
       <Transcript key={module} entries={chat.turns[module]} module={module} />
       {module === 'sonus' && <a className="text-button" href="#sonus">Abrir estúdio Sonus</a>}
       <form className="creation-form" onSubmit={(event) => {
         event.preventDefault()
         if (!canSend) return
-        const consent: GenerationConsent | undefined = canGenerateVideo ? {
+        const consent: GenerationConsent | undefined = standalone ? (module === 'cinema' && shot.contentKind ? fixed ? {
+          projectId: destination, firstFrameAssetId:shot.refs[0], lastFrameAssetId:shot.refs[1], guide:{assetId:shot.guide,frame:62},
+          automaticRetakes:0, contentKind:shot.contentKind, userApproval:true,
+        } : { projectId:destination, profileId:shot.profileId, clipMode:shot.mode as Exclude<ShotDraft['mode'],'fixed'>,
+          referenceAssetIds:shot.refs, orientation:shot.orientation, videoTier:shot.tier, contentKind:shot.contentKind, ...(shot.motion ? {motion:shot.motion} : {}), ...(shot.cameraProfile ? { cameraProfile: shot.cameraProfile } : {}),userApproval:true }
+        : profile ? { projectId:destination, profileId:profile.id, aspectRatio:profile.aspectRatio, imageMode, ...(imageMode === 'mask' ? { maskAssetId: maskId } : {}),
+          ...(expanding ? { expansion: margins } : {}),
+          referenceAssetIds:imageMode === 'text' ? [] : [reference], engineSelection:{mode:'manual',engineId:profile.engineId}, userApproval:true } : undefined) : canGenerateVideo ? {
           ...cinema, automaticRetakes: 1, userApproval: true,
         } : canGenerate && profile ? {
           projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
           engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true as const,
         } : undefined
-        const selected: Preferences = consent && 'firstFrameAssetId' in consent ? {} : preferences[module]
-        chat.send(module, draft.trim(), { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? {format: imageRatio} : {}) }, consent)
+        const selected: Preferences = standalone || (consent && 'firstFrameAssetId' in consent) ? {} : preferences[module]
+        const look = standalone ? module === 'imago' ? imageLook : cinemaLook : ''
+        const prompt = [draft.trim(), look, standalone && module === 'cinema' && !fixed && !shot.cameraProfile ? camera : ''].filter(Boolean).join('\n')
+        submitted.current = { prompt, draft: draft.trim() }
+        chat.send(module, prompt, { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? {format: imageRatio} : {}) }, consent)
         if (consent) {
           setImageApproved(false)
           setVideoApproved(false)
         }
       }}>
+        {standalone && <label className="field">Salvar em<select aria-label="Salvar em" value={destinationProject === quick.data?.collectionId ? '' : destinationProject} onChange={e => {
+          setDestinationProject(e.target.value); setReference(''); setMaskId(''); setShot({...shot,refs:shot.refs.map(()=>''),guide:''})
+        }}><option value="">Galeria avulsa · sem projeto</option>
+          {sources.data?.items.map(({project}) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select></label>}
         <div className="field">
           <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
           <textarea
@@ -189,23 +244,51 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
 
         {module === 'imago' && <fieldset className="generation-options" disabled={!!chat.active}>
           <legend>Configuração da imagem</legend>
-          <label className="field">Gerador de imagem<select aria-label="Gerador de imagem" value={chosenEngine} onChange={e => { setImageEngine(e.target.value); setImageApproved(false) }}>
+          <label className="field">Gerador de imagem<select aria-label="Gerador de imagem" value={chosenEngine} onChange={e => { setImageEngine(e.target.value); setImageApproved(false); const engine = engines.find(item => item.id === e.target.value); if (!engine?.maxReferences) setImageMode('text'); else if (expanding && !engine.supportsExpansion) setImageMode('reference') }}>
             {engines.map(engine => <option key={engine.id} value={engine.id} disabled={!engine.available}>{engine.name}{engine.available ? '' : ' · indisponível'}</option>)}
           </select></label>
+          {standalone && <><label className="field">Modo de imagem<select aria-label="Modo de imagem" value={imageMode} onChange={e => { setMaskId(''); setImageMode(e.target.value as ImageMode); if (e.target.value === 'expand' && expansionEngine) setImageEngine(expansionEngine.id) }}>
+            <option value="text">Texto para imagem</option><option value="reference" disabled={!refSupport}>Foto por referência</option>
+            <option value="expand" disabled={!expansionEngine}>Expandir bordas · Qwen</option>
+            <option value="mask">Editar por máscara</option><option value="avatar" disabled={!refSupport}>Clonar avatar por referência</option><option value="person" disabled={!refSupport}>Recriar pessoa por referência</option>
+          </select></label>
+          {imageMode !== 'text' && destination && <ReferencePicker key={destination} projectId={destination} label="Imagem de referência" value={reference} onChange={id => { setMaskId(''); setReference(id) }} />}
+          {expanding && <fieldset><legend>Margens em pixels</legend>
+            <div className="expansion-margins">{(Object.keys(sides) as (keyof Margins)[]).map(side =>
+              <label className="field" key={side}>{sides[side]}<input type="number" min={0} max={2048} step={1}
+                value={Number.isNaN(margins[side]) ? '' : margins[side]} onChange={e => setMargins({ ...margins, [side]: e.target.valueAsNumber })} /></label>)}</div>
+            {source.error && <button type="button" onClick={source.reload}>Recarregar dimensões do original</button>}
+            {original && <p className="panel-note" role="status">{validExpansion
+              ? `Original ${original.width} × ${original.height} · Tela final ${width} × ${height} px`
+              : 'Informe margens de 0 a 2.048 px, com pelo menos uma borda positiva e até 40 megapixels no total.'}</p>}
+          </fieldset>}
+          {imageMode === 'mask' && reference && <Suspense fallback={<p role="status">Abrindo editor de máscara…</p>}><ImageMaskEditor key={destination + reference} sourceId={reference}
+            initialMask={reference === initialAsset ? initialMask : undefined} onSaved={setMaskId} /></Suspense>}</>}
           <label className="field">Orientação<select aria-label="Orientação" value={imageRatio} onChange={e => { setImageRatio(e.target.value as ImageProfile['aspectRatio']); setImageApproved(false) }}>
             <option value="16:9">Horizontal · 16:9</option><option value="9:16">Vertical · 9:16</option>
           </select></label>
-          <label className="field">Resolução de saída<select aria-label="Resolução de saída" value={imageTier} onChange={e => { setImageTier(e.target.value); setImageApproved(false) }}>
+          <label className="field">{expanding ? 'Resolução do perfil' : 'Resolução de saída'}<select aria-label={expanding ? 'Resolução do perfil' : 'Resolução de saída'} value={imageTier} onChange={e => { setImageTier(e.target.value); setImageApproved(false) }}>
             {['720p', '1080p', '2K', '4K'].map(tier => {
               const match = outputs.find(p => p.aspectRatio === imageRatio && (p.tier ?? '2K') === tier)
               return <option key={tier} value={tier} disabled={!match}>{tier}{match ? ` · ${match.width} × ${match.height}` : ' · indisponível'}</option>
             })}
           </select></label>
-          {profile && <p className="panel-note">{profile.resize === 'lanczos'
+          {standalone && <label className="field">Perfil visual<select aria-label="Perfil visual" value={imageLook} onChange={e => setImageLook(e.target.value)}>
+            <option value="">Livre</option>
+            <option value="Tratamento fotorrealista, materiais e iluminação naturais.">Realismo</option>
+            <option value="Desenho animado em 2D, contornos definidos e cor plana.">Desenho</option>
+            <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
+            <option value="Luz suave de estúdio, fundo neutro e textura fotográfica.">Fotografia de estúdio</option>
+            <option value="Retrato editorial, luz lateral natural, textura de pele preservada.">Retrato editorial</option>
+            <option value="Plano cinematográfico, iluminação motivada e profundidade de campo seletiva.">Cinema</option>
+            <option value="Ilustração com contornos definidos e cores chapadas.">Ilustração</option>
+          </select></label>}
+          {imageMode === 'mask' && <p className="panel-note">A resolução do perfil se aplica à região gerada. A versão salva mantém as dimensões do original.</p>}
+          {profile && imageMode !== 'mask' && !expanding && <p className="panel-note">{profile.resize === 'lanczos'
             ? `Geração em ${profile.nativeWidth} × ${profile.nativeHeight}. Saída em ${profile.width} × ${profile.height} com Lanczos.`
             : `Geração nativa em ${profile.width} × ${profile.height}.`}</p>}
-          <label className="archive-filter"><input type="checkbox" disabled={!profile} checked={imageApproved} onChange={(event) => setImageApproved(event.target.checked)} /> Autorizar uma imagem local</label>
-          {approveImage && <>
+          {!standalone && <label className="archive-filter"><input type="checkbox" disabled={!profile} checked={imageApproved} onChange={(event) => setImageApproved(event.target.checked)} /> Autorizar uma imagem local</label>}
+          {!standalone && approveImage && <>
             <p className="panel-note">O render pode ocupar quase toda a VRAM disponível.</p>
             <label className="field">Projeto da imagem<select required value={projectId} onChange={(event) => setProjectId(event.target.value)} disabled={!projectChoices.data?.items.length}>
               <option value="">Selecione um projeto</option>
@@ -217,7 +300,23 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           </>}
         </fieldset>}
         {wantsImage && !profile && <button type="button" className="text-button" onClick={() => setImageApproved(false)}>Retirar autorização de imagem</button>}
-        {cinemaProfile && <fieldset className="generation-options" disabled={!!chat.active}>
+        {standalone && module === 'cinema' && <fieldset className="generation-options" disabled={!!chat.active}>
+          <legend>Configuração do vídeo</legend>
+          <label className="field">Estilo do take<select aria-label="Estilo do take" value={cinemaLook} onChange={e => setCinemaLook(e.target.value)}>
+            <option value="">Livre</option>
+            <option value="Tratamento fotorrealista, materiais e iluminação naturais.">Realismo</option>
+            <option value="Desenho animado em 2D, contornos definidos e cor plana.">Desenho</option>
+            <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
+          </select></label>
+          {!fixed && !shot.cameraProfile && <CameraDirection reference={shot.refs[0]} value={camera} onChange={setCamera}
+            guidedZoom={shot.mode === 'first' && !!catalog.data?.engines.find(e=>e.profileId === shot.profileId)?.cameraProfiles?.center_zoom_125?.available} />}
+          {catalog.data && destination && <CinemaControls key={destination} options={catalog.data} draft={shot} change={setShot} destination={destination} fixedReady={guideReady} />}
+          {catalog.loading && <p role="status">Consultando os motores de vídeo…</p>}
+          {catalog.error && <button type="button" onClick={catalog.reload}>Recarregar motores de vídeo</button>}
+        </fieldset>}
+        {standalone && <p className="panel-note">A geração usa a GPU local e salva o resultado {destinationProject && destinationProject !== quick.data?.collectionId ? 'no projeto selecionado' : 'na Galeria avulsa'}.</p>}
+        {standalone && quick.error && <button type="button" className="text-button" onClick={quick.reload}>Reconectar gerador</button>}
+        {!standalone && cinemaProfile && <fieldset className="generation-options" disabled={!!chat.active}>
           <label className="archive-filter"><input type="checkbox" checked={videoApproved} onChange={(event) => setVideoApproved(event.target.checked)} /> Autorizar vídeo e até uma nova tentativa local</label>
           {wantsVideo && <>
             <p className="panel-note">Câmera fixa com dois quadros do mesmo plano. O Cinema verifica movimento, luz e cor antes de liberar a prévia.</p>
@@ -229,12 +328,12 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
 
         <button type="submit" className="btn-primary" disabled={!canSend}
           aria-describedby={state.status === 'available' ? 'codex-usage' : 'assistant-status'}
-          aria-keyshortcuts="Control+Enter Meta+Enter">Enviar ao Codex</button>
+          aria-keyshortcuts="Control+Enter Meta+Enter">{standalone ? (module === 'imago' ? 'Gerar imagem' : 'Gerar vídeo') : 'Enviar ao Codex'}</button>
         {state.status === 'available' && <p className="panel-note" id="codex-usage">O envio usa a conta ChatGPT deste computador e pode consumir sua cota.</p>}
 
         <div className="creation-status">
           <p className="panel-note" id="assistant-status" role="status">{statusMessage}</p>
-          {module !== 'sonus' && (state.status === 'available' || state.status === 'unavailable') && (
+          {module !== 'sonus' && !(standalone && module === 'cinema') && (state.status === 'available' || state.status === 'unavailable') && (
             <p className="panel-note" id="engine-status">{state.generationReady ? 'Geração de imagem local disponível em Imago.' : 'Motores de geração indisponíveis.'}</p>
           )}
           {(state.status === 'error' || (state.status === 'unavailable' && state.reason !== 'CODEX_BRIDGE_NOT_CONFIGURED')) && (
@@ -258,7 +357,7 @@ export function CreatePanel({ module, onModuleChange, headingRef }: CreatePanelP
           )}
         </div>
 
-        {!wantsVideo && <AdvancedPreferences module={module} value={preferences[module]}
+        {!standalone && !wantsVideo && <AdvancedPreferences module={module} value={preferences[module]}
           onChange={(value) => setPreferences((current) => ({ ...current, [module]: value }))} />}
       </form>
       {latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />}

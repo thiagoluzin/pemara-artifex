@@ -15,7 +15,7 @@
 ## Exceções de GPU
 
 - Uma fila GPU coerente e cooperação entre ARTIFEX e ComfyUI quando uso simultâneo; não encerrar processos que não pertencem ao ARTIFEX.
-- Inkling 2 Mini local pode consumir grande VRAM, assim render pesado deve bloquear em recurso insuficiente em vez de causar OOM; solicitar ao operador liberar modelo voluntariamente.
+- O worker mede os recursos disponíveis e aguarda memória suficiente. Descarga de cache exige fila ociosa, identificação do runtime e autorização.
 
 ## Segurança de ferramentas e agentes
 

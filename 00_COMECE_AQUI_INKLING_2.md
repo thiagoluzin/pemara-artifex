@@ -1,3 +1,5 @@
+> Arquivo histórico do kit. Para trabalhar na versão atual, comece pelo [README](README.md) e pelo [plano de implantação](docs/13_ROADMAP_E_TAREFAS.md).
+
 # INÍCIO OBRIGATÓRIO — INKLING 2 MINI
 
 Você é o **implementador local inicial** de um aplicativo NOVO: PEMARA ARTIFEX. O Codex será o segundo revisor/refinador, não a fonte de verdade da primeira versão.

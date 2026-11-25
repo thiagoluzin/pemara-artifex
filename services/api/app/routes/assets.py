@@ -9,10 +9,12 @@ import anyio
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from pydantic import UUID4
+from pydantic import UUID4, BaseModel, ConfigDict, Field
+
+from app.persistence.asset_derivations import copy_from_gallery, extract_frame
 
 from app.persistence.assets import MAX_UPLOAD_BYTES
-from app.routes.local_access import WorkspaceRoute
+from app.routes.local_access import WorkspaceJSONRoute, WorkspaceRoute
 from app.workspace.contracts import Asset, AssetKind, AssetPage
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import upload_type
@@ -32,6 +34,10 @@ def list_assets(
     cursor: Annotated[str | None, Query(max_length=140)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> AssetPage:
+    from app.persistence.projects import QUICK_COLLECTION
+    if str(projectId) == QUICK_COLLECTION:
+        from app.persistence.projects import ensure_quick_collection
+        ensure_quick_collection(request.app.state.generation.database)
     return request.app.state.assets.list(
         str(projectId) if projectId else None, kind, cursor, limit
     )
@@ -79,6 +85,9 @@ async def upload_asset(
             429, "UPLOAD_BUSY", "Aguarde uma importação terminar e tente novamente."
         )
     async with slots:
+        from app.persistence.projects import QUICK_COLLECTION, ensure_quick_collection
+        if str(projectId) == QUICK_COLLECTION:
+            await run_in_threadpool(ensure_quick_collection, request.app.state.generation.database)
         assets = request.app.state.assets
         stage = await run_in_threadpool(
             assets.stage, str(projectId), name, media, length
@@ -118,6 +127,77 @@ async def upload_asset(
         finally:
             with anyio.CancelScope(shield=True):
                 await run_in_threadpool(stage.cleanup)
+
+
+derived = APIRouter(route_class=WorkspaceJSONRoute)
+
+
+class CopyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    projectId: UUID4
+    requestId: UUID4
+
+
+class FrameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requestId: UUID4
+    frame: int = Field(ge=0, le=10_000_000, strict=True)
+
+
+@derived.post("/{asset_id}/copy-to-project", status_code=201)
+def copy_asset(request: Request, asset_id: UUID4, body: CopyRequest) -> Asset:
+    return copy_from_gallery(request.app.state.assets, str(asset_id), str(body.projectId), str(body.requestId))
+
+
+@derived.post("/{asset_id}/frames", status_code=201)
+def save_frame(request: Request, asset_id: UUID4, body: FrameRequest) -> Asset:
+    return extract_frame(request.app.state.assets, str(asset_id), body.frame, str(body.requestId))
+
+
+@derived.post("/{asset_id}/motion-review")
+def motion_review(request: Request, asset_id: UUID4):
+    from app.generation.motion_review import review
+    return review(request.app.state.assets, str(asset_id))
+
+
+@router.get("/{asset_id}/masks")
+def list_masks(request: Request, asset_id: UUID4) -> list[Asset]:
+    from app.generation.image_masks import masks_for
+    return masks_for(request.app.state.assets, str(asset_id))
+
+
+@router.get("/{asset_id}/masks/{mask_id}", response_class=FileResponse)
+def mask_preview(request: Request, asset_id: UUID4, mask_id: UUID4) -> FileResponse:
+    from app.generation.image_masks import resolve
+    assets = request.app.state.assets
+    project_id = assets.get(str(asset_id))["projectId"]
+    resolve(assets, project_id, str(asset_id), str(mask_id))
+    path, mime = assets.preview(str(mask_id))
+    return FileResponse(path, media_type=mime, headers=MEDIA_HEADERS)
+
+
+@router.post("/{asset_id}/masks", status_code=201)
+async def upload_mask(request: Request, asset_id: UUID4, requestId: UUID4) -> Asset:
+    from app.generation.image_masks import save_mask
+    if request.headers.get("content-type", "").partition(";")[0] != "image/png":
+        raise WorkspaceError(415, "MASK_INVALID", "Envie a seleção em PNG.")
+    slots = request.app.state.upload_slots
+    if slots.locked():
+        raise WorkspaceError(429, "UPLOAD_BUSY", "Aguarde a importação atual.")
+    async with slots:
+        data = bytearray()
+        try:
+            async with asyncio.timeout(120):
+                async for chunk in request.stream():
+                    if len(data) + len(chunk) > 48 * 1024**2:
+                        raise WorkspaceError(413, "MASK_TOO_LARGE", "A máscara supera o limite de 48 MiB.")
+                    data.extend(chunk)
+        except TimeoutError as exc:
+            raise WorkspaceError(408, "TRANSFER_TIMEOUT", "O envio da máscara expirou.") from exc
+        return await run_in_threadpool(save_mask, request.app.state.assets, str(asset_id), str(requestId), data)
+
+
+router.include_router(derived)
 
 
 @router.get("/{asset_id}")

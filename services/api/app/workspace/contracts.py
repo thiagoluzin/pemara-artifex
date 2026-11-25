@@ -62,6 +62,15 @@ class ProjectPatch(Patch):
     archived: Annotated[bool, Field(strict=True)] | None = None
 
 
+class ProjectDeletion(VersionedMutation):
+    confirmName: Name
+
+
+class ProjectDeletionReceipt(BaseModel):
+    projectId: UUID4
+    deleted: Literal[True]
+
+
 class EpisodeCreate(VersionedMutation):
     title: Name
     number: Number | None = None
@@ -106,6 +115,8 @@ class Project(BaseModel):
     createdAt: str
     updatedAt: str
     archivedAt: str | None
+    archivedOnDisk: bool = False
+    storageOperation: Literal["archive", "restore", "delete"] | None = None
     humanApprovalRequired: Literal[True] = True
 
 

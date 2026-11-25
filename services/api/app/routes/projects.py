@@ -17,6 +17,8 @@ from app.workspace.contracts import (
     HistoryPage,
     Project,
     ProjectCreate,
+    ProjectDeletion,
+    ProjectDeletionReceipt,
     ProjectDetail,
     ProjectPage,
     ProjectPatch,
@@ -55,10 +57,28 @@ def get_project(request: Request, project_id: UUID4) -> ProjectDetail:
 
 
 @router.patch("/{project_id}")
-def patch_project(
+async def patch_project(
     request: Request, project_id: UUID4, payload: ProjectPatch
 ) -> ChangeReceipt:
-    return request.app.state.projects.patch(str(project_id), payload)
+    if payload.archived is None:
+        return await run_in_threadpool(request.app.state.projects.patch, str(project_id), payload)
+    return await _storage_operation(request, request.app.state.project_storage.patch, project_id, payload)
+
+
+@router.post("/{project_id}/delete")
+async def delete_project(
+    request: Request, project_id: UUID4, payload: ProjectDeletion
+) -> ProjectDeletionReceipt:
+    return await _storage_operation(request, request.app.state.project_storage.delete, project_id, payload)
+
+
+async def _storage_operation(request: Request, operation, project_id: UUID4, payload):
+    # Backups e arquivamentos usam os mesmos originais. A cópia libera a API para leituras.
+    slot: asyncio.Semaphore = request.app.state.backup_slot
+    if slot.locked():
+        raise WorkspaceError(429, "PROJECT_STORAGE_BUSY", "Aguarde a cópia ou a operação de armazenamento em andamento.")
+    async with slot:
+        return await run_in_threadpool(operation, str(project_id), payload)
 
 
 @router.get("/{project_id}/history")

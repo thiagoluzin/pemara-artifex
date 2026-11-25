@@ -29,10 +29,12 @@ def page(browser: Browser):
     instance.close()
 
 
-def open_home(page):
+def open_home(page, *, chat=False):
     response = page.goto(f"http://127.0.0.1:{WEB_PORT}/")
     assert response.ok
     expect(page.get_by_role("heading", name="O que vamos criar?")).to_be_visible()
+    if chat:
+        page.get_by_role("button", name="Conversar com o Codex", exact=True).click()
 
 
 def use_demo_projects(page):
@@ -47,7 +49,7 @@ def test_layout_and_real_capability_response(page, width, height):
     use_demo_projects(page)
     page.set_viewport_size({"width": width, "height": height})
     with page.expect_response("**/v1/capabilities") as capability:
-        open_home(page)
+        open_home(page, chat=True)
     capabilities = capability.value.json()
     if os.environ.get("ARTIFEX_EXPECT_CODEX") == "1":
         assert capabilities["assistant"]["reason"] == "CODEX_SESSION_READY"
@@ -90,27 +92,24 @@ def test_context_changes_by_keyboard_and_preserves_each_draft(page):
             writes.append(request.method) if request.method != "GET" else None
         ),
     )
-    open_home(page)
+    open_home(page, chat=True)
     draft = page.get_by_label("O que você quer pedir ao Codex?")
     draft.fill("Crie uma cena de um farol.")
     draft.press("Enter")
-
     page.get_by_role("button", name=re.compile(r"^Imago")).press("Enter")
-    expect(page.get_by_role("heading", name="Nova criação")).to_be_focused()
-    expect(page.get_by_role("button", name="Imagem", exact=True)).to_have_attribute(
-        "aria-pressed", "true"
-    )
+    expect(page.get_by_role("heading", name="Imago", exact=True)).to_be_focused()
+    expect(page.get_by_role("button", name="Gerar imagem", exact=True)).to_be_visible()
+    expect(page.get_by_label("Projeto da imagem")).to_have_count(0)
+    page.get_by_role("button", name="Conversar ou usar um projeto").press("Enter")
     expect(draft).to_have_value("")
-    expect(draft).to_have_attribute("placeholder", re.compile(r"^Quero uma imagem"))
     draft.fill("Fotografe o farol ao amanhecer.")
-
-    page.get_by_role("button", name="Áudio", exact=True).press("Enter")
-    expect(draft).to_have_attribute("placeholder", re.compile(r"^Crie uma trilha"))
-    expect(draft).to_have_value("")
-    page.get_by_role("button", name="Vídeo", exact=True).press("Space")
+    page.get_by_role("link", name="Voltar ao início").click()
+    page.get_by_role("button", name=re.compile(r"^Cinema")).click()
     expect(draft).to_have_value("Crie uma cena de um farol.\n")
-    page.get_by_role("button", name="Imagem", exact=True).press("Enter")
+    page.get_by_role("link", name="Voltar ao início").click()
+    page.get_by_role("button", name=re.compile(r"^Imago")).click()
     expect(draft).to_have_value("Fotografe o farol ao amanhecer.")
+    page.get_by_role("button", name="Conversar ou usar um projeto").click()
 
     advanced = page.locator(".advanced")
     expect(advanced).not_to_have_attribute("open", "")
@@ -153,7 +152,7 @@ def test_mobile_menu_opens_and_navigates(page):
 def test_api_error_can_retry_without_enabling_send(page):
     route_pattern = "**/v1/capabilities"
     page.route(route_pattern, lambda route: route.fulfill(status=503))
-    open_home(page)
+    open_home(page, chat=True)
     expect(page.get_by_role("status")).to_have_text(
         "Não foi possível consultar a API local do ARTIFEX."
     )
@@ -219,6 +218,37 @@ def conversation(page):
     return expected_requests, state
 
 
+def test_musica_generates_without_any_projects(page, conversation):
+    requests, state = conversation
+    collection_id = str(uuid4())
+    state.update(jobId=str(uuid4()), status="completed")
+    page.route("**/v1/projects?*", lambda r: r.fulfill(json={"items": []}))
+    page.route("**/v1/music", lambda r: r.fulfill(json={
+        "collectionId": collection_id,
+        "engines": [{"id": "music_ace_turbo_v1", "name": "ACE-Step", "available": True,
+                     "minDurationSeconds": 10, "maxDurationSeconds": 120, "reasons": []}],
+        "genres": [{"id": "death_metal", "name": "Death Metal"}],
+    }))
+    page.route("**/v1/generations?*", lambda r: r.fulfill(json={"items": []}))
+    open_home(page)
+    with page.expect_request(f"**/v1/generations?projectId={collection_id}&mediaType=audio&intent=music"):
+        page.locator(".module-card").filter(has_text="Musica").click()
+    expect(page.get_by_label("Salvar em")).to_have_value("")
+    page.get_by_role("button", name="Death Metal").click()
+    button = page.get_by_role("button", name="Gerar música")
+    expect(button).to_be_disabled()
+    page.get_by_role("checkbox").check()
+    with page.expect_response("**/v1/codex/turns"):
+        button.click()
+    assert len(requests) == 1
+    consent = requests[0]["audioGeneration"]
+    assert (consent["projectId"], consent["profileId"], consent["genre"]) == (
+        collection_id, "music_ace_turbo_v1", "death_metal"
+    )
+    expect(page.get_by_role("heading", name="Histórico de músicas")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"#musica$"))
+
+
 def test_imago_requires_one_explicit_local_approval(page, conversation):
     requests, state = conversation
     project_id, job_id = str(uuid4()), str(uuid4())
@@ -264,7 +294,8 @@ def test_imago_requires_one_explicit_local_approval(page, conversation):
         ),
     )
     open_home(page)
-    page.get_by_role("button", name="Imagem", exact=True).press("Enter")
+    page.get_by_role("button", name=re.compile(r"^Imago")).press("Enter")
+    page.get_by_role("button", name="Conversar ou usar um projeto").click()
     approve = page.get_by_role("checkbox", name="Autorizar uma imagem local")
     expect(approve).not_to_be_checked()
     approve.check()
@@ -295,7 +326,7 @@ def test_chat_streams_increments_and_sends_preferences_by_keyboard(
 ):
     page.set_viewport_size({"width": width, "height": height})
     requests, state = conversation
-    open_home(page)
+    open_home(page, chat=True)
     expect(page.locator("#assistant-status")).to_have_text("Codex conectado.")
     expect(page.locator("#engine-status")).to_have_text(
         "Motores de geração indisponíveis."
@@ -354,7 +385,7 @@ def test_chat_streams_increments_and_sends_preferences_by_keyboard(
 
 def test_chat_can_cancel_and_keep_draft(page, conversation):
     requests, state = conversation
-    open_home(page)
+    open_home(page, chat=True)
     draft = page.get_by_label("O que você quer pedir ao Codex?")
     draft.fill("Rascunho que deve continuar disponível.")
     page.get_by_role("button", name="Enviar ao Codex").click()
@@ -367,7 +398,7 @@ def test_chat_can_cancel_and_keep_draft(page, conversation):
     )
     assert state["canceled"] == [requests[0]["requestId"]]
     expect(draft).to_have_value("Rascunho que deve continuar disponível.")
-    page.get_by_role("button", name="Áudio", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Imago")).click()
     expect(draft).to_have_value("")
     expect(page.get_by_role("list", name="Conversa de cinema")).to_have_count(0)
 
@@ -375,7 +406,7 @@ def test_chat_can_cancel_and_keep_draft(page, conversation):
 def test_chat_recovers_unconfirmed_submit_without_sending_again(page, conversation):
     requests, state = conversation
     state["disconnect"] = True
-    open_home(page)
+    open_home(page, chat=True)
     draft = page.get_by_label("O que você quer pedir ao Codex?")
     draft.fill("Um pedido que chegou antes de cair a conexão.")
     send = page.get_by_role("button", name="Enviar ao Codex")
@@ -400,7 +431,7 @@ def test_sign_in_required_preserves_draft_when_rechecking(page):
             json=capabilities("unavailable", "CODEX_LOGIN_REQUIRED")
         ),
     )
-    open_home(page)
+    open_home(page, chat=True)
     expect(page.locator("#assistant-status")).to_contain_text("Entre no Codex")
     draft = page.get_by_label("O que você quer pedir ao Codex?")
     draft.fill("Pedido guardado enquanto verifico a conta.")

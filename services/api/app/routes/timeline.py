@@ -90,6 +90,11 @@ def get_board(request: Request, project_id: UUID4) -> dict:
     return request.app.state.cinema_board.get(str(project_id))
 
 
+@router.get("/cinema/scenes/{scene_id}/characters/{character_id}")
+def scene_character(request: Request, project_id: UUID4, scene_id: UUID4, character_id: UUID4) -> dict:
+    return request.app.state.cinema_board.scene_brief(str(project_id), str(scene_id), str(character_id))
+
+
 @router.post("/cinema/characters", status_code=201)
 def create_character(
     request: Request, project_id: UUID4, payload: PutCharacter
@@ -144,6 +149,14 @@ def mark_frame(
 @router.get("/timeline/exports")
 def list_exports(request: Request, project_id: UUID4) -> dict:
     return request.app.state.exports.list(str(project_id))
+
+
+@router.get("/timeline/interchange", response_class=FileResponse)
+def interchange(request: Request, project_id: UUID4, revision: Annotated[int, Query(ge=1)]):
+    from app.timeline.interchange import bundle
+
+    state = request.app.state.timelines.get(str(project_id), revision)["timeline"]
+    return bundle(state, request.app.state.assets)
 
 
 @router.post("/timeline/exports", status_code=202)

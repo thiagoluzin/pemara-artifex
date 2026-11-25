@@ -14,9 +14,15 @@ export interface ImageOutput extends ImageProfile {
   resize: 'none' | 'lanczos'
 }
 
-export interface ImageEngine { id: string; name: string; available: boolean }
+export type ImageMode = "text" | "reference" | "avatar" | "person" | "mask" | "expand"
+export type Margins = Record<'left' | 'top' | 'right' | 'bottom', number>
+export interface ImageEngine { maxReferences?: number; supportsExpansion?: boolean; reasons?: string[]; id: string; name: string; available: boolean }
 
 export interface ImageGenerationConsent {
+  expansion?: Margins
+  maskAssetId?: string
+  imageMode?: ImageMode
+  referenceAssetIds?: string[]
   projectId: string
   profileId: string
   aspectRatio: '16:9' | '9:16'
@@ -30,6 +36,26 @@ export interface CinemaProfile extends ImageProfile {
   automaticRetakes: 1
 }
 
+export interface MotionTiming {
+  action: 'travel' | 'lift'
+  contact: number
+  release: number
+  propPoints?: [number, number][]
+}
+export const defaultMotion: MotionTiming = {action:'travel', contact:32, release:38}
+export interface TextVideoConsent {
+  cameraProfile?: 'center_zoom_125'
+  projectId: string
+  profileId: 'fasth3_text_video_v1' | 'h3_base_native_v1' | 'h3_pika_native_v1' | 'h3_omni_native_v1' | 'h3_choreography_v1'
+  motion?: MotionTiming
+  clipMode?: 'text' | 'first' | 'pair' | 'reference'
+  referenceAssetIds?: string[]
+  orientation?: 'landscape' | 'portrait'
+  videoTier?: 'draft' | 'production' | 'hero' | 'master'
+  contentKind: 'live_action' | 'mixed' | 'animation'
+  userApproval: true
+}
+
 export interface CinemaConsent {
   projectId: string
   firstFrameAssetId: string
@@ -39,20 +65,47 @@ export interface CinemaConsent {
   contentKind: 'live_action' | 'mixed' | 'animation'
   pacing?: 'continuous' | 'preserve_holds'
   guide?: { assetId: string; frame: number }
-  automaticRetakes: 1
+  automaticRetakes: 0 | 1
   userApproval: true
 }
+
+export type SonusPreset = 'narrador' | 'locutor' | 'grave' | 'entusiasmado'
 
 export interface NarrationConsent {
   projectId: string
-  profileId: 'sonus_narration_ptbr_v1'
-  voiceId: string
+  profileId: 'sonus_drama3_ptbr_v1'
+  presetId: SonusPreset
+  voiceProfileId?: string
+  title: string
   text: string
-  rate: number
   userApproval: true
 }
 
-export type GenerationConsent = ImageGenerationConsent | CinemaConsent | NarrationConsent
+export interface ConversionConsent {
+  projectId: string
+  profileId: 'sonus_seed_vc_v1'
+  sourceAssetId: string
+  voiceProfileId: string
+  audioTrack: number
+  preserveBackground: boolean
+  title: string
+  userApproval: true
+}
+
+export interface MusicConsent {
+  projectId: string
+  profileId: 'music_yue2_v1' | 'music_ace_turbo_v1'
+  genre: 'heavy_metal' | 'thrash_metal' | 'punk_rock' | 'death_metal' | 'from_prompt'
+  reviewApproval: true
+  title: string
+  style: string
+  durationSeconds: number
+  instrumental: boolean
+  lyrics: string
+  userApproval: true
+}
+
+export type GenerationConsent = TextVideoConsent | MusicConsent | ImageGenerationConsent | CinemaConsent | NarrationConsent | ConversionConsent
 
 export type FrameSpan = [number, number]
 
@@ -100,6 +153,8 @@ export interface GenerationJob {
   progress: number
   live?: { step?: number; total?: number; preview?: string }
   mediaType: 'image' | 'video' | 'audio'
+  title?: string
+  intent?: 'music' | 'narration' | 'voice_clone' | 'voice_conversion'
   engineId: string
   backgroundRepair?: BackgroundRepairScope
   attempt?: number
@@ -108,6 +163,9 @@ export interface GenerationJob {
   error: { message: string } | null
   receipt: {
     artifactId: string
+    camera?: {profile: 'center_zoom_125'; targetScale: number; lastFrameCrop: {x:number; y:number; width:number; height:number}}
+    maskedEdit?: {sourceAssetId: string; maskAssetId: string; outsideChangedPixels: number; changedPixels: number}
+    expansion?: {sourceAssetId: string; margins: Margins; sourceWidth: number; sourceHeight: number; addedPixels: number}
     replacesAssetId?: string
     application?: { status: 'APPLIED' | 'STALE'; revision?: number; previousRevision?: number }
     backgroundRepair?: BackgroundRepairScope & { correctedFrames?: number; trackedFrames?: number }
@@ -123,7 +181,13 @@ export interface GenerationJob {
     width?: number
     height?: number
     durationSeconds?: number
-    audio?: { sampleRate: number; sampleCount: number; channels: number; codec: string; voiceId: 'daniel' | 'maria'; waveform: number[] }
+    audio?: {
+      sampleRate: number; sampleCount: number; channels: number; codec: string; waveform: number[]
+      voiceId?: 'daniel' | 'maria'; presetId?: SonusPreset
+      sourceAssetId?: string; audioTrack?: number; sourceSamples?: number; preservedBackground?: boolean
+    }
+    music?: { genre: string; composer: string; lyrics: string; plan: { bpm: number; sections: {
+      name: string; start: number; end: number }[] } }
     quality?: {
       review: CinemaQuality
       sourceReview: CinemaQuality
@@ -151,4 +215,15 @@ export const STAGE_MESSAGES: Record<string, string> = {
   CINEMA_QUALITY_REJECTED: 'A verificação ainda encontrou defeitos técnicos.',
   SONUS_VOICE_UNAVAILABLE: 'Aguardando a voz pt-BR selecionada no Windows.',
   SONUS_MEDIA_TOOLS_UNAVAILABLE: 'Aguardando FFmpeg e ffprobe locais.',
+  SONUS_GPU_BUSY: 'Aguardando memória livre na GPU para o áudio local.',
+  SONUS_RUNTIME_NOT_CONFIGURED: 'Aguardando o runtime do Drama 3.',
+  SONUS_RUNTIME_MISSING: 'Aguardando os arquivos do Drama 3.',
+  SEEDVC_RUNTIME_NOT_CONFIGURED: 'Aguardando o runtime do Seed-VC.',
+  SEEDVC_RUNTIME_UNVERIFIED: 'Aguardando a verificação do runtime Seed-VC.',
+  VOICE_CONSENT_REVOKED: 'A autorização da voz foi revogada.',
+}
+
+export function emptyAnchors(mode: NonNullable<TextVideoConsent['clipMode']> | 'fixed'): string[] {
+  const count = { text: 0, first: 1, pair: 2, reference: 1, fixed: 2 }[mode]
+  return Array(count).fill('')
 }

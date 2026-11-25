@@ -10,7 +10,7 @@ from pathlib import Path
 from time import monotonic
 from uuid import UUID
 
-from app.generation.contracts import LocalGeneration
+from app.generation.contracts import AuthorizedCinema, AuthorizedConversion, AuthorizedMusic, LocalGeneration
 from app.generation.service import GenerationService
 from app.timeline.assistant import TimelineAgent
 from app.timeline.contracts import TimelineApproval
@@ -39,6 +39,7 @@ MODULE_LABELS = {
     "cinema": "Cinema (vídeo)",
     "imago": "Imago (imagem)",
     "sonus": "Sonus (áudio)",
+    "music": "Música (composição e produção)",
 }
 INSTRUCTIONS = (
     "Você conversa com o usuário do ARTIFEX sobre criação de vídeo, imagem e áudio. "
@@ -544,11 +545,15 @@ def _turn_text(payload: TurnRequest) -> str:
         media = (
             "um vídeo H3 local com verificação automática"
             if payload.videoGeneration
-            else "uma narração em português brasileiro com texto e voz já confirmados localmente"
+            else "uma composição do Qwen no motor musical autorizado, com o perfil e a duração confirmados"
+            if isinstance(payload.audioGeneration, AuthorizedMusic)
+            else "uma troca de voz com Seed-VC, com fonte, faixa e referência confirmadas localmente"
+            if isinstance(payload.audioGeneration, AuthorizedConversion)
+            else "uma leitura com Drama 3, com texto, interpretação e eventual referência de voz confirmados localmente"
             if payload.audioGeneration
             else "uma imagem local com o gerador e o perfil autorizados pelo usuário"
         )
-        if payload.videoGeneration and payload.videoGeneration.retakeRequested:
+        if isinstance(payload.videoGeneration, AuthorizedCinema) and payload.videoGeneration.retakeRequested:
             media = "um novo take H3 local para revisão visual do vídeo selecionado"
         context.append(
             f"Autorização ARTIFEX confirmada pelo host para {media}. "

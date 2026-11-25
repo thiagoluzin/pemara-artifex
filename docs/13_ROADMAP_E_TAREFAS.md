@@ -1,25 +1,33 @@
-# 13 — Roadmap para Inkling 2 Mini (execução incremental)
+# 13 — Plano de implantação do estúdio
 
-## Regras de escopo e ordem
+Responsável de engenharia: Codex. O proprietário define o produto e decide a aprovação artística. O objetivo desta entrega é fechar uma produção curta na sessão principal, da imagem avulsa à comparação e à continuação.
 
-O Codex conduz a implementação em **incrementos pequenos**, com testes e evidência em cada fase. Corrigir falhas bloqueantes antes de iniciar a fase seguinte. Entregar o primeiro pedido em linguagem natural ponta a ponta antes de expandir Cinema e Sonus.
+| Ordem | O que implantar | Onde | Critério para avançar |
+| --- | --- | --- | --- |
+| 1. Paridade | Confrontar registros ativos, aposentadorias, âncoras, presets e modos; separar render comprovado de capacidade consultada | Catálogo FastAPI, seleção do Cinema e do Imago | [Matriz por motor e fonte](15_MIGRACAO_MAESTRO.md) |
+| 2. Galeria e elenco | Copiar criação para projeto com rastreio, abrir referência da ficha no gerador | Galeria avulsa, Assets, CinemaBoard | Mesmos bytes, IDs distintos, repetição segura, referência preenchida |
+| 3. Direção e versões | Ver a cena, selecionar movimento e estilo, gerar variação, comparar e preparar âncora | Estrutura do projeto, Cinema, FFmpeg e Biblioteca | Controle de câmera explícito, dois players e quadro reproduzível |
+| 4. Validação técnica | Exercitar a jornada na interface e executar as regressões de contrato, revisão e timeline | Edge, API e worker local | Três recibos, mídia íntegra, metadados e reabertura |
+| 5. Revisão humana | Escolher versão, comparar o encadeamento, inserir versão aprovada na montagem | Cena e Continuação e edição | Decisão do proprietário associada ao hash e nova revisão salva |
 
-| Fase | Escopo | Entregável comprovável |
-|---|---|---|
-| 00 | Preparar monorepo, preflight, API mínima, front Vite e tokens | Home compilando; API /health e /capabilities |
-| 01 | Conversa em linguagem natural e transporte local pelo Codex App Server | Pedido chega à ponte, resposta aparece no ARTIFEX e o app mostra erros de sessão com clareza |
-| 02 | Persistência projetos/episódios/cenas/takes/assets | CRUD + testes reinício + biblioteca |
-| 03 | Catálogo de motores e primeiro fluxo Codex → MCP ARTIFEX → fila → ComfyUI | Pedido em linguagem natural resulta em job qualificado e recibo |
-| 04 | Cinema, timeline e aba Continuação e edição com Codex | Projeto com versões e comparação. Pedido ao Codex cria revisão da montagem e permite prévia de mídia existente |
-| 05 | Sonus: voz/música/SFX adapter | Job real qualificado e biblioteca de áudio |
-| 06 | Cobertura completa do MCP, permissões e recuperação da ponte | Casos de autorização, queda de conexão e revisão concorrente validados |
-| 07 | Pacote Tauri Windows, instalador, backup, UX polish | Instalação limpa e recuperação |
-| 08 | Codex review/QA/otimização | Auditoria, correções e benchmarks antes de release |
+## Resultado desta implantação
+
+As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](../evidence/producao_nilo_20261124.md). A prévia A + C está na Biblioteca e as três versões podem ser revistas na cena. A etapa 5 aguarda a escolha do proprietário. A mudança de cor entre takes e os artefatos circulares observados em A exigem avaliação antes de usar o material em uma entrega final.
+
+## Implantação seguinte
+
+O Imago permite [editar uma seleção](../evidence/imago_edicao_mascara.md) e [expandir as bordas](../evidence/imago_expansao_bordas.md) em versões recuperáveis. A expansão foi exercitada com Qwen-Image 2.1 no runtime dedicado.
+
+Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Para distribuição, validar instalador Tauri em Windows limpo, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
+
+O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](../evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
+
+As fases 00 a 05 têm evidências históricas em `evidence/`. As fases 06 a 08 cobrem ampliação de MCP e recuperação, empacotamento e auditoria de distribuição. O ensaio de produção não certifica essas etapas.
 
 ## Backlog de engenharia (IDs)
 
 - **A-001:** gerar estrutura e scripts dev sem modificar o Maestro.
-- **A-002:** componentes Home com sidebar e 3 entradas; tokens visuais.
+- **A-002:** componentes Home com sidebar e quatro entradas; tokens visuais.
 - **A-003:** painel de pedidos em linguagem natural para Cinema, Imago e Sonus.
 - **A-004:** API health/capabilities e schemas versionados.
 - **A-005:** SQLite migrations `projects`, `episodes`, `scenes`, `takes`, `assets`, `jobs`.
@@ -30,7 +38,7 @@ O Codex conduz a implementação em **incrementos pequenos**, com testes e evid�
 - **A-010:** adapter ComfyUI de uma engine qualificada; smoke de 1 output.
 - **A-011:** projeto Cinema cenas/takes/versões/revisões.
 - **A-012:** timeline versionada, edição pelo Codex e export FFmpeg.
-- **A-013:** música/voz/SFX via 1 provider qualificado.
+- **A-013:** Musica e Sonus em interfaces próprias, conforme qualificação.
 - **A-014:** MCP ARTIFEX com contexto, propostas e ferramentas tipadas para geração e edição.
 - **A-015:** ponte Codex App Server com autorização pelo host. Começar pelo transporte na Fase 01.
 - **A-016:** Tauri sidecar Windows, logs e distribuição.
@@ -45,3 +53,9 @@ Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 
 
 - Checkpoint Git identificado pela fase, arquivos alterados, testes e pendências em `evidence/`.
 - Validar schemas, regressões, comandos de build e licenças pertinentes.
+
+## Integrações da comunidade entregues em 25/11/2026
+
+Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](../evidence/comunidade_integrada.md)
+
+**Pendência do ensaio de Íris em 25/11.** O pedido chegou ao worker com as duas referências da cena. O render Pika Flex aguardava memória na última consulta. Quando houver MP4 e recibo, conferir o arquivo e avaliar se o take reproduz o figurino e as referências. [Estado do job na sessão local](http://127.0.0.1:5180/v1/generations/e6237bac-a57d-46c4-b915-adb5a30a82c3)

@@ -34,14 +34,22 @@ from .contracts import (
     AuthorizationInput,
     BackgroundRepair,
     CinemaRequest,
+    ConversionRequest,
     JobInput,
     LocalGeneration,
+    MusicRequest,
+    TextVideoRequest,
     NarrationRequest,
     generation_payload,
 )
 from .jobs import Jobs
-from .registry import PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
+from . import image_expansion, image_masks, quick_video, visual_refs
+from app.persistence.projects import QUICK_COLLECTION, ensure_quick_collection
+from .registry import FIX, HIDREAM, PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
+from .music import MusicRegistry, ACE, ACE_PROFILE, PROFILE as MUSIC_PROFILE
 from .sonus_profile import PROFILE as SONUS_PROFILE, SonusRegistry
+from .sonus_references import require_voice_reference
+from .sonus_seedvc import PROFILE as SEEDVC_PROFILE, SeedVCRegistry, conversion_source
 
 
 class GenerationService:
@@ -52,22 +60,26 @@ class GenerationService:
         cinema: CinemaRegistry | None = None,
         *,
         sonus: SonusRegistry | None = None,
+        seedvc: SeedVCRegistry | None = None,
     ):
         self.database = database
         self.jobs = Jobs(database)
         self.registry = registry
+        self.music = MusicRegistry(registry.client)
         self.qwen = EngineRegistry(registry.client, QWEN)
+        self.image_registries = {registry.engine: registry, QWEN: self.qwen, **{e: EngineRegistry(registry.client, e) for e in (FIX, HIDREAM)}}
         self.cinema = cinema or CinemaRegistry(None)
         self.enabled = registry.client is not None or self.cinema.client is not None
         self.sonus = sonus or SonusRegistry()
-        self.mcp_enabled = self.enabled or self.sonus.configured
+        self.seedvc = seedvc or SeedVCRegistry()
+        self.mcp_enabled = self.enabled or self.sonus.configured or self.seedvc.configured
         self.loras = LoraIndex(registry.client.root if registry.client else None)
         self.mcp_token = secrets.token_urlsafe(32)
         self._lock = Lock()
         self._approval: LocalGeneration | None = None
 
     def availability(self) -> dict:
-        engines = [self.registry.check(), self.qwen.check()]
+        engines = [registry.check() for registry in self.image_registries.values()]
         ready = self.jobs.worker_ready()
         profiles = [
             p
@@ -94,13 +106,17 @@ class GenerationService:
             "imageEngines": [
                 {
                     "id": e["id"],
-                    "name": e["displayName"],
+                    "name": e["displayName"], "maxReferences": e["capabilities"]["maxReferences"], "reasons": e["reasons"],
+                    "supportsExpansion": e["capabilities"]["supportsExpansion"],
                     "available": ready and e["status"] == "available",
                 }
                 for e in engines
             ],
             **({"profile": default} if default else {}),
         }
+
+    def quick_video_status(self) -> tuple[str, list[str]]:
+        return self.cinema.quick_status()
 
     def cinema_availability(self) -> dict:
         manifest = self.cinema.check()
@@ -125,11 +141,26 @@ class GenerationService:
         }
 
     def _select(self, request: LocalGeneration) -> dict:
+        if isinstance(request, TextVideoRequest):
+            visual_refs.resolve(Assets(self.database), request.projectId, request.referenceAssetIds)
+            status, _ = self.cinema.native_status(request.profileId, request.clipMode, request.cameraProfile)
+            if status != "available":
+                raise WorkspaceError(409, "VIDEO_ENGINE_UNAVAILABLE", "O FastH3 local está indisponível.")
+            return {"profileId": request.profileId, "engineId": quick_video.VARIANTS[request.profileId][0], "selectionReason":"Motor e perfil selecionados no Cinema."}
+        if isinstance(request, MusicRequest):
+            return self.music.select(request)
+        if isinstance(request, ConversionRequest):
+            return self.seedvc.select(request)
         if isinstance(request, NarrationRequest):
             return self.sonus.select(request)
         if not isinstance(request, CinemaRequest):
             engine = PROFILES.get(request.profileId, {}).get("engineId")
-            return (self.qwen if engine == QWEN else self.registry).select(request)
+            visual_refs.resolve(Assets(self.database), request.projectId, request.referenceAssetIds)
+            if request.maskAssetId:
+                image_masks.resolve(Assets(self.database), request.projectId, request.referenceAssetIds[0], request.maskAssetId)
+            if request.expansion:
+                image_expansion.source_for(Assets(self.database), request.projectId, request.referenceAssetIds[0], request.expansion.model_dump())
+            return self.image_registries.get(engine, self.registry).select(request)
         if self.cinema.client is None:
             raise WorkspaceError(
                 409,
@@ -141,6 +172,8 @@ class GenerationService:
 
     def prepare(self, request: LocalGeneration) -> None:
         self._select(request)
+        if str(request.projectId) == QUICK_COLLECTION:
+            ensure_quick_collection(self.database)
         if not self.jobs.worker_ready():
             raise WorkspaceError(
                 409,
@@ -149,6 +182,15 @@ class GenerationService:
             )
         with self.database.transaction() as conn:
             require_active(require_project(conn, str(request.projectId)))
+            self._check_voice_scope(conn, request)
+            if isinstance(request, ConversionRequest):
+                source = conversion_source(conn, Assets(self.database), str(request.projectId), str(request.sourceAssetId))
+                if request.audioTrack not in {track["index"] for track in source.media["tracks"]}:
+                    raise WorkspaceError(422, "VOICE_TRACK_INVALID", "Escolha uma faixa de áudio desta mídia.")
+
+    def _check_voice_scope(self, conn, request: LocalGeneration) -> None:
+        if isinstance(request, (NarrationRequest, ConversionRequest)) and request.voiceProfileId:
+            require_voice_reference(conn, Assets(self.database), str(request.projectId), str(request.voiceProfileId), conversion=isinstance(request, ConversionRequest))
 
     def background_ready(self) -> bool:
         return bool(
@@ -229,20 +271,30 @@ class GenerationService:
         if name == "artifex_list_engines":
             return {
                 "items": [
-                    self.registry.check(),
-                    self.qwen.check(),
+                    *(registry.check() for registry in self.image_registries.values()),
                     self.cinema.check(),
+                    *(quick_video.manifest(self.cinema, profile) for profile in quick_video.VARIANTS),
                     self.sonus.check(),
+                    self.seedvc.check(),
+                    self.music.check(),
+                    self.music.check(ACE),
                 ]
             }
         if name == "artifex_list_profiles":
             profiles = list(PROFILES.values()) if self.registry.client else []
             if self.cinema.client:
                 profiles.append(CINEMA_PROFILE)
+                profiles.extend(quick_video.descriptions())
                 if self.cinema.check(guided=True)["status"] == "available":
                     profiles.append(GUIDED_PROFILE)
             if self.sonus.check()["status"] == "available":
                 profiles.append(SONUS_PROFILE)
+            if self.seedvc.check()["status"] == "available":
+                profiles.append(SEEDVC_PROFILE)
+            if self.music.check()["status"] == "available":
+                profiles.append(MUSIC_PROFILE)
+            if self.music.check(ACE)["status"] == "available":
+                profiles.append(ACE_PROFILE)
             return {"items": profiles}
         with self._lock:
             request = self._approval
@@ -266,11 +318,12 @@ class GenerationService:
                     }
             if name == "artifex_create_generation_request":
                 existing = self.job_id_for(request)
-                return (
-                    self.jobs.get(existing)
-                    if existing
-                    else self.jobs.submit(request, self._select(request))
-                )
+                if existing:
+                    return self.jobs.get(existing)
+                selection = self._select(request)
+                with self.database.transaction(write=True) as conn:
+                    self._check_voice_scope(conn, request)
+                    return self.jobs.submit_locked(conn, request, selection)
             if name == "artifex_get_job_status" and isinstance(arguments, JobInput):
                 job = self.jobs.for_request(str(request.requestId))
                 if (

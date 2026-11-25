@@ -1,0 +1,104 @@
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from app.assistant.contracts import TurnRequest
+from app.generation import quick_video
+from app.generation.contracts import TextVideoRequest, generation_payload
+from app.persistence.database import Database
+from app.persistence.projects import QUICK_COLLECTION, Projects, ensure_quick_collection
+from .test_sonus import _validate_contract
+
+
+def test_quick_gallery_stays_out_of_projects(tmp_path):
+    db = Database(tmp_path / "gallery")
+    db.initialize()
+    projects = Projects(db)
+    ensure_quick_collection(db)
+    ensure_quick_collection(db)
+    assert projects.list("", "all", None, 10)["items"] == []
+    assert projects.get(QUICK_COLLECTION)["project"]["name"] == "Criações avulsas"
+
+
+@pytest.mark.parametrize("orientation", ["landscape", "portrait"])
+def test_center_zoom_connects_both_endpoints_and_preserves_legacy_requests(orientation):
+    turn = TurnRequest.model_validate({
+        "requestId": str(uuid4()), "conversationId": str(uuid4()), "module": "cinema",
+        "prompt": "Uma paisagem.", "videoGeneration": {
+            "projectId": QUICK_COLLECTION, "profileId": quick_video.BASE, "clipMode": "first",
+            "referenceAssetIds": [str(uuid4())], "cameraProfile": quick_video.ZOOM,
+            "orientation": orientation, "userApproval": True, "contentKind": "animation",
+        },
+    })
+    req = turn.generation_request()
+    data = generation_payload(req)
+    _validate_contract("generation-request.schema.json", data)
+    graph = quick_video.native_graph(data, 11, "shot")
+    width, height = quick_video.dimensions(data)
+    crop = graph["camera_close"]["inputs"]["crop_region"]
+    assert abs(2 * crop["x"] + crop["width"] - width) <= 1
+    assert abs(2 * crop["y"] + crop["height"] - height) <= 1
+    assert width / crop["width"] == pytest.approx(1.25, abs=.002)
+    assert height / crop["height"] == pytest.approx(1.25, abs=.002)
+    assert graph["6"]["inputs"]["first_frame"] == ["camera_open", 0]
+    assert graph["6"]["inputs"]["last_frame"] == ["camera_close", 0]
+    assert graph["camera_close"]["inputs"]["image"] == ["camera_open", 0]
+    assert graph["camera_open"]["inputs"]["image"] == ["ref_0", 0]
+    for change in ({"profileId": quick_video.PIKA}, {"clipMode": "text", "referenceAssetIds": []}):
+        with pytest.raises(ValidationError):
+            TextVideoRequest.model_validate(data | change)
+    old = generation_payload(req.model_copy(update={"cameraProfile": None}))
+    assert "cameraProfile" not in old
+    assert "last_frame" not in quick_video.native_graph(old, 11, "shot")["6"]["inputs"]
+
+
+def test_cinema_accepts_text_without_frames_and_keeps_render_scope():
+    request = TurnRequest.model_validate(
+        {
+            "requestId": str(uuid4()),
+            "conversationId": str(uuid4()),
+            "module": "cinema",
+            "prompt": "Um pequeno barco no mar.",
+            "videoGeneration": {
+                "projectId": QUICK_COLLECTION,
+                "profileId": quick_video.PROFILE,
+                "contentKind": "animation",
+                "userApproval": True,
+            },
+        }
+    ).generation_request()
+    assert isinstance(request, TextVideoRequest)
+    assert request.automaticRetakes == 0
+    _validate_contract(
+        "generation-request.schema.json", request.model_dump(mode="json")
+    )
+    assert quick_video.GRAPH["6"]["inputs"]["length"] == 124
+    assert all(n["class_type"] != "LoadImage" for n in quick_video.GRAPH.values())
+
+@pytest.mark.parametrize("profile,mode,count", [
+    (quick_video.BASE, "first", 1), (quick_video.BASE, "pair", 2),
+    (quick_video.OMNI, "reference", 3), (quick_video.PIKA, "reference", 2),
+    (quick_video.PIKA, "pair", 2),
+])
+def test_native_anchors_bind_contract_and_workflow(profile, mode, count):
+    ids = [str(uuid4()) for _ in range(count)]
+    request = TurnRequest.model_validate({
+        "requestId": str(uuid4()), "conversationId": str(uuid4()), "module": "cinema", "prompt": "Teste de âncora",
+        "videoGeneration": {"projectId": QUICK_COLLECTION, "profileId": profile, "clipMode": mode,
+                            "contentKind": "animation", "userApproval": True, "referenceAssetIds": ids},
+    }).generation_request()
+    data = request.model_dump(mode="json")
+    _validate_contract("generation-request.schema.json", data)
+    assert data["intent"] == quick_video.MODE_INTENTS[mode]
+    with pytest.raises(ValidationError):
+        TextVideoRequest.model_validate({**data, "intent": "text_to_video"})
+    graph = quick_video.native_graph(data, 9, "job")
+    inputs = graph["8" if profile == quick_video.PIKA else "6"]["inputs"]
+    for i in range(count):
+        port = f"ref_images.ref_image_{i}" if mode == "reference" else ("first_frame", "last_frame")[i]
+        assert inputs[port] == [f"ref_{i}", 0]
+        assert graph[f"ref_{i}"]["inputs"]["image"] == f"artifex/job/ref_{i}.png"
+    if count > 1:
+        with pytest.raises(ValidationError):
+            TextVideoRequest.model_validate({**data, "referenceAssetIds": [ids[0]] * count})

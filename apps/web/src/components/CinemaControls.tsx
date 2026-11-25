@@ -1,0 +1,98 @@
+import { MotionStudio } from '../workspace/MotionStudio'
+import { defaultMotion, emptyAnchors } from '../workspace/generation'
+import { ReferencePicker } from './ReferencePicker'
+import { useState } from 'react'
+import { apiUrl, useWorkspaceResource } from '../workspace/api'
+import type { TextVideoConsent } from '../workspace/generation'
+
+type Mode = NonNullable<TextVideoConsent['clipMode']> | 'fixed'
+type Tier = NonNullable<TextVideoConsent['videoTier']>
+export interface CinemaOptions {
+  workerReady: boolean
+  engines: { profileId: TextVideoConsent['profileId']; engineId: string; name: string; fixedSteps: number | null;
+    cameraProfiles?: { center_zoom_125?: { available: boolean; reasons: string[] } }
+    modes: Partial<Record<Mode, { available: boolean; reasons: string[] }>> }[]
+  tiers: Record<Tier, { width: number; height: number; steps: number }>
+}
+export interface ShotDraft {
+  profileId: TextVideoConsent['profileId']; mode: Mode; tier: Tier; orientation: 'landscape' | 'portrait'
+  motion?: TextVideoConsent['motion']
+  cameraProfile?: TextVideoConsent['cameraProfile']
+  refs: string[]; guide: string; contentKind: TextVideoConsent['contentKind'] | ''
+}
+const modeLabels: Record<Mode,string> = {
+  text: 'Texto para vídeo', first: 'Animar uma âncora', pair: 'Âncoras de abertura e encerramento',
+  reference: 'Vídeo por referência visual', fixed: 'Câmera fixa com quadro-guia',
+}
+const tierLabels: Record<Tier,string> = { draft: 'Draft', production: 'Production', hero: 'Hero', master: 'Master' }
+const adapterState = {bound:'Vinculada ao workflow deste modo', other_profile:'Reservada a outro perfil ou modo',
+  hash_mismatch:'Arquivo diferente da versão qualificada', incompatible:'Família incompatível', unqualified:'Família H3 sem perfil qualificado', unknown:'Família sem confirmação'}
+export function CinemaControls({ options, draft, change, destination, fixedReady }: {
+  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; fixedReady: boolean
+}) {
+  const engine = options.engines.find(e => e.profileId === draft.profileId)
+  const tier = options.tiers[draft.tier]
+  const directed = draft.profileId === 'h3_choreography_v1'
+  const fixed = draft.mode === 'fixed'
+  const [showAdapters, setShowAdapters] = useState(false)
+  const adapters = useWorkspaceResource<{items:{filename:string;sha256:string;compatibility:keyof typeof adapterState}[]}>(
+    showAdapters && !fixed ? apiUrl('/v1/loras',{profileId:draft.profileId,clipMode:draft.mode}) : null)
+  const modes = {...engine?.modes, ...(engine?.profileId === 'h3_base_native_v1' ? {fixed:{available: fixedReady, reasons:[]}} : {})}
+  function switchMode(mode: Mode) {
+    change({...draft, mode, cameraProfile: undefined, refs: emptyAnchors(mode), guide: ''})
+  }
+  return <>
+    <label className="field">Motor de vídeo<select aria-label="Motor de vídeo" value={draft.profileId} onChange={e => {
+      const next = options.engines.find(item => item.profileId === e.target.value)
+      if (!next) return
+      const choreo = next.profileId === 'h3_choreography_v1'
+      const keep = !choreo && !directed && draft.mode !== 'fixed' && !!next.modes[draft.mode]?.available
+      const mode = keep ? draft.mode : Object.entries(next.modes).find(([,v]) => v.available)?.[0] as Mode
+      change({...draft, profileId: next.profileId, mode, cameraProfile: undefined, refs: keep ? draft.refs : choreo ? ['','','',''] : emptyAnchors(mode), guide: '', motion:choreo ? {...defaultMotion} : undefined})
+    }}>{options.engines.map(e => <option key={e.profileId} value={e.profileId} disabled={!Object.values(e.modes).some(m => m.available)}>
+      {e.name}{Object.values(e.modes).some(m => m.available) ? '' : ' · indisponível'}
+    </option>)}</select></label>
+    <label className="field">Modo de vídeo<select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
+      {Object.entries(modes).map(([id, row]) => <option key={id} value={id} disabled={!row.available}>{directed ? 'Quatro poses na timeline' : modeLabels[id as Mode]}{row.available ? '' : ' · indisponível'}</option>)}
+    </select></label>
+    {draft.refs.map((id,i) => <ReferencePicker key={draft.mode+i} projectId={destination}
+      label={directed ? ['Preparação','Contato','Separação','Recuperação'][i] : draft.mode === 'reference' ? 'Referência '+(i+1) : i === 0 ? 'Âncora inicial' : 'Âncora final'} value={id}
+      exclude={draft.refs.filter((_,n) => n !== i).concat(draft.guide)} onChange={id => change({...draft,refs:draft.refs.map((old,n)=> n === i ? id : old)})} />)}
+    {directed && draft.motion && <MotionStudio key={draft.refs.join('/')} refs={draft.refs} motion={draft.motion} change={motion=>change({...draft,motion})} />}
+    {draft.profileId === 'h3_base_native_v1' && draft.mode === 'first' && <label className="field">Enquadramento final
+      <select aria-label="Enquadramento final" value={draft.cameraProfile ?? ''} onChange={e => change({...draft, cameraProfile: e.target.value === 'center_zoom_125' ? 'center_zoom_125' : undefined})}>
+        <option value="">Livre</option>
+        <option value="center_zoom_125" disabled={!engine?.cameraProfiles?.center_zoom_125?.available}>Zoom central de 1,25×</option>
+      </select>
+      {draft.cameraProfile && <span className="panel-note">O H3 recebe a imagem inicial e um recorte central para o último quadro. O movimento entre os dois é gerado.</span>}
+    </label>}
+    {draft.cameraProfile && draft.refs[0] && tier && <div className="camera-guides">
+      {['Guia inicial', 'Guia final · 1,25×'].map((label, i) => <figure key={label}>
+        <div style={{ aspectRatio: draft.orientation === 'landscape' ? tier.width / tier.height : tier.height / tier.width }}>
+          <img src={'/v1/assets/' + draft.refs[0] + '/thumbnail'} alt="" style={{transform: i ? 'scale(1.25)' : undefined}} />
+        </div><figcaption>{label}</figcaption>
+      </figure>)}
+    </div>}
+    {draft.mode === 'reference' && !directed && <div className="workspace-actions">
+      {draft.refs.length < 3 && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
+      {draft.refs.length > 1 && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
+    </div>}
+    {fixed ? <><p className="panel-note">Use três quadros 16:9 alinhados do mesmo plano. O guia entra no meio do take.</p>
+      <ReferencePicker projectId={destination} label="Quadro-guia" value={draft.guide} exclude={draft.refs} onChange={guide => change({...draft,guide})} /></>
+      : <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => change({...draft,tier:e.target.value as Tier})}>
+      {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
+      </select></label>
+      <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => change({...draft,orientation:e.target.value as ShotDraft['orientation']})}>
+        <option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label></>}
+    <label className="field">Tipo de produção<select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => change({...draft,contentKind:e.target.value as ShotDraft['contentKind']})}>
+      <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
+    </select></label>
+    {!fixed && <details onToggle={e=>setShowAdapters(e.currentTarget.open)}><summary>Compatibilidade de LoRAs deste modo</summary>
+      {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
+      {adapters.error && <button type="button" onClick={adapters.reload}>Consultar LoRAs novamente</button>}
+      {adapters.data?.items.map(item=><p key={item.filename}>{item.filename} · {adapterState[item.compatibility]}</p>)}
+      {adapters.data?.items.length === 0 && <p>Nenhuma LoRA indexada.</p>}
+    </details>}
+    {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · sem áudio</p>}
+  </>
+}

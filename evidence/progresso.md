@@ -1,6 +1,12 @@
 # ARTIFEX — Progresso
 
-**24/11/2026. Fase 05 disponível na sessão local.** Sonus gera narração pt-BR com as vozes instaladas do Windows, exibe player e forma de onda e entrega WAV na Biblioteca. A montagem aceita a narração na faixa de voz com sincronização por quadro. O piloto validou áudio real e revogação de consentimento. [Evidências da fase](fase_05.md) · [Escopo da Fase 06](../prompts/FASE_06_CODEX_MCP.md)
+**24/11/2026. Projetos com arquivamento no G: e exclusão definitiva.** A lista permite arquivar em ZIP verificado, restaurar em **Arquivados** e apagar os dados gerenciados do projeto após confirmação pelo nome. A jornada passou no Edge entre E: e G: e na sessão principal. [Evidências](projetos_armazenamento_20261124.md) · [Abrir Projetos](http://127.0.0.1:5180/#projetos)
+
+**24/11/2026. Musica e geração avulsa na Home.** Imago entregou uma imagem Qwen de 1280 × 720. Cinema gerou por texto um vídeo FastH3 de 124 quadros a 24 fps, reproduzido até o fim no Edge. Ambos entraram na Galeria avulsa sem criar projeto na lista do usuário. Em Musica, Qwen dirigiu os instrumentais de 12 segundos *Ferro e Fogo* (Heavy Metal, YuE2) e *Na Contramão* (Punk Rock, ACE-Step). Os quatro perfis responderam nos dois seletores. O primeiro pedido de Punk Rock parou na composição. A nova tentativa autorizada entregou o WAV. A audição artística permanece com o proprietário. [Recibos, medições e hashes](musica_e_criacoes_avulsas_20261124.json) · [Galeria avulsa](galeria_avulsa_20261124.png) · [Interface de Musica](musica_perfis_20261124.png)
+
+**24/11/2026. Sonus com o fluxo de voz do Maestro.** Drama 3 gera narração e clonagem por referência. Seed-VC troca a voz de um vídeo ou áudio com prévia sincronizada. Os testes locais geraram WAVs nos dois motores. [Evidências](sonus_drama3_seedvc.md) · [Demonstração](http://127.0.0.1:5180/#sonus/d48d1315-5d67-422c-8243-85f86f3400fe)
+
+**24/11/2026. Piloto da Fase 05.** A estreia do Sonus validou narração pt-BR, player, forma de onda, revogação de consentimento e sincronização por quadro na faixa de voz da montagem. [Evidências do piloto](fase_05.md) · [Escopo da Fase 06](../prompts/FASE_06_CODEX_MCP.md)
 
 **24/11/2026. Imago com seleção de motor e prévia durante a geração.** O ComfyUI validou os 16 perfis de motor, orientação e resolução. Na sessão principal, Qwen-Image 2.1 entregou um PNG horizontal de 3840 × 2160 e MiniMax H3 Image entregou um PNG vertical de 1080 × 1920. O painel mostrou a imagem parcial do Qwen a 10%, no passo 4 de 40. O Cinema voltou ao estado `LOCAL_VIDEO_READY` após a liberação de VRAM. [Recibos dos dois renders](imago_motores_progresso_20261124.json) · [Captura do painel](imago_previa_em_formacao_20261124.png)
 
@@ -23,3 +29,7 @@ A próxima etapa é a [Fase 02](../prompts/FASE_02_DADOS_API.md), com persistên
 **24/11/2026. Fase 00 concluída.** O Codex assumiu a implementação do ARTIFEX. A Home de desenvolvimento roda na porta `5178`, com API na `8016`. Build, lint e 17 testes passaram. Os checkpoints e as capturas estão na [evidência da fase](fase_00.md).
 
 O fluxo principal é conversa em linguagem natural com o Codex. O Codex aciona as ferramentas do ARTIFEX para criar com ComfyUI ou editar o projeto na aba Continuação e edição. O [roadmap](../docs/13_ROADMAP_E_TAREFAS.md) antecipa a ponte com App Server para a [Fase 01](../prompts/FASE_01_HOME.md).
+
+## Estúdio de produção por cena
+
+Cópia de mídia avulsa, ficha de personagem ligada ao Cinema, comparação, referência extraída de um quadro e montagem técnica exercitadas na sessão principal e na base de teste. [Resultados e limites do ensaio](producao_nilo_20261124.md).

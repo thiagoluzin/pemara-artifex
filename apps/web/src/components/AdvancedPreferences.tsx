@@ -1,7 +1,7 @@
 import type { ModuleId } from '../types'
 import type { Preferences } from '../useCodexConversation'
 
-const STYLES = { cinema: 'Suspense, documentário…', imago: 'Aquarela, fotografia…', sonus: 'Piano suave, voz narrativa…' }
+const STYLES = { cinema: 'Suspense, documentário…', imago: 'Aquarela, fotografia…', sonus: 'Voz narrativa, locução…' }
 
 interface Props {
   module: ModuleId

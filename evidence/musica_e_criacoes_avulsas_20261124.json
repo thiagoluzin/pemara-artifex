@@ -1,0 +1,580 @@
+{
+  "tests": {
+    "apiPassed": 85,
+    "apiSkipped": 1,
+    "homeEdge": 13
+  },
+  "completed": {
+    "Imago": {
+      "jobId": "6bc1c9db-c79f-4453-a884-3c81a2b0284e",
+      "sourceProjectId": "85fd6632-ee44-44d0-870f-f108521de184",
+      "started": "2026-11-24T20:04:30.174797Z",
+      "finished": "2026-11-24T20:05:02.249678Z",
+      "artifactId": "69ee0b80-fc48-4445-ad0a-c2fc60430c94",
+      "kind": "image",
+      "sha256": "93382344da295ee3524c20a5763c126ee5924d5e77f0af69dff5fe633ea28ef7",
+      "bytes": 1645467,
+      "mime": "image/png",
+      "width": 1280,
+      "height": 720,
+      "nativeWidth": 2048,
+      "nativeHeight": 1152,
+      "resize": "lanczos",
+      "engineId": "qwen_image_21",
+      "engineVersion": "0.45.0",
+      "modelRevision": "5dc5850eb514a3685f6a03a2641728a8f7549c69",
+      "workflowId": "qwen_image_21_720p_landscape_v1",
+      "workflowHash": "b0d502171153979f7710d47ff9c2214b12f66df94cf69ac11d38e619d7659b35",
+      "modelIdentifiers": [
+        "qwen_image_2.1_int8_convrot.safetensors",
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image_2.1_vae_bf16.safetensors"
+      ],
+      "loraVersions": [],
+      "seed": 71318893476831,
+      "createdAt": "2026-11-24T20:05:02.248678Z",
+      "sourceAssetIds": [],
+      "localRelativePath": "projects/85fd6632-ee44-44d0-870f-f108521de184/assets/69ee0b80-fc48-4445-ad0a-c2fc60430c94/source.png",
+      "humanReviewStatus": "PENDING",
+      "previewUrl": "/v1/assets/69ee0b80-fc48-4445-ad0a-c2fc60430c94/preview",
+      "thumbnailUrl": "/v1/assets/69ee0b80-fc48-4445-ad0a-c2fc60430c94/thumbnail",
+      "comfyMemorySnapshots": {
+        "before": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 32294830080,
+          "ram_total": 102065688576,
+          "ram_free": 53652942848
+        },
+        "after": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 16791643052,
+          "ram_total": 102065688576,
+          "ram_free": 61961121792
+        }
+      }
+    },
+    "Cinema": {
+      "jobId": "6b943cc7-3079-447b-be06-e4ec720a418d",
+      "sourceProjectId": "85fd6632-ee44-44d0-870f-f108521de184",
+      "started": "2026-11-24T20:02:13.036765Z",
+      "finished": "2026-11-24T20:03:41.334590Z",
+      "artifactId": "eba9eefe-f25d-442d-aee8-297d3a390a45",
+      "kind": "video",
+      "sha256": "63a9d6a28bd347d3518688b681b4c3c3d92499547c52287bda590cec9df16101",
+      "bytes": 2488206,
+      "mime": "video/mp4",
+      "engineId": "fasth3_text_video",
+      "engineVersion": "0.45.0",
+      "width": 1088,
+      "height": 608,
+      "fps": 24,
+      "frames": 124,
+      "durationSeconds": 5.166666666666667,
+      "workflowId": "fasth3_text_video_v1",
+      "workflowHash": "a52bb092da54a869faf0a8ebec2111a8682fc38b99ee5cb5279d8b55ca1158db",
+      "modelIdentifiers": [
+        "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_video_vae_int8_convrot.safetensors"
+      ],
+      "loraVersions": [],
+      "seed": 81840334531893,
+      "contentKind": "animation",
+      "sourceAssetIds": [],
+      "createdAt": "2026-11-24T20:03:41.334590Z",
+      "humanReviewStatus": "PENDING",
+      "previewUrl": "/v1/assets/eba9eefe-f25d-442d-aee8-297d3a390a45/preview",
+      "thumbnailUrl": "/v1/assets/eba9eefe-f25d-442d-aee8-297d3a390a45/thumbnail",
+      "comfyMemorySnapshots": {
+        "before": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 32496418816,
+          "ram_total": 102065688576,
+          "ram_free": 58173464576
+        },
+        "after": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 5096792084,
+          "ram_total": 102065688576,
+          "ram_free": 45015367680
+        }
+      }
+    },
+    "Heavy Metal": {
+      "jobId": "5bc80de3-329a-412d-a367-71c39f7bc255",
+      "sourceProjectId": "5cdc163b-a782-439a-8257-823ff01f5fd1",
+      "started": "2026-11-24T19:49:34.437091Z",
+      "finished": "2026-11-24T19:50:38.325502Z",
+      "music": {
+        "genre": "heavy_metal",
+        "composer": "qwen3.8-27b-uncensored-yarn-524k:latest",
+        "plan": {
+          "duration_seconds": 12,
+          "bpm": 120,
+          "style": "Traditional Heavy Metal, fast-paced, energetic",
+          "sections": [
+            {
+              "name": "Intro",
+              "start": 0,
+              "end": 2,
+              "energy": 0.6,
+              "lead": "guitar",
+              "instruments": [
+                "guitar",
+                "bass",
+                "drums"
+              ]
+            },
+            {
+              "name": "Main Riff",
+              "start": 2,
+              "end": 8,
+              "energy": 0.9,
+              "lead": "guitar",
+              "instruments": [
+                "guitar",
+                "bass",
+                "drums"
+              ]
+            },
+            {
+              "name": "Guitar Solo Fragment",
+              "start": 8,
+              "end": 11,
+              "energy": 0.95,
+              "lead": "guitar",
+              "instruments": [
+                "guitar",
+                "bass",
+                "drums"
+              ]
+            },
+            {
+              "name": "Outro",
+              "start": 11,
+              "end": 12,
+              "energy": 0.4,
+              "lead": "none",
+              "instruments": [
+                "guitar",
+                "drums"
+              ]
+            }
+          ],
+          "tracks": {
+            "guitar": {
+              "gainDb": 2,
+              "density": 0.9,
+              "velocityScale": 1.1,
+              "role": "Twin lead guitars: palm-muted galloping rhythm for the riff, melodic lead phrases for the solo fragment, final power chord sustain."
+            },
+            "bass": {
+              "gainDb": 0,
+              "density": 0.8,
+              "velocityScale": 1.0,
+              "role": "Driving eighth-note basslines following the root notes of the guitar riff, providing low-end weight and rhythmic propulsion."
+            },
+            "drums": {
+              "gainDb": 1,
+              "density": 0.9,
+              "velocityScale": 1.15,
+              "role": "Punchy kick on every beat, snare backbeats, crash cymbals on downbeats, fast hi-hat pattern to maintain the galloping momentum."
+            }
+          }
+        },
+        "lyrics": ""
+      },
+      "artifactId": "8747c2e5-7fc7-49ff-b853-4f311b77a8c7",
+      "kind": "audio",
+      "engineId": "yue2_local",
+      "sha256": "f9b6844825eb6696f92dffc81e53048379bb108dd3165d05cb5ab2b64e20251e",
+      "mime": "audio/wav",
+      "bytes": 2116878,
+      "audio": {
+        "sampleRate": 44100,
+        "sampleCount": 529200,
+        "channels": 2,
+        "codec": "pcm_s16le",
+        "waveform": [
+          0.0016,
+          0.4025,
+          0.3614,
+          0.2975,
+          0.3046,
+          0.3322,
+          0.3139,
+          0.3149,
+          0.3143,
+          0.3563,
+          0.2733,
+          0.2678,
+          0.3279,
+          0.2917,
+          0.344,
+          0.2811,
+          0.3189,
+          0.3621,
+          0.2528,
+          0.2758,
+          0.2881,
+          0.3073,
+          0.2575,
+          0.2551,
+          0.2839,
+          0.2618,
+          0.2755,
+          0.2719,
+          0.3028,
+          0.2701,
+          0.3077,
+          0.3048,
+          0.3223,
+          0.3216,
+          0.2816,
+          0.3155,
+          0.293,
+          0.2936,
+          0.301,
+          0.3065,
+          0.2669,
+          0.2826,
+          0.3064,
+          0.3116,
+          0.2582,
+          0.2943,
+          0.3234,
+          0.2868,
+          0.3036,
+          0.2726,
+          0.2821,
+          0.3184,
+          0.2117,
+          0.3035,
+          0.2877,
+          0.2819,
+          0.2821,
+          0.2432,
+          0.2729,
+          0.2896,
+          0.6669,
+          0.5317,
+          0.5098,
+          0.52,
+          0.524,
+          0.4073,
+          0.4631,
+          0.4547,
+          0.4659,
+          0.4903,
+          0.4163,
+          0.375,
+          0.4094,
+          0.3955,
+          0.4018,
+          0.4751,
+          0.4061,
+          0.4176,
+          0.4095,
+          0.5199,
+          0.449,
+          0.4355,
+          0.4149,
+          0.468,
+          0.3919,
+          0.4362,
+          0.4891,
+          0.3795,
+          0.4349,
+          0.3998,
+          0.6668,
+          0.5221,
+          0.4525,
+          0.4449,
+          0.4272,
+          0.5289
+        ]
+      },
+      "durationSeconds": 12.0,
+      "engineVersion": "0.45.0",
+      "workflowId": "music_yue2_v1",
+      "workflowHash": "a30083fd22eaa9dfe3fa8682313e51c498aa11a40d6f2bcf652a227157b02b19",
+      "modelIdentifiers": [
+        "yue2_3b_int8_convrot.safetensors"
+      ],
+      "modelRevision": "96fe199377309001ed8cd26a944baeee8cc31a20ba7c36d1d3c0a7e1f4149db6",
+      "seed": 234429377606307,
+      "loraVersions": [],
+      "sourceAssetIds": [],
+      "createdAt": "2026-11-24T19:50:38.325502Z",
+      "humanReviewStatus": "PENDING",
+      "previewUrl": "/v1/assets/8747c2e5-7fc7-49ff-b853-4f311b77a8c7/preview",
+      "thumbnailUrl": null,
+      "comfyMemorySnapshots": {
+        "before": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 32299024384,
+          "ram_total": 102065688576,
+          "ram_free": 47218028544
+        },
+        "after": {
+          "comfyui": "0.45.0",
+          "python": "3.11.9",
+          "pytorch": "2.14.0+cu130",
+          "gpu": "cuda:0 NVIDIA GeForce RTX 5090 : cudaMallocAsync",
+          "vram_total": 34162016256,
+          "vram_free": 28304556252,
+          "ram_total": 102065688576,
+          "ram_free": 57975185408
+        }
+      }
+    },
+    "Punk Rock": {
+      "jobId": "eb1fd260-9898-49f2-b2e6-e248a4a98d79",
+      "sourceProjectId": "5cdc163b-a782-439a-8257-823ff01f5fd1",
+      "started": "2026-11-24T19:55:11.403968Z",
+      "finished": "2026-11-24T19:56:43.851578Z",
+      "music": {
+        "genre": "punk_rock",
+        "composer": "qwen3.8-27b-uncensored-yarn-524k:latest",
+        "plan": {
+          "duration_seconds": 12,
+          "bpm": 175,
+          "style": "Punk Rock",
+          "sections": [
+            {
+              "name": "Intro",
+              "start": 0,
+              "end": 2,
+              "energy": 0.6,
+              "lead": "guitar",
+              "instruments": [
+                "guitar",
+                "drums",
+                "bass"
+              ]
+            },
+            {
+              "name": "Riff",
+              "start": 2,
+              "end": 6,
+              "energy": 0.9,
+              "lead": "guitar",
+              "instruments": [
+                "guitar",
+                "drums",
+                "bass"
+              ]
+            },
+            {
+              "name": "Drop",
+              "start": 6,
+              "end": 9,
+              "energy": 0.7,
+              "lead": "bass",
+              "instruments": [
+                "bass",
+                "drums"
+              ]
+            },
+            {
+              "name": "Outro",
+              "start": 9,
+              "end": 11,
+              "energy": 1.0,
+              "lead": "drums",
+              "instruments": [
+                "guitar",
+                "drums",
+                "bass"
+              ]
+            },
+            {
+              "name": "Silence",
+              "start": 11,
+              "end": 12,
+              "energy": 0.0,
+              "lead": "none",
+              "instruments": []
+            }
+          ],
+          "tracks": {
+            "guitar": {
+              "gainDb": 2,
+              "density": 0.8,
+              "velocityScale": 1.1,
+              "role": "Lead: Distorted power chords, aggressive downstrokes, sharp attacks. No clean tones."
+            },
+            "bass": {
+              "gainDb": 1,
+              "density": 0.7,
+              "velocityScale": 1.0,
+              "role": "Driving 8th notes, locking with drums, punchy tone to support the low end."
+            },
+            "drums": {
+              "gainDb": 0,
+              "density": 0.9,
+              "velocityScale": 1.2,
+              "role": "Fast kick, sharp snare backbeats, energetic hi-hat. Collective impulse and tight stops."
+            }
+          }
+        },
+        "lyrics": ""
+      },
+      "artifactId": "19703ccb-3f0a-4089-a4d0-05e24cb08394",
+      "kind": "audio",
+      "engineId": "ace_step_local",
+      "sha256": "e6851afb138b6387a44496ff13fd99a05203cad82ba598a75977cc89cdc6ba92",
+      "mime": "audio/wav",
+      "bytes": 2116878,
+      "audio": {
+        "sampleRate": 44100,
+        "sampleCount": 529200,
+        "channels": 2,
+        "codec": "pcm_s16le",
+        "waveform": [
+          0.4754,
+          0.368,
+          0.3961,
+          0.3969,
+          0.4285,
+          0.3701,
+          0.1186,
+          0.0396,
+          0.6019,
+          0.3564,
+          0.4132,
+          0.3788,
+          0.3448,
+          0.3073,
+          0.5784,
+          0.3451,
+          0.2582,
+          0.6391,
+          0.489,
+          0.4985,
+          0.2434,
+          0.2242,
+          0.4846,
+          0.297,
+          0.3326,
+          0.3208,
+          0.2874,
+          0.3728,
+          0.2188,
+          0.0429,
+          0.1179,
+          0.6636,
+          0.2611,
+          0.3916,
+          0.4932,
+          0.3218,
+          0.5219,
+          0.4875,
+          0.2828,
+          0.5598,
+          0.4767,
+          0.5514,
+          0.3893,
+          0.3422,
+          0.3189,
+          0.3868,
+          0.476,
+          0.4173,
+          0.3789,
+          0.3754,
+          0.3388,
+          0.1761,
+          0.0371,
+          0.572,
+          0.3197,
+          0.3774,
+          0.3498,
+          0.3461,
+          0.2971,
+          0.607,
+          0.3938,
+          0.2799,
+          0.6494,
+          0.5677,
+          0.5609,
+          0.2643,
+          0.2145,
+          0.5548,
+          0.4155,
+          0.3919,
+          0.2802,
+          0.3799,
+          0.49,
+          0.1924,
+          0.0343,
+          0.1356,
+          0.5972,
+          0.2648,
+          0.4648,
+          0.4092,
+          0.3864,
+          0.5644,
+          0.5883,
+          0.3263,
+          0.6153,
+          0.4146,
+          0.7079,
+          0.5564,
+          0.385,
+          0.2049,
+          0.0015,
+          0.0012,
+          0.0012,
+          0.0011,
+          0.0012,
+          0.002
+        ]
+      },
+      "durationSeconds": 12.0,
+      "engineVersion": "ca1e85fe9430179831e6bc6be790c332190a3866",
+      "workflowId": "music_ace_turbo_v1",
+      "workflowHash": null,
+      "modelIdentifiers": [
+        "acestep-v15-turbo"
+      ],
+      "modelRevision": "ca1e85fe9430179831e6bc6be790c332190a3866",
+      "seed": 269042916040333,
+      "loraVersions": [],
+      "sourceAssetIds": [],
+      "createdAt": "2026-11-24T19:56:43.851578Z",
+      "humanReviewStatus": "PENDING",
+      "previewUrl": "/v1/assets/19703ccb-3f0a-4089-a4d0-05e24cb08394/preview",
+      "thumbnailUrl": null
+    }
+  },
+  "aceFirstAttempt": {
+    "jobId": "7b6ffe2c-7575-43c0-b6b9-38f796ff84b5",
+    "status": "MUSIC_COMPOSITION_FAILED",
+    "audioRendered": false
+  },
+  "cinemaBrowserDuration": 5.166667,
+  "musicPlayerChecked": [
+    "Ferro e Fogo",
+    "Na Contramão"
+  ]
+}

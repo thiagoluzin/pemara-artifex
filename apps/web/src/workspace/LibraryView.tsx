@@ -26,6 +26,10 @@ function AssetPreview({ asset }: { asset: Asset }) {
         poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'audio' && <audio aria-label={asset.filename} src={asset.previewUrl} controls preload="metadata" onError={failed} />}
       {(unavailable || !asset.previewUrl) && <p className="workspace-empty">Prévia indisponível para este arquivo.</p>}
+      {asset.kind === 'image' && <div className="workspace-actions">
+        <a className="workspace-button" href={`#cinema/${asset.projectId}/${asset.id}`}>Animar no Cinema</a>
+        <a className="workspace-button" href={`#imago/${asset.projectId}/${asset.id}`}>Usar como referência</a>
+      </div>}
       <dl className="asset-metadata">
         <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}</dd>
         <dt>Tamanho</dt><dd>{sizeLabel(asset.sizeBytes)}</dd>
@@ -38,7 +42,7 @@ function AssetPreview({ asset }: { asset: Asset }) {
 }
 
 export function LibraryView({ projectId, initialKind, initialAssetId, onChange }: {
-  projectId?: string; initialKind?: 'audio'; initialAssetId?: string; onChange: () => void
+  projectId?: string; initialKind?: 'audio' | 'video' | 'image'; initialAssetId?: string; onChange: () => void
 }) {
   const [kind, setKind] = useState(initialKind ?? '')
   const [cursor, setCursor] = useState<string>()
@@ -55,7 +59,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
   const action = useWorkspaceAction()
   const asset = resource.data?.items.find((item) => item.id === selection)
     ?? (receipt && receipt.id === selection && (!kind || kind === receipt.kind) ? receipt : undefined)
-    ?? (linked.data && linked.data.projectId === projectId && linked.data.kind === 'audio' ? linked.data : undefined)
+    ?? (linked.data && linked.data.projectId === projectId && linked.data.kind === kind ? linked.data : undefined)
   const currentProject = listedProject ?? opened.data?.project
   const missingFromList = currentProject && !listedProject
 
@@ -85,6 +89,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
         <div>
           {projectId && <a className="workspace-back" href={`#projetos/${projectId}`}>Voltar ao projeto</a>}
           <h1>Biblioteca</h1>
+          {!projectId && <a className="workspace-back" href="#avulsos">Galeria avulsa</a>}
           {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
         </div>
         {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}

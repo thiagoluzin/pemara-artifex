@@ -13,16 +13,22 @@ from pydantic import (
 
 from app.generation.contracts import (
     AuthorizedCinema,
+    AuthorizedTextVideo,
+    TextVideoRequest,
+    AuthorizedConversion,
     AuthorizedImage,
+    AuthorizedMusic,
+    MusicRequest,
     AuthorizedNarration,
     CinemaRequest,
+    ConversionRequest,
     GenerationRequest,
     LocalGeneration,
     NarrationRequest,
 )
 from app.timeline.contracts import TimelineApproval
 
-Module = Literal["cinema", "imago", "sonus"]
+Module = Literal["cinema", "imago", "sonus", "music"]
 TurnStatus = Literal[
     "pending", "running", "cancelling", "completed", "canceled", "failed"
 ]
@@ -46,8 +52,8 @@ class TurnRequest(BaseModel):
     prompt: Annotated[str, StringConstraints(min_length=1, max_length=24000)]
     preferences: Preferences = Field(default_factory=Preferences)
     generation: AuthorizedImage | None = None
-    videoGeneration: AuthorizedCinema | None = None
-    audioGeneration: AuthorizedNarration | None = None
+    videoGeneration: AuthorizedCinema | AuthorizedTextVideo | None = None
+    audioGeneration: AuthorizedNarration | AuthorizedConversion | AuthorizedMusic | None = None
     timelineEdit: TimelineApproval | None = None
 
     @model_validator(mode="after")
@@ -58,7 +64,7 @@ class TurnRequest(BaseModel):
             raise ValueError("Um pedido de edição trata de uma revisão da montagem.")
         if self.module == "imago" and self.preferences.durationSeconds is not None:
             raise ValueError("Imago aceita preferências de imagem")
-        if self.module == "sonus" and self.preferences.format is not None:
+        if self.module in ("sonus", "music") and self.preferences.format is not None:
             raise ValueError("Sonus aceita preferências de áudio")
         if self.generation and (
             self.module != "imago"
@@ -70,24 +76,34 @@ class TurnRequest(BaseModel):
         if self.videoGeneration and (
             self.module != "cinema"
             or self.preferences.format not in (None, "16:9")
-            or self.videoGeneration.firstFrameAssetId
-            == self.videoGeneration.lastFrameAssetId
+            or (isinstance(self.videoGeneration, AuthorizedCinema) and self.videoGeneration.firstFrameAssetId
+            == self.videoGeneration.lastFrameAssetId)
         ):
             raise ValueError(
                 "O Cinema precisa de dois quadros distintos do mesmo plano fixo"
             )
         if self.audioGeneration and (
-            self.module != "sonus" or self.preferences.durationSeconds is not None
+            self.module != ("music" if isinstance(self.audioGeneration, AuthorizedMusic) else "sonus") or self.preferences.durationSeconds is not None
         ):
-            raise ValueError("O perfil de narração usa a duração natural do texto")
+            raise ValueError("A autorização de áudio deve corresponder ao módulo e ao seu perfil de duração.")
         return self
 
     def generation_request(self) -> LocalGeneration | None:
-        if self.audioGeneration is not None:
-            return NarrationRequest(
+        if isinstance(self.audioGeneration, AuthorizedMusic):
+            return MusicRequest(requestId=self.requestId, **self.audioGeneration.model_dump(exclude={"userApproval"}))
+        if isinstance(self.audioGeneration, AuthorizedConversion):
+            return ConversionRequest(
                 requestId=self.requestId,
                 **self.audioGeneration.model_dump(exclude={"userApproval"}),
             )
+        if self.audioGeneration is not None:
+            return NarrationRequest(
+                requestId=self.requestId,
+                intent="voice_clone" if self.audioGeneration.voiceProfileId else "narration",
+                **self.audioGeneration.model_dump(exclude={"userApproval"}),
+            )
+        if isinstance(self.videoGeneration, AuthorizedTextVideo):
+            return TextVideoRequest(requestId=self.requestId, prompt=self.prompt, intent={"text":"text_to_video","first":"image_to_video","pair":"first_last_frame","reference":"reference_to_video"}[self.videoGeneration.clipMode], **self.videoGeneration.model_dump(exclude={"userApproval"}))
         if self.videoGeneration is not None:
             return CinemaRequest(
                 requestId=self.requestId,
@@ -99,6 +115,7 @@ class TurnRequest(BaseModel):
         return GenerationRequest(
             requestId=self.requestId,
             prompt=self.prompt,
+            intent="text_to_image" if self.generation.imageMode == "text" else "image_edit",
             **self.generation.model_dump(exclude={"userApproval"}),
         )
 

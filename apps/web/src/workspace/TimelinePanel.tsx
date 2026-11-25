@@ -225,6 +225,9 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
 
   return <>
     <BackgroundRepairStatus jobs={backgroundJobs} revision={timeline.revision} />
+    <a className="workspace-button" download href={apiUrl(url + '/interchange', {revision: timeline.revision})}>
+      Exportar revisão {timeline.revision} em OTIO com mídias
+    </a>
     <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
       initialRepair={initialRepair} select={setSelected} backgroundJobs={backgroundJobs}
       changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />

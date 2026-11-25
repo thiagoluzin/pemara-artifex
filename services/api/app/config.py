@@ -26,9 +26,35 @@ class Settings:
         else None
     )
     comfy_video_port: int = int(os.environ.get("ARTIFEX_COMFYUI_VIDEO_PORT", "8197"))
+    drama3_source: Path | None = (
+        Path(os.environ["ARTIFEX_DRAMA3_SOURCE"]).resolve()
+        if os.environ.get("ARTIFEX_DRAMA3_SOURCE")
+        else None
+    )
+    drama3_models: Path | None = (
+        Path(os.environ["ARTIFEX_DRAMA3_MODELS"]).resolve()
+        if os.environ.get("ARTIFEX_DRAMA3_MODELS")
+        else None
+    )
+    seedvc_adapter: Path | None = (
+        Path(os.environ["ARTIFEX_SEEDVC_ADAPTER"]).resolve()
+        if os.environ.get("ARTIFEX_SEEDVC_ADAPTER")
+        else None
+    )
+    seedvc_cli: Path | None = (
+        Path(os.environ["ARTIFEX_SEEDVC_CLI"]).resolve()
+        if os.environ.get("ARTIFEX_SEEDVC_CLI") else None
+    )
+    seedvc_models: Path | None = (
+        Path(os.environ["ARTIFEX_SEEDVC_MODELS"]).resolve()
+        if os.environ.get("ARTIFEX_SEEDVC_MODELS") else None
+    )
     data_root: Path = Path(
         os.environ.get("ARTIFEX_DATA_ROOT")
         or Path(__file__).resolve().parents[3] / "storage" / "data"
+    )
+    archive_root: Path = Path(
+        os.environ.get("ARTIFEX_ARCHIVE_ROOT") or "G:/Projetos_Arquivados/ARTIFEX"
     )
 
     @property

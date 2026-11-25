@@ -188,6 +188,9 @@ class ComfyClient:
     def video(self, prompt_id: str, history: dict) -> bytes:
         return self._saved_output(prompt_id, history, "20", "mp4", MAX_VIDEO)
 
+    def music(self, job_id: str, history: dict) -> bytes:
+        return self._saved_output(job_id, history, "7", "flac", 32 * 1024**2, audio=True)
+
     def _saved_output(
         self,
         job_id: str,
@@ -195,17 +198,19 @@ class ComfyClient:
         node_id: str,
         extension: str,
         maximum: int,
+        audio: bool = False,
     ) -> bytes:
         try:
-            images = history["outputs"][node_id]["images"]
+            images = history["outputs"][node_id]["audio" if audio else "images"]
             if len(images) != 1:
                 raise ValueError
             image = images[0]
             filename = image["filename"]
+            suffix = "" if audio else "_"
             if (
                 image["type"] != "output"
                 or image["subfolder"].replace("\\", "/") != f"artifex/{job_id}"
-                or not re.fullmatch(rf"result_\d{{5,}}_\.{extension}", filename)
+                or not re.fullmatch(rf"result_\d{{5,}}{suffix}\.{extension}", filename)
             ):
                 raise ValueError
         except (KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:

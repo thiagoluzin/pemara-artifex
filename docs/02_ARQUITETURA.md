@@ -69,7 +69,7 @@ storage/             # dados dev não versionados
 
 ## Iniciar sem Rust?
 
-Na Fase 00, construa frontend web local e API; após ficarem estáveis, encapsule com Tauri. Isso reduz atrito do Inkling e não muda o compromisso de um aplicativo desktop final.
+Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. O empacotamento Tauri para Windows permanece no roteiro de distribuição. O worker e os dados do ARTIFEX têm ciclo de vida próprio.
 
 ## Organização recomendada do API
 

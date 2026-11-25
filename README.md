@@ -1,12 +1,12 @@
 # PEMARA ARTIFEX
 
-Estúdio criativo para Windows com **Cinema**, **Imago**, **Sonus**, **Forma**, **Projetos** e **Codex**. O usuário descreve o que quer em linguagem natural. O Codex recebe o pedido pelo App Server e usa as ferramentas do ARTIFEX para acionar os motores qualificados, incluindo o ComfyUI. Na aba **Continuação e edição**, a conversa usa a montagem aberta e o Codex aplica edições em novas revisões. Preferências técnicas ficam em **Avançado**.
+Estúdio local para Windows. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
 
-A Fase 02 permite salvar projetos, episódios, cenas e takes. Abra **Projetos** para criar e organizar a estrutura. A **Biblioteca** importa mídia local e mostra prévia e SHA-256. Em **Histórico e backup**, é possível consultar as revisões e salvar uma cópia verificada do projeto. A Home também oferece a conversa em texto com o Codex. O [roadmap](docs/13_ROADMAP_E_TAREFAS.md) acompanha o avanço da geração de mídia.
+**Primeira produção.** Em Imago, escolha motor, orientação e resolução. No Cinema, escolha motor, modo, âncoras, estilo e tipo de produção. O painel mostra o progresso do job e a prévia parcial quando o motor a fornece. A Galeria oferece **Adicionar a um projeto**. A cópia preserva o original.
 
-Em **Imago → Imagem**, escolha **MiniMax H3 Image** ou **Qwen-Image 2.1**, a orientação e a resolução. A tela informa a matriz de geração e as dimensões do PNG de saída. H3 gera em 2560 × 1440 e Qwen em 2048 × 1152, com os eixos invertidos na vertical. As saídas são 720p, 1080p, 2K (QHD) e 4K (UHD). O perfil aplica Lanczos quando as dimensões diferem. Autorize uma imagem, escolha o projeto e envie o pedido ao Codex. Acompanhe a etapa, o percentual e a imagem parcial no pedido ou em **Projetos → Gerações**. A biblioteca recebe o PNG verificado.
+**Dirigir uma cena.** Em Projetos, abra a cena em Estrutura para ver seus takes, personagens e versões. Selecione o personagem e a cena, preencha **Figurino da cena**, escolha até três imagens e clique em **Salvar ficha da cena**. O link **Abrir cena com … no Cinema** leva a direção, o figurino e as referências na ordem salva. Registre os vídeos produzidos como versões. Compare, prepare um quadro de partida, continue a ação e aprove a versão que deve entrar na montagem. A aba **Continuação e edição** reúne a timeline e a conversa contextual com o Codex.
 
-Em **Vídeo**, autorize a geração local e escolha dois quadros 16:9 do mesmo plano de câmera fixa. O Cinema deriva a máscara e a região a verificar. Antes de exibir a prévia, corta pausas quando a emenda é segura ou enfileira uma nova tentativa para corrigir luz, cor e sobreposição de poses. Também aceita um take mudo do mesmo perfil já importado no projeto. [Revisão automática no Cinema](docs/07_CINEMA_E_CONTINUIDADE.md#controle-automático-antes-da-prévia)
+Consulte a [matriz Maestro e ARTIFEX](docs/15_MIGRACAO_MAESTRO.md), o [plano de implantação](docs/13_ROADMAP_E_TAREFAS.md) e o [teste de produção](docs/12_TESTES_ACEITE.md).
 
 ## Desenvolvimento no Windows
 
@@ -37,6 +37,7 @@ npm run build
 npm test
 python -m ruff check services/api tests
 python scripts/validar_blueprint.py
+python scripts/consolidar_documentacao.py --check
 ```
 
 Com a sessão de desenvolvimento ativa, use as portas efetivas ao executar os testes da Home.
@@ -57,7 +58,8 @@ Com a sessão habilitada e autenticada, defina `ARTIFEX_EXPECT_CODEX=1` para exi
 - [Experiência e design](docs/03_UX_E_DESIGN_SYSTEM.md)
 - [Codex, MCP e ComfyUI](docs/09_CODEX_MCP.md)
 - [Testes de aceite](docs/12_TESTES_ACEITE.md)
+- [Integrações da comunidade e montagem de exemplo](evidence/comunidade_integrada.md)
 - [Progresso e evidências](evidence/progresso.md)
-- [Prompt mestre original](ARTIFEX_PROMPT_MESTRE_INKLING_2.txt)
+- [Documentação unificada](DOCUMENTACAO_UNIFICADA.md)
 
 `docs/`, `contracts/` e `AGENTS.md` documentam o fluxo vigente. O kit original e seus checksums registram a especificação recebida.

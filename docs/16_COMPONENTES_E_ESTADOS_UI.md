@@ -1,26 +1,14 @@
 # 16 — Componentes funcionais, wireframe e estados de UI
 
-## Wireframe 1440px (referência, não pixels absolutos)
+## Percurso de navegação
 
-```text
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│ ARTIFEX          [Buscar projetos, arquivos...]                    [?] [⚙] [perfil] │
-├────────────┬──────────────────────────────────────┬───────────────────────────────┤
-│ Início     │ [Hero ARTIFEX — frase curta]         │ Nova criação                  │
-│ Projetos   │                                      │ [Vídeo] [Foto] [Áudio]        │
-│ Biblioteca │ [ Cinema ] [ Imago ] [ Sonus ]        │ Pedido em linguagem natural  │
-│ Modelos    │                                      │ [Enviar ao Codex]            │
-│ Perfis     │ Projetos recentes                    │ Estado da conversa           │
-│ Recursos   │ [projeto A] [projeto B] [projeto C]   │ [Avançado ▾]                 │
-│            │                                      │                               │
-└────────────┴──────────────────────────────────────┴───────────────────────────────┘
-```
-
-Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia com largura. 16px base de borda de cartão, espaçamento 8/16/24px, tipografia sans moderna. Laranja neon só CTA, item ativo ou foco. Sem grandes marcas d'água, banners extras, paleta de cores na Home ou cinco módulos em fila.
+Home → Cinema, Imago, Sonus ou Musica. A conversa geral fica recolhida. O resultado pode permanecer na Galeria ou ser copiado para um projeto.
+Em Projetos → Estrutura, a seleção de cena limita o quadro de produção aos takes daquela cena. A aba Cinema reúne o elenco e todos os takes do projeto.
+A ficha de personagem contém nome, aparência e imagens. Cada imagem abre o Cinema com referência preenchida. Na comparação, **Preparar âncora** exibe o quadro exato antes de abrir outra geração.
 
 ## Mobile/narrow desktop
 
-- Em 900–1100px, painel Nova criação vira drawer/aba ao clicar; cartões fluem 1–2 colunas.
+- Cartões se reorganizam conforme a largura. Os formulários dos geradores ocupam a área principal.
 - Em 390px, a navegação fica recolhida em um menu e o campo de pedido ocupa a largura do painel. A tela mantém o scroll vertical sem transbordar na horizontal.
 - Não esconder acesso ao Codex dentro de ícone sem rótulo: botão “Assistente” acessível.
 
@@ -38,11 +26,11 @@ Grade principal 12 colunas, sidebar ~232px, painel direito ~330–370px. Varia c
 - `TakeViewer`: player, timecode, marcações de problema, versões, comparador, aprovação.
 - `JobProgress`: queued/waiting/running/verifying/done/failed; estimativas só quando confiáveis.
 - `CodexAssistant`: conversa em Nova criação e na aba Continuação e edição, com resposta, propostas, prévia da revisão e autorização quando exigida.
-- `AudioWorkspace`: música, narração, voz e SFX com waveform e player.
+- `SonusWorkspace` atende voz e narração. `MusicWorkspace` reúne motor, perfil, letra, histórico e player.
 
 ## Microinterações
 
-- Selecionar Cinema/Imago/Sonus muda apenas contexto e dados da nova criação.
+- Cada módulo abre sua tela. Alternar entre a Home e os geradores mantém os rascunhos compatíveis com o contexto.
 - Alterar motor atualiza durações e resoluções elegíveis; parâmetro inválido é corrigido ou bloqueado com explicação.
 - Voltar a um projeto reabre a aba/cena ativa e restabelece seleção sem descartar dados.
 - “Novo take” guarda versão/dados antes de render, e “Cancelar” não elimina trabalhos de outros usuários/processos.

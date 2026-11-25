@@ -11,16 +11,48 @@ from app.generation.cinema_profile import (
     ENGINE_ID as VIDEO_ENGINE,
     PROFILE as VIDEO_PROFILE,
 )
-from app.generation.contracts import SONUS_ENGINE_ID
+from app.generation.contracts import SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
+from app.generation import quick_video
+from app.generation.music import ACE, ACE_PROFILE, GENRES, ENGINE as MUSIC_ENGINE, PROFILE as MUSIC_PROFILE
 from app.generation.registry import ENGINE_ID, PROFILES, QWEN
 from app.generation.sonus_profile import PROFILE as SONUS_PROFILE
+from app.generation.sonus_seedvc import PROFILE as SEEDVC_PROFILE
+from app.persistence.projects import QUICK_COLLECTION
 from app.routes.local_access import WorkspaceRoute
 from app.timeline.assistant import TIMELINE_TOOLS
 from app.workspace.errors import WorkspaceError
 
 router = APIRouter(route_class=WorkspaceRoute, tags=["generation"])
 internal = APIRouter(include_in_schema=False)
+
+
+@router.get("/quick")
+def quick_options(request: Request) -> dict:
+    service = request.app.state.generation
+    status, reasons = service.quick_video_status()
+    return {"collectionId": QUICK_COLLECTION, "videoReady": status == "available" and service.jobs.worker_ready(),
+            "reasons": reasons, "videoProfileId": quick_video.PROFILE}
+
+
+@router.get("/cinema/options")
+def cinema_options(request: Request) -> dict:
+    service = request.app.state.generation
+    return {"engines": quick_video.choices(service.cinema), "workerReady": service.jobs.worker_ready(),
+            "tiers": {key: {"width": w, "height": h, "steps": steps} for key, (w,h,steps) in quick_video.TIERS.items()}}
+
+
+@router.get("/music")
+def music_options(request: Request) -> dict:
+    service = request.app.state.generation
+    worker = service.jobs.worker_ready()
+    engines = []
+    for profile in (MUSIC_PROFILE, ACE_PROFILE):
+        manifest = service.music.check(profile["engineId"])
+        engines.append({**profile, "available": worker and manifest["status"] == "available",
+                        "reasons": manifest["reasons"] if worker else ["GENERATION_WORKER_UNAVAILABLE"]})
+    return {"collectionId": QUICK_COLLECTION, "engines": engines,
+            "genres": [{"id": key, "name": value} for key, value in GENRES.items()]}
 
 
 @router.get("/engines")
@@ -30,22 +62,32 @@ def list_engines(
     service = request.app.state.generation
     items = []
     if mediaType in (None, "image"):
-        items.extend((service.registry.check(), service.qwen.check()))
+        items.extend(registry.check() for registry in service.image_registries.values())
     if mediaType in (None, "video"):
         items.append(service.cinema.check())
+        items.extend(quick_video.manifest(service.cinema, profile) for profile in quick_video.VARIANTS)
     if mediaType in (None, "audio"):
-        items.append(service.sonus.check())
+        items.extend((service.sonus.check(), service.seedvc.check(), service.music.check(), service.music.check(ACE)))
     return {"items": items}
 
 
 @router.get("/engines/{engine_id}")
 def get_engine(request: Request, engine_id: str) -> dict:
+    if engine_id == ACE:
+        return request.app.state.generation.music.check(ACE)
+    if engine_id == MUSIC_ENGINE:
+        return request.app.state.generation.music.check()
     if engine_id == SONUS_ENGINE_ID:
         return request.app.state.generation.sonus.check()
+    if engine_id == SEEDVC_ENGINE_ID:
+        return request.app.state.generation.seedvc.check()
+    for profile, (engine, _, _) in quick_video.VARIANTS.items():
+        if engine_id == engine:
+            return quick_video.manifest(request.app.state.generation.cinema, profile)
     if engine_id == VIDEO_ENGINE:
         return request.app.state.generation.cinema.check()
-    if engine_id == QWEN:
-        return request.app.state.generation.qwen.check()
+    if engine_id in request.app.state.generation.image_registries:
+        return request.app.state.generation.image_registries[engine_id].check()
     if engine_id != ENGINE_ID:
         raise WorkspaceError(
             404, "ENGINE_NOT_FOUND", "Motor indisponível no catálogo do ARTIFEX."
@@ -63,16 +105,36 @@ def list_profiles(request: Request, engineId: str | None = None) -> dict:
     )
     if engineId in (None, VIDEO_ENGINE) and service.cinema.client:
         items.append(VIDEO_PROFILE)
+    if service.cinema.client:
+        items.extend(p for p in quick_video.descriptions() if engineId in (None, p["engineId"]))
+        if engineId in (None, VIDEO_ENGINE) and service.cinema.check(guided=True)["status"] == "available":
+            from app.generation.cinema_profile import GUIDED_PROFILE
+            items.append(GUIDED_PROFILE)
     if (
         engineId in (None, SONUS_ENGINE_ID)
         and service.sonus.check()["status"] == "available"
     ):
         items.append(SONUS_PROFILE)
+    if engineId in (None, SEEDVC_ENGINE_ID) and service.seedvc.check()["status"] == "available":
+        items.append(SEEDVC_PROFILE)
+    if engineId in (None, MUSIC_ENGINE) and service.music.check()["status"] == "available":
+        items.append(MUSIC_PROFILE)
+    if engineId in (None, ACE) and service.music.check(ACE)["status"] == "available":
+        items.append(ACE_PROFILE)
     return {"items": items}
 
 
 @router.get("/loras")
-def list_loras(request: Request, engineId: str | None = None) -> dict:
+def list_loras(request: Request, engineId: str | None = None, profileId: str | None = None, clipMode: str | None = None) -> dict:
+    if profileId is not None or clipMode is not None:
+        from app.generation.cinema_loras import binding
+
+        variant = quick_video.VARIANTS.get(profileId)
+        if not variant or clipMode not in variant[2] or engineId not in (None, variant[0]):
+            raise WorkspaceError(422, "LORA_PROFILE_INVALID", "Escolha um perfil e um modo do Cinema.")
+        required = next((name for folder, name, *_ in quick_video.files_for(profileId, clipMode) if folder == "loras"), None)
+        return {"items": [{**item, "compatibility": binding(item, required)}
+                          for item in request.app.state.generation.cinema.loras.list()]}
     return {
         "items": request.app.state.generation.loras.list()
         if engineId in (None, ENGINE_ID)
@@ -86,10 +148,11 @@ def list_jobs(
     projectId: UUID4,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     mediaType: Literal["image", "video", "audio"] | None = None,
+    intent: Literal["music"] | None = None,
 ) -> dict:
     return {
         "items": request.app.state.generation.jobs.list(
-            str(projectId), limit, mediaType
+            str(projectId), limit, mediaType, intent
         )
     }
 

@@ -46,6 +46,8 @@ def local_generation(tmp_path, monkeypatch):
         "app.generation.registry.MODEL_FILES",
         tuple((category, filename, 7) for category, filename, _ in MODEL_FILES),
     )
+    from app.generation.registry import ENGINE_FILES
+    monkeypatch.setitem(ENGINE_FILES, ENGINE_ID, tuple((folder, name, 7) for folder, name, _ in MODEL_FILES))
     fake = FakeComfy(root)
     fake.start()
     try:
