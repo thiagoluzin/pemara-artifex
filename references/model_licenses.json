@@ -46,6 +46,13 @@
       "minimax_h3_video_vae_int8_convrot.safetensors",
       "minimax_h3_audio_vae_fp32.safetensors"
     ],
+    "fasth3_omni_willian": [
+      "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors",
+      "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors"
+    ],
     "pika_flex": [
       "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
       "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
@@ -191,6 +198,13 @@
         "h3-video"
       ],
       "sha256": "851b2dc9670ed864b7f1e951ac9da047d83b1c04ded9bfcc1a9e5bba0ee33f80"
+    },
+    "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors": {
+      "status": "unverified",
+      "sourceUrl": "https://drive.google.com/file/d/1GELqKyxzwv8J0zucnB8seZipD7xOOdLc/view",
+      "terms": [],
+      "note": "Versão compartilhada no tutorial do Willian IA. O arquivo não declara licença própria.",
+      "sha256": "0d9e1da8218780432b12f3651aa02a676fbd261bec05117585abe86997024b06"
     },
     "pika_h3_flex_fl2va_v1_bf16.safetensors": {
       "status": "matched",

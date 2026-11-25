@@ -25,6 +25,7 @@ const AUDIO_ENGINES: Record<string, string> = {
 }
 const VISUAL_ENGINES: Record<string,string> = {
   h3_base_native: 'MiniMax H3 Base', minimax_h3_video: 'H3 · Câmera fixa', fasth3_omni: 'FastH3-Omni', pika_flex: 'Pika Flex',
+  fasth3_omni_willian: 'FastH3-Omni · Willian (+ LoRA)',
   fasth3_text_video: 'FastH3 8-Step V2', minimax_h3_image: 'MiniMax H3 Image', qwen_image_21: 'Qwen-Image 2.1',
   qwen_image_21_fix: 'Qwen-Image 2.1 + Fix', hidream_o1: 'HiDream-O1 Image',
 }

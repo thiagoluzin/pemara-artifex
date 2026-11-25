@@ -388,7 +388,7 @@
       },
       "else": {
         "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration", "voice_clone", "voice_conversion", "music"]}}}},
-        "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_pika_native_v1","h3_choreography_v1"]}}}},
+        "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_pika_native_v1","h3_choreography_v1"]}}}},
                  "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}}
       }
     },
@@ -399,7 +399,7 @@
             "const": "video"
           },
           "intent": {"not": {"enum": ["first_last_frame", "background_repair"]}},
-          "profileId": {"not": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_pika_native_v1","h3_choreography_v1"]}}
+          "profileId": {"not": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_pika_native_v1","h3_choreography_v1"]}}
         },
         "required": [
           "mediaType"

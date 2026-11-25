@@ -86,7 +86,7 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         ? `Este modo aceita ${referenceCounts[0]} ${referenceCounts[0] === 1 ? 'referência' : 'referências'}.`
         : `Este modo aceita ${referenceCounts[0]} a ${referenceCounts.at(-1)} referências.`}</p>}
       {modeState?.reasons.includes('VIDEO_REFERENCE_INPUTS_UNVERIFIED') && <p className="panel-note">As entradas de referência do motor não puderam ser confirmadas.</p>}
-      {modeState?.reasons.includes('PIKA_LORA_HASH_MISMATCH') && <p className="panel-note">O arquivo LoRA deste modo diverge da versão conferida.</p>}
+      {modeState?.reasons.some(reason => ['PIKA_LORA_HASH_MISMATCH', 'OMNI_WILLIAN_LORA_HASH_MISMATCH'].includes(reason)) && <p className="panel-note">O arquivo LoRA deste modo diverge da versão conferida.</p>}
       <div className="workspace-actions">
         {draft.refs.length < (referenceCounts.at(-1) ?? 0) && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
         {draft.refs.length > (referenceCounts[0] ?? 1) && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
@@ -110,6 +110,6 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         <LoRALicense evidence={item.licenseEvidence} /></p>)}
       {adapters.data?.items.length === 0 && <p>Nenhuma LoRA indexada.</p>}
     </details>}
-    {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · sem áudio</p>}
+    {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · {draft.profileId === 'h3_omni_willian_v1' ? 'LoRA 1,0 · áudio nativo' : 'sem áudio'}</p>}
   </>
 }

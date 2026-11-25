@@ -13,6 +13,7 @@ from app.timeline.media import probe
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import MP4
 
+from .cinema_loras import WILLIAN_OMNI_LORA
 from .cinema_profile import MODEL_FILES, GUIDED_MODEL_FILES
 from .registry import graph_hash
 
@@ -73,6 +74,7 @@ def manifest(registry, profile=PROFILE):
             "aspectRatios": ["16:9", "9:16"],
             "maxReferences": max((max(counts, default=0) for _, _, _, counts in checked), default=0),
             "supportsLora": False,
+            **({"supportsNativeAudio": True} if profile == OMNI_WILLIAN else {}),
         },
     }
 
@@ -81,11 +83,13 @@ BASE = "h3_base_native_v1"
 ZOOM = "center_zoom_125"
 CHOREO = "h3_choreography_v1"
 OMNI = "h3_omni_native_v1"
+OMNI_WILLIAN = "h3_omni_willian_v1"
 PIKA = "h3_pika_native_v1"
 VARIANTS = {
     PROFILE: (ENGINE, "FastH3 8-Step V2", ("text",)),
     BASE: ("h3_base_native", "MiniMax H3 Base", ("text", "first", "pair", "reference")),
     OMNI: ("fasth3_omni", "FastH3-Omni", ("reference",)),
+    OMNI_WILLIAN: ("fasth3_omni_willian", "FastH3-Omni · Willian (+ LoRA)", ("reference",)),
     PIKA: ("pika_flex", "Pika Flex", ("text", "first", "pair", "reference")),
     CHOREO: ("h3_choreography", "MiniMax H3 Ref2VA · Coreografia", ("reference",)),
 }
@@ -112,12 +116,14 @@ def files_for(profile, mode):
         return FILES
     family = "ref2va" if mode == "reference" else "fl2va"
     diffusion = (GUIDED_MODEL_FILES if mode == "reference" else MODEL_FILES)[0]
-    if profile == OMNI:
+    if profile in (OMNI, OMNI_WILLIAN):
         diffusion = ("diffusion_models", "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
                      22213723064, "UNETLoader", "unet_name")
     files = (diffusion, *MODEL_FILES[2:])
     if profile == PIKA:
         return (*files, AUDIO_VAE, ("loras", f"pika_h3_flex_{family}_v1_bf16.safetensors", 1956172304, "LoraLoaderModelOnly", "lora_name"))
+    if profile == OMNI_WILLIAN:
+        return (*files, AUDIO_VAE, ("loras", WILLIAN_OMNI_LORA, 620278400, "LoraLoaderModelOnly", "lora_name"))
     return (*files, AUDIO_VAE) if mode == "reference" else files
 
 
@@ -140,9 +146,16 @@ def native_graph(request, seed, job_id):
         cond["class_type"] = "MiniMaxH3ReferenceToVideo"
         if not pika:
             graph["audio_vae"] = {"class_type":"VAELoader", "inputs":{"vae_name":AUDIO_VAE[1]}}
-        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile == OMNI else "match")
-    if profile == OMNI:
+        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile in (OMNI, OMNI_WILLIAN) else "match")
+    if profile in (OMNI, OMNI_WILLIAN):
         graph["2"]["inputs"]["shift_video"] = 12.0
+    if profile == OMNI_WILLIAN:
+        graph["willian_lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+            "model": ["1", 0], "lora_name": WILLIAN_OMNI_LORA, "strength_model": 1.0}}
+        graph["2"]["inputs"]["model"] = ["willian_lora", 0]
+        graph["omni_audio"] = {"class_type": "LTXVAudioVAEDecode", "inputs": {
+            "samples": ["12", 1], "audio_vae": ["audio_vae", 0]}}
+        graph["15"]["inputs"]["audio"] = ["omni_audio", 0]
     for index, _ in enumerate(request.get("referenceAssetIds", [])):
         key = f"ref_{index}"
         graph[key] = {"class_type":"LoadImage", "inputs":{"image":f"artifex/{job_id}/{key}.png"}}
@@ -226,6 +239,10 @@ def finish(worker, job, runtime, history):
             or Fraction(video.get("avg_frame_rate", "0")) != 24
         ):
             raise ValueError("Vídeo FastH3 fora do perfil solicitado.")
+        if req["profileId"] == OMNI_WILLIAN and not any(
+            stream.get("codec_type") == "audio" for stream in streams
+        ):
+            raise ValueError("O vídeo do perfil Willian chegou sem o áudio nativo.")
         sha = hashlib.sha256(content).hexdigest()
 
         def finalize(conn, asset):

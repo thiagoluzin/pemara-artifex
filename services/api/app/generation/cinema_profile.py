@@ -271,12 +271,13 @@ class CinemaRegistry:
                             counts = tuple(number for number in (1, 2, 3) if low <= number <= high)
                     if not counts:
                         status, reasons = "incompatible_runtime", ["VIDEO_REFERENCE_INPUTS_UNVERIFIED"]
-                if profile == video.PIKA and status == "available":
+                if profile in (video.PIKA, video.OMNI_WILLIAN) and status == "available":
                     from .cinema_loras import binding
 
                     required = files[-1][1]
                     if not any(binding(item, required) == "bound" for item in self.loras.list()):
-                        status, reasons, counts = "incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"], ()
+                        reason = "PIKA_LORA_HASH_MISMATCH" if profile == video.PIKA else "OMNI_WILLIAN_LORA_HASH_MISMATCH"
+                        status, reasons, counts = "incompatible_runtime", [reason], ()
                 result = (status, reasons, counts)
                 self._native_cache[key] = (monotonic()+30, result)
             return result

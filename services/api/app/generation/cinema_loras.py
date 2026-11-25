@@ -6,6 +6,9 @@ PIKA_HASHES = {
     "pika_h3_flex_fl2va_v1_bf16.safetensors": "cc5453aeecd6189468409003fe4cf1b57e52ff3a830a0a154b87decbe07358b7",
     "pika_h3_flex_ref2va_v1_bf16.safetensors": "de3745ceb7d8d5c20898dd8fa3a05f1c0b00089ccd55297b2a8bab95c766b0e0",
 }
+WILLIAN_OMNI_LORA = "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors"
+WILLIAN_OMNI_SHA256 = "0d9e1da8218780432b12f3651aa02a676fbd261bec05117585abe86997024b06"
+BOUND_HASHES = {**PIKA_HASHES, WILLIAN_OMNI_LORA: WILLIAN_OMNI_SHA256}
 
 
 def tensor_family(header):
@@ -38,8 +41,8 @@ def tensor_family(header):
 
 def binding(item, required):
     name = item["filename"]
-    if name in PIKA_HASHES:
-        if item["sha256"] != PIKA_HASHES[name]:
+    if name in BOUND_HASHES:
+        if item["sha256"] != BOUND_HASHES[name]:
             return "hash_mismatch"
         return "bound" if name == required else "other_profile"
     family = item.get("tensorFamily")
