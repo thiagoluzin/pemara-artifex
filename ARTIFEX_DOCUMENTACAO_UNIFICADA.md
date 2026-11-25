@@ -500,6 +500,8 @@ O ativo de saída é um PNG nas dimensões da fonte orientada somadas às margen
 
 `GET /v1/cinema/options` informa disponibilidade e motivos em `engines[].cameraProfiles.center_zoom_125` no H3 Base. A autorização de vídeo admite `cameraProfile: "center_zoom_125"` com `profileId: "h3_base_native_v1"`, `clipMode: "first"` e uma referência do próprio destino. O worker consulta o runtime novamente ao despachar o job. O campo opcional fica fora da impressão digital de pedidos que usam o modo anterior. O recibo inclui `camera.targetScale` e `camera.lastFrameCrop` nas coordenadas da abertura já ajustada à saída. A escala registrada no recibo é a solicitada ao modelo.
 
+No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quantidades aceitas naquele perfil. O ARTIFEX verifica o tipo, o prefixo e os limites das entradas dinâmicas do ComfyUI e aplica o máximo do produto. No perfil Coreografia, a referência do nó principal e as quatro guias da timeline são verificadas no mesmo grafo. A seleção do motor e o despacho do worker usam esse contrato. Quando o runtime confirma o modo, mas a contagem da solicitação ultrapassa suas entradas, a seleção retorna `409 VIDEO_REFERENCE_COUNT_UNAVAILABLE`.
+
 ## Intercâmbio de montagem, elenco e câmera
 
 - `GET /v1/projects/{projectId}/timeline/interchange?revision=N` baixa um OTIOZ com a revisão solicitada, faixas em ordem, lacunas, intervalos de origem com fim exclusivo e uma cópia de cada mídia utilizada. O exportador verifica o SHA-256 ao empacotar. O volume por clipe fica nos metadados ARTIFEX. O MP4 de exibição continua disponível pelo exportador FFmpeg.
@@ -1193,13 +1195,15 @@ Responsável de engenharia: Codex. O proprietário define o produto e decide a a
 
 ## Resultado desta implantação
 
-As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](evidence/producao_nilo_20261124.md). A prévia A + C está na Biblioteca e as três versões podem ser revistas na cena. A etapa 5 aguarda a escolha do proprietário. A mudança de cor entre takes e os artefatos circulares observados em A exigem avaliação antes de usar o material em uma entrega final.
+As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](evidence/producao_nilo_20261124.md). A prévia A + C está na Biblioteca e as três versões podem ser revistas na cena. Na etapa 5, o proprietário escolheu a V2 (`0d1303cd`) de A saudação. A revisão 4 da montagem guarda o MP4 aprovado. A mudança de cor entre takes e os artefatos circulares observados em A exigem avaliação antes de usar o material em uma entrega final.
 
 ## Implantação seguinte
 
 O Imago permite [editar uma seleção](evidence/imago_edicao_mascara.md) e [expandir as bordas](evidence/imago_expansao_bordas.md) em versões recuperáveis. A expansão foi exercitada com Qwen-Image 2.1 no runtime dedicado.
 
 Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Na publicação web, verificar acesso no domínio, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
+
+A [Fase 09](evidence/fase_09.md) entregou a conferência de entradas dinâmicas de referência no seletor, na API e no worker. Ela aprofunda a verificação do zoom guiado e dos adaptadores Pika por modo e registra quais combinações têm vídeo comprovado.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

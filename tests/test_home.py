@@ -71,6 +71,28 @@ def test_expired_maestro_session_recovers_without_resending_draft(page):
     assert not writes
 
 
+def test_cinema_exposes_only_reference_slots_verified_by_the_runtime(page):
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+        "workerReady": True,
+        "engines": [{
+            "profileId": "h3_base_native_v1", "engineId": "h3_base_native", "name": "MiniMax H3 Base",
+            "fixedSteps": None, "modes": {
+                "text": {"available": True, "reasons": []},
+                "reference": {"available": True, "reasons": [], "referenceCounts": [1, 2]},
+            },
+        }],
+        "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
+    }))
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("combobox", name="Modo de vídeo").select_option("reference")
+    expect(page.get_by_text("Este modo aceita 1 a 2 referências.")).to_be_visible()
+    add = page.get_by_role("button", name="Adicionar referência", exact=True)
+    add.click()
+    expect(add).to_have_count(0)
+    page.get_by_role("button", name="Remover última referência").click()
+    expect(add).to_be_visible()
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900), (1280, 720), (390, 844)])
 def test_layout_and_real_capability_response(page, width, height):
     use_demo_projects(page)

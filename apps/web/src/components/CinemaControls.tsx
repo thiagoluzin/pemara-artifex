@@ -7,11 +7,12 @@ import type { TextVideoConsent } from '../workspace/generation'
 
 type Mode = NonNullable<TextVideoConsent['clipMode']> | 'fixed'
 type Tier = NonNullable<TextVideoConsent['videoTier']>
+type ModeOption = { available: boolean; reasons: string[]; referenceCounts?: number[] }
 export interface CinemaOptions {
   workerReady: boolean
   engines: { profileId: TextVideoConsent['profileId']; engineId: string; name: string; fixedSteps: number | null;
     cameraProfiles?: { center_zoom_125?: { available: boolean; reasons: string[] } }
-    modes: Partial<Record<Mode, { available: boolean; reasons: string[] }>> }[]
+    modes: Partial<Record<Mode, ModeOption>> }[]
   tiers: Record<Tier, { width: number; height: number; steps: number }>
 }
 export interface ShotDraft {
@@ -34,12 +35,17 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
   const tier = options.tiers[draft.tier]
   const directed = draft.profileId === 'h3_choreography_v1'
   const fixed = draft.mode === 'fixed'
+  const modeState = engine?.modes[draft.mode]
+  const referenceCounts = modeState?.referenceCounts ?? []
   const [showAdapters, setShowAdapters] = useState(false)
   const adapters = useWorkspaceResource<{items:{filename:string;sha256:string;compatibility:keyof typeof adapterState}[]}>(
     showAdapters && !fixed ? apiUrl('/v1/loras',{profileId:draft.profileId,clipMode:draft.mode}) : null)
-  const modes = {...engine?.modes, ...(engine?.profileId === 'h3_base_native_v1' ? {fixed:{available: fixedReady, reasons:[]}} : {})}
+  const modes: Partial<Record<Mode, ModeOption>> = {...engine?.modes, ...(engine?.profileId === 'h3_base_native_v1' ? {fixed:{available: fixedReady, reasons:[]}} : {})}
+  function initialRefs(mode: Mode, state?: ModeOption) {
+    return mode === 'reference' ? Array<string>(state?.referenceCounts?.[0] ?? 1).fill('') : emptyAnchors(mode)
+  }
   function switchMode(mode: Mode) {
-    change({...draft, mode, cameraProfile: undefined, refs: emptyAnchors(mode), guide: ''})
+    change({...draft, mode, cameraProfile: undefined, refs: initialRefs(mode, modes[mode]), guide: ''})
   }
   return <>
     <label className="field">Motor de vídeo<select aria-label="Motor de vídeo" value={draft.profileId} onChange={e => {
@@ -48,7 +54,7 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
       const choreo = next.profileId === 'h3_choreography_v1'
       const keep = !choreo && !directed && draft.mode !== 'fixed' && !!next.modes[draft.mode]?.available
       const mode = keep ? draft.mode : Object.entries(next.modes).find(([,v]) => v.available)?.[0] as Mode
-      change({...draft, profileId: next.profileId, mode, cameraProfile: undefined, refs: keep ? draft.refs : choreo ? ['','','',''] : emptyAnchors(mode), guide: '', motion:choreo ? {...defaultMotion} : undefined})
+      change({...draft, profileId: next.profileId, mode, cameraProfile: undefined, refs: keep ? draft.refs : initialRefs(mode, next.modes[mode]), guide: '', motion:choreo ? {...defaultMotion} : undefined})
     }}>{options.engines.map(e => <option key={e.profileId} value={e.profileId} disabled={!Object.values(e.modes).some(m => m.available)}>
       {e.name}{Object.values(e.modes).some(m => m.available) ? '' : ' · indisponível'}
     </option>)}</select></label>
@@ -73,10 +79,17 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         </div><figcaption>{label}</figcaption>
       </figure>)}
     </div>}
-    {draft.mode === 'reference' && !directed && <div className="workspace-actions">
-      {draft.refs.length < 3 && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
-      {draft.refs.length > 1 && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
-    </div>}
+    {draft.mode === 'reference' && !directed && <>
+      {referenceCounts.length > 0 && <p className="panel-note">{referenceCounts.length === 1
+        ? `Este modo aceita ${referenceCounts[0]} ${referenceCounts[0] === 1 ? 'referência' : 'referências'}.`
+        : `Este modo aceita ${referenceCounts[0]} a ${referenceCounts.at(-1)} referências.`}</p>}
+      {modeState?.reasons.includes('VIDEO_REFERENCE_INPUTS_UNVERIFIED') && <p className="panel-note">As entradas de referência do motor não puderam ser confirmadas.</p>}
+      {modeState?.reasons.includes('PIKA_LORA_HASH_MISMATCH') && <p className="panel-note">O arquivo LoRA deste modo diverge da versão conferida.</p>}
+      <div className="workspace-actions">
+        {draft.refs.length < (referenceCounts.at(-1) ?? 0) && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
+        {draft.refs.length > (referenceCounts[0] ?? 1) && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
+      </div>
+    </>}
     {fixed ? <><p className="panel-note">Use três quadros 16:9 alinhados do mesmo plano. O guia entra no meio do take.</p>
       <ReferencePicker projectId={destination} label="Quadro-guia" value={draft.guide} exclude={draft.refs} onChange={guide => change({...draft,guide})} /></>
       : <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => change({...draft,tier:e.target.value as Tier})}>
@@ -90,7 +103,8 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
     {!fixed && <details onToggle={e=>setShowAdapters(e.currentTarget.open)}><summary>Compatibilidade de LoRAs deste modo</summary>
       {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
       {adapters.error && <button type="button" onClick={adapters.reload}>Consultar LoRAs novamente</button>}
-      {adapters.data?.items.map(item=><p key={item.filename}>{item.filename} · {adapterState[item.compatibility]}</p>)}
+      {adapters.data?.items.map(item=><p key={item.filename}>{item.filename} · {adapterState[item.compatibility]}
+        {item.compatibility === 'bound' && item.sha256 && <> · SHA-256 <code title={item.sha256}>{item.sha256.slice(0, 12)}</code></>}</p>)}
       {adapters.data?.items.length === 0 && <p>Nenhuma LoRA indexada.</p>}
     </details>}
     {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · sem áudio</p>}

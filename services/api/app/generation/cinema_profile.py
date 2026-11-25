@@ -168,6 +168,26 @@ def workflow(
     return graph
 
 
+def _reference_bounds(inputs: dict) -> tuple[int, int] | None:
+    group = inputs.get("ref_images")
+    if not isinstance(group, list) or len(group) != 2 or group[0] != "COMFY_AUTOGROW_V3":
+        return None
+    if not isinstance(group[1], dict):
+        return None
+    template = group[1].get("template", {})
+    minimum, maximum = template.get("min"), template.get("max")
+    required = template.get("input", {}).get("required", {})
+    if (
+        template.get("prefix") != "ref_image_"
+        or required.get("ref_image", [])[:1] != ["IMAGE"]
+        or type(minimum) is not int
+        or type(maximum) is not int
+        or not 0 <= minimum <= maximum
+    ):
+        return None
+    return minimum, maximum
+
+
 class CinemaRegistry:
     def __init__(self, client: ComfyClient | None):
         from .registry import LoraIndex
@@ -187,7 +207,7 @@ class CinemaRegistry:
             if fresh or monotonic() >= valid_until:
                 graph = GUIDED_GRAPH if guided else GRAPH
                 files = GUIDED_MODEL_FILES if guided else MODEL_FILES
-                status, reasons = self._status(graph, files)
+                status, reasons, _ = self._status(graph, files)
                 manifest = {
                     "schemaVersion": "1.0",
                     "id": ENGINE_ID,
@@ -217,10 +237,19 @@ class CinemaRegistry:
                 self._cache[guided] = (monotonic() + 8, manifest)
             return manifest
 
-    def native_status(self, profile, mode, camera_profile=None):
+    def native_status(self, profile, mode, camera_profile=None, *, reference_count=None):
+        status, reasons, counts = self.native_mode(profile, mode, camera_profile)
+        if (
+            status == "available" and mode == "reference"
+            and reference_count is not None and reference_count not in counts
+        ):
+            return "incompatible_runtime", ["VIDEO_REFERENCE_COUNT_UNAVAILABLE"]
+        return status, reasons
+
+    def native_mode(self, profile, mode, camera_profile=None):
         from . import quick_video as video
         if profile == video.PROFILE:
-            return self.quick_status()
+            return (*self.quick_status(), ())
         key = (profile, mode, camera_profile)
         with self._lock:
             until, result = self._native_cache.get(key, (0, None))
@@ -230,13 +259,25 @@ class CinemaRegistry:
                     count = 4
                 graph = video.native_graph({"profileId": profile, "clipMode": mode, "cameraProfile": camera_profile,
                                             "referenceAssetIds": [""] * count}, 0, "check")
-                result = self._status(graph, video.files_for(profile, mode))
-                if profile == video.PIKA and result[0] == "available":
+                files = video.files_for(profile, mode)
+                status, reasons, bounds = self._status(graph, files)
+                counts = ()
+                if mode == "reference" and status == "available":
+                    if bounds is not None:
+                        low, high = bounds
+                        if profile == video.CHOREO:
+                            counts = (4,) if low <= 1 <= high else ()
+                        else:
+                            counts = tuple(number for number in (1, 2, 3) if low <= number <= high)
+                    if not counts:
+                        status, reasons = "incompatible_runtime", ["VIDEO_REFERENCE_INPUTS_UNVERIFIED"]
+                if profile == video.PIKA and status == "available":
                     from .cinema_loras import binding
 
-                    required = video.files_for(profile, mode)[-1][1]
+                    required = files[-1][1]
                     if not any(binding(item, required) == "bound" for item in self.loras.list()):
-                        result = ("incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"])
+                        status, reasons, counts = "incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"], ()
+                result = (status, reasons, counts)
                 self._native_cache[key] = (monotonic()+30, result)
             return result
 
@@ -244,23 +285,25 @@ class CinemaRegistry:
         from . import quick_video
         with self._lock:
             if monotonic() >= self._quick_until:
-                self._quick_result = self._status(quick_video.GRAPH, quick_video.FILES)
+                status, reasons, _ = self._status(quick_video.GRAPH, quick_video.FILES)
+                self._quick_result = (status, reasons)
                 self._quick_until = monotonic() + 8
             return self._quick_result
 
-    def _status(self, graph: dict, model_files: tuple) -> tuple[str, list[str]]:
+    def _status(self, graph: dict, model_files: tuple) -> tuple[str, list[str], tuple[int, int] | None]:
         if not self.client:
-            return "disabled", ["VIDEO_RUNTIME_NOT_CONFIGURED"]
+            return "disabled", ["VIDEO_RUNTIME_NOT_CONFIGURED"], None
         if not all(shutil.which(name) for name in ("ffmpeg", "ffprobe")):
-            return "disabled", ["VIDEO_TOOLS_NOT_AVAILABLE"]
+            return "disabled", ["VIDEO_TOOLS_NOT_AVAILABLE"], None
         if monotonic() < self._unreachable_until:
-            return "unknown", ["COMFY_UNREACHABLE"]
+            return "unknown", ["COMFY_UNREACHABLE"], None
         try:
             self.client.runtime()
             nodes = {
                 name: self.client.node(name)
                 for name in {node["class_type"] for node in graph.values()}
             }
+            reference_bounds = None
             for spec in graph.values():
                 name = spec["class_type"]
                 node = nodes[name]
@@ -272,7 +315,9 @@ class CinemaRegistry:
                         inputs.get("required", {}) | inputs.get("optional", {})
                     )
                 ):
-                    return "missing_nodes", [name]
+                    return "missing_nodes", [name], None
+                if name == "MiniMaxH3ReferenceToVideo":
+                    reference_bounds = _reference_bounds(inputs.get("required", {}) | inputs.get("optional", {}))
             missing = []
             for folder, weight, size, node, parameter in model_files:
                 model = self.client.root / "models" / folder / weight
@@ -283,15 +328,15 @@ class CinemaRegistry:
                 ):
                     missing.append(weight)
             if missing:
-                return "missing_model", missing
+                return "missing_model", missing, None
             if (
                 "minimax" not in _options(nodes["CLIPLoader"], "type")
                 or ("lcm" if "ManualSigmas" in nodes else "res_multistep")
                 not in _options(nodes["KSamplerSelect"], "sampler_name")
                 or ("BasicScheduler" in nodes and "simple" not in _options(nodes["BasicScheduler"], "scheduler"))
             ):
-                return "incompatible_runtime", ["COMFY_WORKFLOW_OPTIONS_CHANGED"]
-            return "available", []
+                return "incompatible_runtime", ["COMFY_WORKFLOW_OPTIONS_CHANGED"], None
+            return "available", [], reference_bounds
         except ComfyError as exc:
             if exc.code == "COMFY_UNREACHABLE":
                 self._unreachable_until = monotonic() + 4
@@ -299,9 +344,9 @@ class CinemaRegistry:
                 "incompatible_runtime"
                 if exc.code == "COMFY_RUNTIME_INCOMPATIBLE"
                 else "unknown"
-            ), [exc.code]
+            ), [exc.code], None
         except (OSError, TypeError, AttributeError, ValueError, KeyError):
-            return "unknown", ["VIDEO_REQUIREMENTS_UNVERIFIED"]
+            return "unknown", ["VIDEO_REQUIREMENTS_UNVERIFIED"], None
 
 
 def verify_source(path: Path, expected: str) -> None:

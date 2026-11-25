@@ -46,9 +46,10 @@ DESCRIPTION = {
 
 def manifest(registry, profile=PROFILE):
     engine, name, modes = VARIANTS[profile]
-    checked = [(mode, *registry.native_status(profile, mode)) for mode in modes]
-    mode, status, reasons = next((row for row in checked if row[1] == "available"), checked[0])
-    ids = ["example"] * (4 if profile == CHOREO else 1) if mode == "reference" else []
+    checked = [(mode, *registry.native_mode(profile, mode)) for mode in modes]
+    mode, status, reasons, counts = next((row for row in checked if row[1] == "available"), checked[0])
+    reference_count = (counts[0] if counts else 4 if profile == CHOREO else 1) if mode == "reference" else 0
+    ids = ["example"] * reference_count
     graph = native_graph({"profileId": profile, "clipMode": mode, "referenceAssetIds": ids}, 0, "example")
     files = files_for(profile, mode)
     return {
@@ -70,7 +71,7 @@ def manifest(registry, profile=PROFILE):
             "nativeMaxDurationSeconds": 124 / 24,
             "nativeResolutions": [{"width":w,"height":h} for w,h in dict.fromkeys((t[0],t[1]) for t in TIERS.values())],
             "aspectRatios": ["16:9", "9:16"],
-            "maxReferences": 4 if profile == CHOREO else 3 if "reference" in modes else 0,
+            "maxReferences": max((max(counts, default=0) for _, _, _, counts in checked), default=0),
             "supportsLora": False,
         },
     }
@@ -191,8 +192,10 @@ def choices(registry):
     for profile, (engine, name, modes) in VARIANTS.items():
         states = {}
         for mode in modes:
-            status, reasons = registry.native_status(profile, mode)
+            status, reasons, counts = registry.native_mode(profile, mode)
             states[mode] = {"available":status == "available", "reasons":reasons}
+            if mode == "reference":
+                states[mode]["referenceCounts"] = list(counts)
         camera = {}
         if profile == BASE:
             status, reasons = registry.native_status(BASE, "first", ZOOM)

@@ -187,7 +187,10 @@ class Worker:
         is_quick = job["engine_id"] in quick_video.ENGINE_IDS
         if is_quick:
             recipe = json.loads(job["request_json"])["request"]
-            status = self.cinema_registry.native_status(recipe["profileId"], recipe.get("clipMode", "text"), recipe.get("cameraProfile"))[0]
+            status, _ = self.cinema_registry.native_status(
+                recipe["profileId"], recipe.get("clipMode", "text"), recipe.get("cameraProfile"),
+                reference_count=len(recipe.get("referenceAssetIds", [])),
+            )
         elif cinema:
             status = self.cinema_registry.check(guided=guided(job))["status"]
         elif job["media_type"] == "audio":

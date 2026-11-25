@@ -158,9 +158,15 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const destination = destinationProject || quick.data?.collectionId || ''
   const sources = useWorkspaceResource<Page<ProjectCard>>(direct ? '/v1/projects?limit=100' : null)
   const fixed = shot.mode === 'fixed'
-  const shotReady = catalog.data?.workerReady && (fixed ? guideReady && !!shot.guide : catalog.data.engines.find(e=>e.profileId===shot.profileId)?.modes[shot.mode]?.available)
-    && (!shot.cameraProfile || catalog.data.engines.find(e=>e.profileId===shot.profileId)?.cameraProfiles?.[shot.cameraProfile]?.available)
-    && (shot.profileId === 'h3_choreography_v1' ? shot.refs.length === 4 && !!shot.motion && shot.motion.contact < shot.motion.release : shot.mode === 'reference' ? shot.refs.length >= 1 && shot.refs.length <= 3 : shot.refs.length === emptyAnchors(shot.mode).length)
+  const shotEngine = catalog.data?.engines.find(engine => engine.profileId === shot.profileId)
+  const shotMode = shotEngine?.modes[shot.mode]
+  const countReady = shot.mode === 'reference'
+    ? shotMode?.referenceCounts?.includes(shot.refs.length)
+    : shot.refs.length === emptyAnchors(shot.mode).length
+  const motionReady = shot.profileId !== 'h3_choreography_v1' || !!shot.motion && shot.motion.contact < shot.motion.release
+  const shotReady = catalog.data?.workerReady && (fixed ? guideReady && !!shot.guide : shotMode?.available)
+    && (!shot.cameraProfile || shotEngine?.cameraProfiles?.[shot.cameraProfile]?.available)
+    && countReady && motionReady
     && shot.refs.every(Boolean) && new Set(shot.refs).size === shot.refs.length && !!shot.contentKind
   const refSupport = (engines.find(e => e.id === chosenEngine)?.maxReferences ?? 0) > 0
   const standalone = direct && module !== 'sonus'

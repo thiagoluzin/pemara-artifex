@@ -5,6 +5,8 @@ from pydantic import ValidationError
 
 from app.assistant.contracts import TurnRequest
 from app.generation import quick_video
+from app.generation.cinema_loras import PIKA_HASHES
+from app.generation.cinema_profile import CinemaRegistry, _reference_bounds
 from app.generation.contracts import TextVideoRequest, generation_payload
 from app.persistence.database import Database
 from app.persistence.projects import QUICK_COLLECTION, Projects, ensure_quick_collection
@@ -75,6 +77,41 @@ def test_cinema_accepts_text_without_frames_and_keeps_render_scope():
     )
     assert quick_video.GRAPH["6"]["inputs"]["length"] == 124
     assert all(n["class_type"] != "LoadImage" for n in quick_video.GRAPH.values())
+
+
+def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adapter(monkeypatch):
+    template = {
+        "prefix": "ref_image_", "min": 0, "max": 2,
+        "input": {"required": {"ref_image": ["IMAGE", {}]}},
+    }
+    ports = {"ref_images": ["COMFY_AUTOGROW_V3", {"template": template}]}
+    registry = CinemaRegistry(None)
+    monkeypatch.setattr(registry, "_status", lambda *_: ("available", [], _reference_bounds(ports)))
+    monkeypatch.setattr(registry, "quick_status", lambda: ("available", []))
+    adapter = quick_video.files_for(quick_video.PIKA, "reference")[-1][1]
+    records = [{"filename": adapter, "sha256": PIKA_HASHES[adapter]}]
+    monkeypatch.setattr(registry.loras, "list", lambda: records)
+
+    choices = {item["profileId"]: item for item in quick_video.choices(registry)}
+    assert choices[quick_video.PIKA]["modes"]["reference"]["referenceCounts"] == [1, 2]
+    assert quick_video.manifest(registry, quick_video.PIKA)["capabilities"]["maxReferences"] == 2
+    assert choices[quick_video.CHOREO]["modes"]["reference"]["referenceCounts"] == [4]
+    assert choices[quick_video.BASE]["cameraProfiles"][quick_video.ZOOM]["available"]
+    assert not choices[quick_video.PIKA]["cameraProfiles"]
+    assert registry.native_status(quick_video.OMNI, "reference", reference_count=2) == ("available", [])
+    assert registry.native_status(quick_video.OMNI, "reference", reference_count=3) == (
+        "incompatible_runtime", ["VIDEO_REFERENCE_COUNT_UNAVAILABLE"],
+    )
+
+    registry._native_cache.clear()
+    records[0]["sha256"] = "a" * 64
+    assert registry.native_mode(quick_video.PIKA, "reference") == (
+        "incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"], (),
+    )
+    template["prefix"] = "different_slot_"
+    assert registry.native_mode(quick_video.OMNI, "reference") == (
+        "incompatible_runtime", ["VIDEO_REFERENCE_INPUTS_UNVERIFIED"], (),
+    )
 
 @pytest.mark.parametrize("profile,mode,count", [
     (quick_video.BASE, "first", 1), (quick_video.BASE, "pair", 2),

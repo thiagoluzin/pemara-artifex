@@ -172,6 +172,8 @@ O ativo de saída é um PNG nas dimensões da fonte orientada somadas às margen
 
 `GET /v1/cinema/options` informa disponibilidade e motivos em `engines[].cameraProfiles.center_zoom_125` no H3 Base. A autorização de vídeo admite `cameraProfile: "center_zoom_125"` com `profileId: "h3_base_native_v1"`, `clipMode: "first"` e uma referência do próprio destino. O worker consulta o runtime novamente ao despachar o job. O campo opcional fica fora da impressão digital de pedidos que usam o modo anterior. O recibo inclui `camera.targetScale` e `camera.lastFrameCrop` nas coordenadas da abertura já ajustada à saída. A escala registrada no recibo é a solicitada ao modelo.
 
+No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quantidades aceitas naquele perfil. O ARTIFEX verifica o tipo, o prefixo e os limites das entradas dinâmicas do ComfyUI e aplica o máximo do produto. No perfil Coreografia, a referência do nó principal e as quatro guias da timeline são verificadas no mesmo grafo. A seleção do motor e o despacho do worker usam esse contrato. Quando o runtime confirma o modo, mas a contagem da solicitação ultrapassa suas entradas, a seleção retorna `409 VIDEO_REFERENCE_COUNT_UNAVAILABLE`.
+
 ## Intercâmbio de montagem, elenco e câmera
 
 - `GET /v1/projects/{projectId}/timeline/interchange?revision=N` baixa um OTIOZ com a revisão solicitada, faixas em ordem, lacunas, intervalos de origem com fim exclusivo e uma cópia de cada mídia utilizada. O exportador verifica o SHA-256 ao empacotar. O volume por clipe fica nos metadados ARTIFEX. O MP4 de exibição continua disponível pelo exportador FFmpeg.

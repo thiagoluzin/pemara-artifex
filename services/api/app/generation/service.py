@@ -144,9 +144,15 @@ class GenerationService:
     def _select(self, request: LocalGeneration) -> dict:
         if isinstance(request, TextVideoRequest):
             visual_refs.resolve(Assets(self.database), request.projectId, request.referenceAssetIds)
-            status, _ = self.cinema.native_status(request.profileId, request.clipMode, request.cameraProfile)
+            status, reasons = self.cinema.native_status(
+                request.profileId, request.clipMode, request.cameraProfile,
+                reference_count=len(request.referenceAssetIds),
+            )
+            if "VIDEO_REFERENCE_COUNT_UNAVAILABLE" in reasons:
+                raise WorkspaceError(409, "VIDEO_REFERENCE_COUNT_UNAVAILABLE",
+                                     "Esta quantidade de referências está indisponível no motor selecionado.")
             if status != "available":
-                raise WorkspaceError(409, "VIDEO_ENGINE_UNAVAILABLE", "O FastH3 local está indisponível.")
+                raise WorkspaceError(409, "VIDEO_ENGINE_UNAVAILABLE", "O motor ou modo selecionado está indisponível.")
             return {"profileId": request.profileId, "engineId": quick_video.VARIANTS[request.profileId][0], "selectionReason":"Motor e perfil selecionados no Cinema."}
         if isinstance(request, MusicRequest):
             return self.music.select(request)

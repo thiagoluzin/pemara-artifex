@@ -18,10 +18,14 @@ Hardware medido: RTX 5090, ComfyUI 0.45.0, PyTorch 2.14.0+cu130. H3 Base Draft, 
 - Comparador no Edge com as duas versões carregadas. O link da cena continuou selecionando a cena correta após recarregar. A API e o worker foram reiniciados com fila vazia e as versões permaneceram acessíveis.
 - O PNG usado em C corresponde pixel por pixel ao quadro 123 decodificado de A. O primeiro quadro **gerado** de C já apresenta uma diferença média RGB de aproximadamente 4 níveis em 255 por canal em relação a essa âncora.
 - Montagem de ensaio de A + C pela API de timeline em uma base isolada, com revisão técnica local. A exportação da revisão 2 resultou em H.264, 248 quadros, 24 fps, 10,333 s, 1024 × 576, sem áudio. O SHA-256 da prévia é `37b6cc97687f44200d23222b322808f773359edc2f1a6db2471f32ebb552851b`. A Biblioteca da sessão principal abriu o MP4 e o player confirmou 10,333 s.
-- Na sessão principal, as três versões estão com revisão artística pendente. A tem artefatos circulares e C apresenta mudança de cor no rosto do personagem. A versão B está disponível no comparador. O ensaio comprova transporte da referência e persistência, com limitações visuais na geração.
+- Na primeira execução, as três versões ficaram com revisão artística pendente. A tem artefatos circulares e C apresenta mudança de cor no rosto do personagem. B ficou disponível no comparador. O ensaio comprova transporte da referência e persistência, com limitações visuais na geração.
 
 ## Regressões
 
 `python -m pytest services/api/tests -q`: 96 passaram; o E2E optativo de Sonus foi executado separadamente com `ARTIFEX_RUN_SONUS_UI=1` e passou. No Edge, 14 testes de Home passaram na sessão principal e os dois de workspace passaram com dados isolados. Build e TypeScript aprovados; ESLint retornou dois avisos de Fast Refresh. Os testes da nova API cobrem hash, idempotência, escopo de projeto, quadro inválido, preservação do original e bloqueio de inserção de versão pendente na montagem.
 
-Aprovação humana, qualificação visual dos demais motores e pacote instalável permanecem etapas distintas.
+## Escolha do proprietário em 25/11/2026
+
+O proprietário escolheu `0d1303cd` depois de abrir o comparador autenticado no ARTIFEX web. Foi gravada a aprovação da V2 de **A saudação**, identificador `76024268-d5bf-4702-b8bb-b14491c05b2f`, com o MP4 e o SHA-256 de B acima. A montagem foi criada em 1024 × 576 a 24 fps. O take original entrou no quadro 0 e ocupa 124 quadros.
+
+A correção automática de fundo pelo compositor local criou a revisão 3. Foi restaurada a revisão 2 como revisão atual 4 para conservar o MP4 exato escolhido. A revisão 3 e a mídia derivada seguem no histórico. A interface web e as consultas `GET /v1/projects/{projectId}/cinema` e `GET /v1/projects/{projectId}/timeline` confirmaram a aprovação e o vínculo com o original na revisão 4. [Abrir montagem atual](https://artifex.pemaratech.com.br/#projetos/ad48b66b-7328-417c-821a-035e0edbe4b4/timeline)
