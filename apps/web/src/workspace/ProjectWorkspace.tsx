@@ -7,6 +7,7 @@ import type { OutlineValues } from './OutlineColumn'
 import { ProjectFields } from './ProjectsView'
 import { ProjectGenerations } from './GenerationJobs'
 import { CinemaBoard } from './CinemaBoard'
+import { CameraStage } from './CameraStage'
 import { TimelinePanel } from './TimelinePanel'
 import { CodexDrafts } from './CodexDrafts'
 import { PROJECT_KINDS, PROJECT_STORAGE_RESULT, SHORT_DATE } from './types'
@@ -27,6 +28,7 @@ function changeDescription(entry: HistoryEntry) {
   const values = []
   if (typeof current === 'string') values.push(typeof prior === 'string' && prior !== current ? `${prior} → ${current}` : current)
   if (before && before.archivedAt !== after?.archivedAt) values.push(after?.archivedAt ? 'Arquivado' : 'Restaurado')
+  if (after?.cameraPlan && JSON.stringify(before?.cameraPlan) !== JSON.stringify(after.cameraPlan)) values.push('Plano de câmera 3D')
   if (positions?.length) values.push('Ordem alterada')
   return values.join(' · ')
 }
@@ -178,6 +180,8 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
               empty={scene ? 'Nenhum take nesta cena.' : 'Selecione uma cena para abrir os takes.'} select={(item) => setTake(item?.id)}
               save={(values, item) => saveItem('takes', values, item)} patch={(item, data) => { void write(`${url}/takes/${item.id}`, 'PATCH', data) }} />
           </div>
+          {scene && <CameraStage key={scene.id} saved={scene.cameraPlan} aspectRatio={project.aspectRatio} disabled={!canEditTakes || changing}
+            onSave={async (cameraPlan) => !!await write(`${url}/scenes/${scene.id}`, 'PATCH', { cameraPlan })} />}
           {scene && <section className="workspace-panel"><h2>Produção de {scene.title}</h2><a href={'#projetos/' + projectId + '/cena/' + scene.id}>Link desta cena</a>
             <CinemaBoard key={scene.id + (take?.id ?? '')} detail={detail} sceneId={scene.id} initialTake={take?.id}
               onChange={() => { resource.reload(); onChange() }} /></section>}

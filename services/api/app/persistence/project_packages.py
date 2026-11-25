@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 from zipfile import BadZipFile, ZipFile
 
+from app.workspace.contracts import CameraPlan
 from app.workspace.errors import WorkspaceError
 from app.workspace.files import DataFiles
 from app.workspace.media import MEDIA_BY_MIME, verify_media_signature
@@ -264,6 +265,14 @@ def _catalog(path: Path) -> tuple[str, str, int, dict]:
         or records["projects"][0]["id"] != project_id
     ):
         raise invalid_package()
+    for scene in records["scenes"]:
+        if not isinstance(scene, dict):
+            raise invalid_package()
+        plan = scene.setdefault("camera_plan_json", None)
+        if plan is not None:
+            if not isinstance(plan, str):
+                raise invalid_package()
+            CameraPlan.model_validate_json(plan)
     return project_id, archive_id, revision, records
 
 

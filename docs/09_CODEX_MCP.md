@@ -35,7 +35,7 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 |---|---|---|
 | `artifex_list_projects` | leitura | Retorna somente o projeto selecionado na autorização do turno |
 | `artifex_get_project` | leitura | Síntese de contexto do projeto |
-| `artifex_list_scenes` | leitura | Cena/take/estado/versões |
+| `artifex_list_scenes` | leitura | Cenas, takes e versões. A consulta com `sceneId` inclui o plano de câmera salvo. |
 | `artifex_get_assets` | leitura | IDs, tipos e hashes das referências autorizadas ou da mídia do clipe selecionado |
 | `artifex_list_engines` | leitura | Capacidades prontas e indisponibilidades |
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |

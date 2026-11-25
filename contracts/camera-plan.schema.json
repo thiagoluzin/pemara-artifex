@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artifex.local/schemas/camera-plan-1.0.json",
+  "title": "ARTIFEX Camera Plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "opening", "closing"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "opening": { "$ref": "#/$defs/pose" },
+    "closing": { "$ref": "#/$defs/pose" }
+  },
+  "$defs": {
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["azimuthDeg", "elevationDeg", "distanceM", "lensMm", "targetHeightM"],
+      "properties": {
+        "azimuthDeg": { "type": "number", "minimum": -180, "maximum": 180 },
+        "elevationDeg": { "type": "number", "minimum": -20, "maximum": 70 },
+        "distanceM": { "type": "number", "minimum": 2, "maximum": 25 },
+        "lensMm": { "type": "number", "minimum": 18, "maximum": 85 },
+        "targetHeightM": { "type": "number", "minimum": 0.5, "maximum": 2 }
+      }
+    }
+  }
+}

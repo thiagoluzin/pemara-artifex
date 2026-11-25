@@ -94,9 +94,28 @@ class ChildPatch(Patch):
     archived: Annotated[bool, Field(strict=True)] | None = None
 
 
+class CameraPose(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+    azimuthDeg: Annotated[float, Field(ge=-180, le=180)]
+    elevationDeg: Annotated[float, Field(ge=-20, le=70)]
+    distanceM: Annotated[float, Field(ge=2, le=25)]
+    lensMm: Annotated[float, Field(ge=18, le=85)]
+    targetHeightM: Annotated[float, Field(ge=0.5, le=2)]
+
+
+class CameraPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schemaVersion: Literal["1.0"]
+    opening: CameraPose
+    closing: CameraPose
+
+
 class ScenePatch(ChildPatch):
     direction: Description | None = None
     durationSeconds: Duration | None = None
+    cameraPlan: CameraPlan | None = None
 
 
 class TakePatch(ChildPatch):
@@ -140,6 +159,7 @@ class Scene(BaseModel):
     durationSeconds: float
     createdAt: str
     archivedAt: str | None
+    cameraPlan: CameraPlan | None = None
 
 
 class Take(BaseModel):

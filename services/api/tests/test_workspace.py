@@ -10,12 +10,13 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from app.assistant.project_tools import ProjectScope, ProjectTools, SceneListInput
 from app.config import settings
 from app.main import create_app
 from app.persistence.database import APPLICATION_ID, MIGRATIONS, Database, _apply_sql
@@ -185,6 +186,66 @@ def test_migrations_and_optimistic_outline_with_history(workspace):
         ).fetchall() == [(version,) for version in range(1, len(MIGRATIONS) + 1)]
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_camera_plan_is_validated_versioned_and_preserved(workspace):
+    client, root = workspace
+    project = create_project(client)
+    path = f"/v1/projects/{project['id']}"
+    scene = change(client, "POST", path + "/scenes", 1, title="Embarque")
+    scene_path = f"{path}/scenes/{scene['entityId']}"
+    pose = {
+        "azimuthDeg": -170,
+        "elevationDeg": 8,
+        "distanceM": 6,
+        "lensMm": 35,
+        "targetHeightM": 1.15,
+    }
+    plan = {
+        "schemaVersion": "1.0",
+        "opening": pose,
+        "closing": pose | {"azimuthDeg": 170, "lensMm": 50},
+    }
+    assert client.get(path).json()["scenes"][0]["cameraPlan"] is None
+    for invalid in (
+        plan | {"schemaVersion": "2.0"},
+        plan | {"opening": pose | {"distanceM": 1}},
+        plan | {"opening": pose | {"lensMm": "35"}},
+        plan | {"closing": pose | {"extra": True}},
+    ):
+        response = client.patch(
+            scene_path, json=new_request(expectedRevision=2, cameraPlan=invalid)
+        )
+        assert response.status_code == 422, response.text
+    write = new_request(expectedRevision=2, cameraPlan=plan)
+    saved = client.patch(scene_path, json=write)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["projectRevision"] == 3
+    assert client.patch(scene_path, json=write).json() == saved.json()
+    concurrent = client.patch(
+        scene_path, json=new_request(expectedRevision=2, cameraPlan=plan)
+    )
+    assert concurrent.status_code == 409
+    history = client.get(path + "/history").json()["items"][0]
+    assert history["changes"]["before"]["cameraPlan"] is None
+    assert history["changes"]["after"]["cameraPlan"] == plan
+    tools = ProjectTools(Database(root))
+    authorization = uuid4()
+    tools.activate(ProjectScope(authorization, UUID(project["id"]), None, None, None))
+    scoped = SceneListInput(authorizationId=authorization, sceneId=scene["entityId"])
+    assert tools.tool("artifex_list_scenes", scoped)["scene"]["cameraPlan"] == plan
+    with pytest.raises(WorkspaceError, match="PROJECT_SCOPE_REQUIRED"):
+        tools.tool(
+            "artifex_list_scenes",
+            SceneListInput(authorizationId=uuid4(), sceneId=scene["entityId"]),
+        )
+    change(client, "PATCH", scene_path, 3, direction="Entrar pelo convés")
+    change(client, "PATCH", scene_path, 4, archived=True)
+    read_only = client.patch(
+        scene_path, json=new_request(expectedRevision=5, cameraPlan=plan)
+    )
+    assert read_only.status_code == 409
+    assert client.get(path).json()["scenes"][0]["cameraPlan"] == plan
 
 
 def test_cross_project_ids_validation_and_origin(workspace):

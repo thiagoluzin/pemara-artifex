@@ -35,8 +35,8 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário 
 
 ## Depois do MVP (não bloquear a primeira versão)
 
-- Camera stage 3D, motion transfer sofisticado, reconstrução 3D, retake por máscara temporal, treinamentos de LoRA, cloud, múltiplos usuários, colaboração em rede, HDR, masterização complexa, escalonamento multi-GPU.
-- Primeiro inserir contratos/interfaces para estas possibilidades, não seus implementations.
+- Planejamento de câmera 3D por cena com prévia de enquadramento, entregue na [Fase 11](../evidence/fase_11.md). A aplicação de uma trajetória física à geração depende da qualificação do motor.
+- Motion transfer sofisticado, reconstrução 3D, retake por máscara temporal, treinamentos de LoRA, cloud, múltiplos usuários, colaboração em rede, HDR, masterização complexa e escalonamento multi-GPU. Começar pelos contratos e interfaces dessas capacidades.
 
 ## Fora de escopo expresso na Fase 00
 

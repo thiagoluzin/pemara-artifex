@@ -34,7 +34,26 @@ export interface OutlineItem {
 }
 
 export interface Episode extends OutlineItem { number: number }
-export interface Scene extends OutlineItem { episodeId: string | null; direction: string; durationSeconds: number }
+export interface CameraPose {
+  azimuthDeg: number
+  elevationDeg: number
+  distanceM: number
+  lensMm: number
+  targetHeightM: number
+}
+
+export interface CameraPlan {
+  schemaVersion: '1.0'
+  opening: CameraPose
+  closing: CameraPose
+}
+
+export interface Scene extends OutlineItem {
+  episodeId: string | null
+  direction: string
+  durationSeconds: number
+  cameraPlan?: CameraPlan | null
+}
 export interface Take extends OutlineItem { sceneId: string; direction: string; revision: number }
 
 export interface ProjectDetail {

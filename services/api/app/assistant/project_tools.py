@@ -65,7 +65,7 @@ PROJECT_TOOLS = {
     ),
     "artifex_list_scenes": (
         SceneListInput,
-        "Lista cenas do projeto. Com sceneId, lista os takes da cena e suas versões mais recentes. Use nextOffset para continuar.",
+        "Lista cenas do projeto. Com sceneId, consulta o plano de câmera e lista os takes e suas versões mais recentes. Use nextOffset para continuar.",
     ),
     "artifex_get_assets": (
         AuthorizationInput,
@@ -240,7 +240,7 @@ _PAGE = 25
 
 def _scene(conn, project_id: str, scene_id: str):
     row = conn.execute(
-        f"SELECT s.id,s.title FROM scenes s WHERE s.id=? AND {_ACTIVE_SCENE}",
+        f"SELECT s.id,s.title,s.camera_plan_json FROM scenes s WHERE s.id=? AND {_ACTIVE_SCENE}",
         (scene_id, project_id),
     ).fetchone()
     if row is None:
@@ -280,8 +280,12 @@ def _scenes(conn, project_id: str, payload: SceneListInput) -> dict:
             items.append(
                 dict(row) | {"versions": [dict(version) for version in versions]}
             )
+        plan = scene["camera_plan_json"]
         return {
-            "scene": dict(scene),
+            "scene": {
+                "id": scene["id"], "title": scene["title"],
+                "cameraPlan": json.loads(plan) if plan is not None else None,
+            },
             "items": items,
             "nextOffset": _next_offset(payload, rows),
         }

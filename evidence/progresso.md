@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**25/11/2026. Segunda implantação, Fase 11.** A estrutura da cena ganhou **Câmera 3D**, com abertura, encerramento, prévia ao longo do plano e salvamento no histórico. Os planos entram no ZIP portátil e podem ser consultados pelo Codex no projeto autorizado. [Evidências da Fase 11](fase_11.md)
+
 **25/11/2026. Fechamento da primeira implantação.** Modelos e Cinema mostram origem e termos dos modelos e LoRAs. As evidências registram o que tem licença publicada e o que precisa de confirmação do titular. Os SBOMs e os testes de restauração foram atualizados. [Evidências da Fase 10](fase_10.md)
 
 **25/11/2026. Fase 09 do Cinema.** O seletor, a API e a fila usam as entradas de referência confirmadas pelo ComfyUI. O H3 Base mantém o zoom guiado e os adaptadores Pika vinculados exibem a identificação do SHA-256 conferido. [Evidências da fase](fase_09.md)

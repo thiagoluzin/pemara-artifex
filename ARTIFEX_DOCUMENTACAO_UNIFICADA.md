@@ -155,8 +155,8 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário 
 
 ## Depois do MVP (não bloquear a primeira versão)
 
-- Camera stage 3D, motion transfer sofisticado, reconstrução 3D, retake por máscara temporal, treinamentos de LoRA, cloud, múltiplos usuários, colaboração em rede, HDR, masterização complexa, escalonamento multi-GPU.
-- Primeiro inserir contratos/interfaces para estas possibilidades, não seus implementations.
+- Planejamento de câmera 3D por cena com prévia de enquadramento, entregue na [Fase 11](evidence/fase_11.md). A aplicação de uma trajetória física à geração depende da qualificação do motor.
+- Motion transfer sofisticado, reconstrução 3D, retake por máscara temporal, treinamentos de LoRA, cloud, múltiplos usuários, colaboração em rede, HDR, masterização complexa e escalonamento multi-GPU. Começar pelos contratos e interfaces dessas capacidades.
 
 ## Fora de escopo expresso na Fase 00
 
@@ -394,6 +394,8 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 ## Projetos e biblioteca na Fase 02
 
 O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
+
+Em `PATCH /v1/projects/{id}/scenes/{sceneId}`, `cameraPlan` salva a abertura e o encerramento do plano em uma revisão da cena. Cada posição define o ângulo horizontal, a elevação, a distância, a lente e a altura do ponto de mira. O detalhe do projeto devolve o plano junto da cena, com valor nulo em cenas sem plano. Os ZIPs anteriores continuam restauráveis. [Contrato de câmera](contracts/camera-plan.schema.json)
 
 Em `PATCH /v1/projects/{id}`, `archived: true` grava e verifica o pacote do projeto antes de remover os arquivos ativos. `archived: false` valida o pacote e restaura os arquivos. `archivedOnDisk` sinaliza que o projeto está no G:. `storageOperation` indica uma operação iniciada que ainda pode ser concluída. A exclusão exige o nome exato e retorna `{ "projectId": "…", "deleted": true }`. Gerações e exportações em andamento bloqueiam as operações de armazenamento com `PROJECT_WORK_ACTIVE`.
 
@@ -893,7 +895,7 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 |---|---|---|
 | `artifex_list_projects` | leitura | Retorna somente o projeto selecionado na autorização do turno |
 | `artifex_get_project` | leitura | Síntese de contexto do projeto |
-| `artifex_list_scenes` | leitura | Cena/take/estado/versões |
+| `artifex_list_scenes` | leitura | Cenas, takes e versões. A consulta com `sceneId` inclui o plano de câmera salvo. |
 | `artifex_get_assets` | leitura | IDs, tipos e hashes das referências autorizadas ou da mídia do clipe selecionado |
 | `artifex_list_engines` | leitura | Capacidades prontas e indisponibilidades |
 | `artifex_list_profiles` | leitura | Estilos, qualidade, LoRAs elegíveis |
@@ -1218,6 +1220,8 @@ Qualificar por motor os perfis físicos de câmera, referências múltiplas e Lo
 A [Fase 09](evidence/fase_09.md) entregou a conferência de entradas dinâmicas de referência no seletor, na API e no worker. Ela aprofunda a verificação do zoom guiado e dos adaptadores Pika por modo e registra quais combinações têm vídeo comprovado.
 
 A [Fase 10](evidence/fase_10.md) fecha a primeira implantação técnica. O catálogo expõe a origem e os termos dos motores e LoRAs, com status para evidências pendentes. Os SBOMs e as verificações de restauro completam os itens A-008 e A-018 no escopo de engenharia.
+
+A [Fase 11](evidence/fase_11.md) inicia a segunda implantação com **Câmera 3D** na estrutura da cena. O criador salva os enquadramentos de abertura e encerramento e percorre a trajetória em um cenário de referência. O uso de trajetórias físicas na geração será qualificado por motor.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

@@ -1,0 +1,65 @@
+.camera-stage > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.camera-stage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.camera-stage-preview, .camera-stage-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.camera-stage-preview canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 460px;
+  width: auto;
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid #36506b;
+  border-radius: 8px;
+  background: #101b2c;
+}
+
+.camera-stage-settings fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.camera-stage-settings .btn-primary {
+  justify-self: start;
+}
+
+.camera-stage-control {
+  display: grid;
+  gap: 4px;
+}
+
+.camera-stage-control > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.camera-stage-control input {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: #ff6a00;
+}
+
+@media (max-width: 760px) {
+  .camera-stage-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

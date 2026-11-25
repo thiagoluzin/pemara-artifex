@@ -67,6 +67,8 @@ Host loopback; nunca expor por `0.0.0.0`. Comunicação do app com origem aprova
 
 O OpenAPI descreve os campos e as respostas. As escritas de projeto exigem `requestId` UUID v4. Alterações no projeto ou na sua estrutura também exigem `expectedRevision`. Em conflito, a API retorna 409 e informa a revisão atual. Repetir o mesmo identificador e conteúdo recupera o recibo persistido. `position` usa índice iniciado em zero dentro dos irmãos. Cenas podem ter `episodeId` nulo para cenas avulsas.
 
+Em `PATCH /v1/projects/{id}/scenes/{sceneId}`, `cameraPlan` salva a abertura e o encerramento do plano em uma revisão da cena. Cada posição define o ângulo horizontal, a elevação, a distância, a lente e a altura do ponto de mira. O detalhe do projeto devolve o plano junto da cena, com valor nulo em cenas sem plano. Os ZIPs anteriores continuam restauráveis. [Contrato de câmera](../contracts/camera-plan.schema.json)
+
 Em `PATCH /v1/projects/{id}`, `archived: true` grava e verifica o pacote do projeto antes de remover os arquivos ativos. `archived: false` valida o pacote e restaura os arquivos. `archivedOnDisk` sinaliza que o projeto está no G:. `storageOperation` indica uma operação iniciada que ainda pode ser concluída. A exclusão exige o nome exato e retorna `{ "projectId": "…", "deleted": true }`. Gerações e exportações em andamento bloqueiam as operações de armazenamento com `PROJECT_WORK_ACTIVE`.
 
 Listas de projetos e mídia usam `limit` e `cursor`. O histórico usa `beforeRevision`. O detalhe do projeto contém `project`, `episodes`, `scenes` e `takes`. A biblioteca entrega [metadados públicos do asset](../contracts/asset.schema.json), incluindo `previewUrl` e `thumbnailUrl` quando disponíveis.

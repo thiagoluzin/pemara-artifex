@@ -12,6 +12,7 @@ from app.workspace.contracts import (
     ProjectCreate,
     ProjectPatch,
     SceneCreate,
+    ScenePatch,
     TakeCreate,
     VersionedMutation,
 )
@@ -74,6 +75,14 @@ def project_view(row: sqlite3.Row) -> dict:
         "archivedOnDisk": row["archive_id"] is not None and row["archived_at"] is not None,
         "storageOperation": (row["storage_phase"] or "").partition("_")[0] or None,
     }
+
+
+def child_view(table: ChildTable, row: sqlite3.Row) -> dict:
+    view = row_dict(row, CHILD_FIELDS[table])
+    if table == "scenes":
+        plan = row["camera_plan_json"]
+        view["cameraPlan"] = json.loads(plan) if plan is not None else None
+    return view
 
 
 QUICK_COLLECTION = "85fd6632-ee44-44d0-870f-f108521de184"
@@ -262,16 +271,18 @@ class Projects:
             if payload.archived is not False:
                 require_active(current)
             fields = CHILD_FIELDS[table]
-            changes = {"before": row_dict(current, fields)}
+            changes = {"before": child_view(table, current)}
             updates = _changes(payload, fields, current, now)
+            if isinstance(payload, ScenePatch) and payload.cameraPlan is not None:
+                updates["camera_plan_json"] = payload.cameraPlan.model_dump_json()
             if payload.position is not None:
                 updates.pop("position")
                 changes["positions"] = _reorder(conn, table, current, payload.position)
             if table == "takes":
                 updates["revision"] = current["revision"] + 1
             _update(conn, table, identifier, updates)
-            changes["after"] = row_dict(
-                _require_child(conn, project_id, table, identifier), fields
+            changes["after"] = child_view(
+                table, _require_child(conn, project_id, table, identifier)
             )
             return revise_project(
                 conn, project, f"{table[:-1]}.updated", identifier, changes, now
@@ -311,7 +322,7 @@ def project_detail(conn: sqlite3.Connection, project: sqlite3.Row) -> dict:
     }
     return {"project": project_view(project)} | {
         table: [
-            row_dict(row, CHILD_FIELDS[table])
+            child_view(table, row)
             for row in conn.execute(query, (project_id,))
         ]
         for table, query in queries.items()
@@ -367,7 +378,7 @@ def _changes(
     now: str,
 ) -> dict:
     changes = payload.model_dump(
-        exclude={"requestId", "expectedRevision", "archived"}, exclude_none=True
+        exclude={"requestId", "expectedRevision", "archived", "cameraPlan"}, exclude_none=True
     )
     updates = {columns[name]: value for name, value in changes.items()}
     if payload.archived is not None:
@@ -453,7 +464,7 @@ def _add_child(
         project,
         f"{table[:-1]}.created",
         identifier,
-        {"after": row_dict(row, CHILD_FIELDS[table])},
+        {"after": child_view(table, row)},
         now,
     )
 

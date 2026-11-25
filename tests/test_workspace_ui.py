@@ -41,6 +41,42 @@ def _no_overflow(page):
     )].every(element => element.scrollWidth <= element.clientWidth + 1)""")
 
 
+def test_camera_plan_preview_save_and_reopen():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos")
+        page.get_by_role("button", name="Novo projeto", exact=True).press("Enter")
+        page.get_by_label("Nome do projeto", exact=True).fill("Estudo de enquadramento")
+        page.get_by_role("button", name="Criar projeto", exact=True).press("Enter")
+        _add(page.get_by_role("region", name="Cenas", exact=True), "cena", "Convés")
+
+        stage = page.locator(".camera-stage")
+        stage.locator("summary").press("Enter")
+        canvas = stage.get_by_role("img", name="Prévia de enquadramento 3D")
+        expect(canvas).to_be_visible()
+        opening = canvas.evaluate("(canvas) => canvas.toDataURL()")
+        stage.get_by_role("slider", name="Posição no plano").press("End")
+        expect(stage.get_by_role("slider", name="Posição no plano")).to_have_value("100")
+        assert canvas.evaluate("(canvas) => canvas.toDataURL()") != opening
+
+        stage.get_by_role("button", name="Encerramento", exact=True).press("Enter")
+        lens = stage.get_by_role("slider", name="Distância focal", exact=True)
+        lens.press("ArrowRight")
+        expect(lens).to_have_value("51")
+        stage.get_by_role("button", name="Salvar plano de câmera").press("Enter")
+        expect(stage.get_by_role("status")).to_have_text("Plano salvo na cena")
+        page.get_by_role("link", name="Link desta cena", exact=True).press("Enter")
+        page.reload()
+        stage.locator("summary").press("Enter")
+        stage.get_by_role("button", name="Encerramento", exact=True).press("Enter")
+        expect(lens).to_have_value("51")
+        expect(stage.get_by_role("button", name="Salvar plano de câmera")).to_be_disabled()
+        page.set_viewport_size({"width": 390, "height": 844})
+        _no_overflow(page)
+        browser.close()
+
+
 def test_project_outline_import_history_backup_and_reload():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
