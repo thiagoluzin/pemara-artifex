@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**25/11/2026. Fase 12.** **Abrir plano no Cinema** leva o plano salvo da Câmera 3D ao formulário de vídeo. A abertura e o encerramento acompanham o pedido ao Codex como direção textual, com prévia dos valores e escolha do movimento no formulário. A atualização está no domínio do ARTIFEX. [Evidências da Fase 12](fase_12.md)
+
 **25/11/2026. Segunda implantação, Fase 11.** A estrutura da cena ganhou **Câmera 3D**, com abertura, encerramento, prévia ao longo do plano e salvamento no histórico. Os planos entram no ZIP portátil e podem ser consultados pelo Codex no projeto autorizado. [Evidências da Fase 11](fase_11.md)
 
 **25/11/2026. Fechamento da primeira implantação.** Modelos e Cinema mostram origem e termos dos modelos e LoRAs. As evidências registram o que tem licença publicada e o que precisa de confirmação do titular. Os SBOMs e os testes de restauração foram atualizados. [Evidências da Fase 10](fase_10.md)

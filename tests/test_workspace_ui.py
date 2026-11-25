@@ -48,6 +48,7 @@ def test_camera_plan_preview_save_and_reopen():
         page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos")
         page.get_by_role("button", name="Novo projeto", exact=True).press("Enter")
         page.get_by_label("Nome do projeto", exact=True).fill("Estudo de enquadramento")
+        page.locator('select[name="aspectRatio"]').select_option("9:16")
         page.get_by_role("button", name="Criar projeto", exact=True).press("Enter")
         _add(page.get_by_role("region", name="Cenas", exact=True), "cena", "Convés")
 
@@ -55,6 +56,8 @@ def test_camera_plan_preview_save_and_reopen():
         stage.locator("summary").press("Enter")
         canvas = stage.get_by_role("img", name="Prévia de enquadramento 3D")
         expect(canvas).to_be_visible()
+        open_plan = stage.get_by_role("link", name="Abrir plano no Cinema")
+        expect(open_plan).to_have_count(0)
         opening = canvas.evaluate("(canvas) => canvas.toDataURL()")
         stage.get_by_role("slider", name="Posição no plano").press("End")
         expect(stage.get_by_role("slider", name="Posição no plano")).to_have_value("100")
@@ -74,6 +77,47 @@ def test_camera_plan_preview_save_and_reopen():
         expect(stage.get_by_role("button", name="Salvar plano de câmera")).to_be_disabled()
         page.set_viewport_size({"width": 390, "height": 844})
         _no_overflow(page)
+
+        project_id = page.url.split("/")[-3]
+        page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+            "workerReady": True,
+            "engines": [{
+                "profileId": "h3_base_native_v1", "engineId": "h3_base_native", "name": "MiniMax H3 Base",
+                "fixedSteps": None, "modes": {"text": {"available": True, "reasons": []}},
+            }],
+            "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
+        }))
+        page.route("**/v1/codex/turns", lambda route: route.fulfill(status=409, json={
+            "error": {"code": "GENERATION_UNAVAILABLE", "message": "Execução isolada de teste."},
+        }))
+        open_plan.press("Enter")
+        camera = page.get_by_role("combobox", name="Direção textual de câmera")
+        saved = camera.get_by_role("option", name="Plano salvo na cena")
+        expect(camera).to_have_value(re.compile(r"Abertura.*lente 35 mm.*Encerramento.*lente 51 mm"))
+        expect(page.get_by_text("O plano acompanha o pedido como texto.", exact=False)).to_be_visible()
+        expect(page.get_by_role("textbox", name="O que você quer pedir ao Codex?")).to_have_value("Convés")
+        destination = page.get_by_role("combobox", name="Salvar em")
+        expect(destination).to_have_value(project_id)
+        expect(page.get_by_role("combobox", name="Orientação do vídeo")).to_have_value("portrait")
+        direction = saved.get_attribute("value")
+        camera.select_option("")
+        camera.select_option(label="Plano salvo na cena")
+        destination.select_option("")
+        expect(saved).to_have_count(0)
+        expect(camera).to_have_value("")
+        destination.select_option(project_id)
+        expect(camera).to_have_value(direction)
+        page.get_by_role("combobox", name="Tipo de produção", exact=True).select_option("animation")
+        with page.expect_request("**/v1/codex/turns") as sent:
+            page.get_by_role("button", name="Gerar vídeo", exact=True).press("Enter")
+        request = sent.value.post_data_json
+        assert request["prompt"] == f"Convés\n{direction}"
+        assert request["videoGeneration"]["projectId"] == project_id
+        assert request["videoGeneration"]["orientation"] == "portrait"
+        assert request["videoGeneration"]["contentKind"] == "animation"
+        _no_overflow(page)
+        page.get_by_role("link", name="Voltar à cena").press("Enter")
+        expect(stage).to_be_visible()
         browser.close()
 
 

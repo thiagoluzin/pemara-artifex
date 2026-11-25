@@ -181,6 +181,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
               save={(values, item) => saveItem('takes', values, item)} patch={(item, data) => { void write(`${url}/takes/${item.id}`, 'PATCH', data) }} />
           </div>
           {scene && <CameraStage key={scene.id} saved={scene.cameraPlan} aspectRatio={project.aspectRatio} disabled={!canEditTakes || changing}
+            cinemaHref={canEditTakes ? `#cinema/${projectId}/cena/${scene.id}` : undefined}
             onSave={async (cameraPlan) => !!await write(`${url}/scenes/${scene.id}`, 'PATCH', { cameraPlan })} />}
           {scene && <section className="workspace-panel"><h2>Produção de {scene.title}</h2><a href={'#projetos/' + projectId + '/cena/' + scene.id}>Link desta cena</a>
             <CinemaBoard key={scene.id + (take?.id ?? '')} detail={detail} sceneId={scene.id} initialTake={take?.id}

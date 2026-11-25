@@ -1,8 +1,11 @@
 import landscape from '../assets/demo/atlas-boreal.webp'
 
-export function CameraDirection({ reference, value, onChange, guidedZoom }: { reference?: string; value: string; onChange: (value: string) => void; guidedZoom: boolean }) {
+export function CameraDirection({ reference, value, onChange, guidedZoom, savedDirection }: {
+  reference?: string; value: string; onChange: (value: string) => void; guidedZoom: boolean; savedDirection?: string
+}) {
   const choices = [
     { name: 'Livre', prompt: '', motion: '' },
+    ...(savedDirection ? [{ name: 'Plano salvo na cena', prompt: savedDirection, motion: '' }] : []),
     { name: 'Câmera fixa', prompt: 'Câmera fixa em tripé, com o mesmo enquadramento durante o take.', motion: 'locked' },
     { name: 'Aproximação lenta', prompt: 'A câmera se aproxima lentamente do sujeito em uma trajetória contínua.', motion: 'push' },
     { name: 'Deslocamento lateral', prompt: 'A câmera se desloca lentamente para a direita, paralela ao sujeito.', motion: 'lateral' },
@@ -19,7 +22,7 @@ export function CameraDirection({ reference, value, onChange, guidedZoom }: { re
     <label className="field">Direção textual de câmera<select aria-label="Direção textual de câmera" value={value} onChange={e => onChange(e.target.value)}>
       {choices.map(choice => <option key={choice.name} value={choice.prompt}>{choice.name}</option>)}
     </select></label>
-    <p className="panel-note">{guidedZoom ? 'Este modo também oferece zoom central testado em Enquadramento final.' : 'Neste modo, os movimentos do catálogo são instruções de texto para o motor.'}</p>
+    <p className="panel-note">{value && value === savedDirection ? 'O plano acompanha o pedido como texto. O enquadramento final depende do motor.' : guidedZoom ? 'Este modo também oferece zoom central testado em Enquadramento final.' : 'Neste modo, os movimentos do catálogo são instruções de texto para o motor.'}</p>
     {value && !current.motion && <p className="panel-note">{value}</p>}
     {value && current.motion && <figure className="camera-example"><div><img className={'camera-' + current.motion}
       src={reference ? '/v1/assets/' + reference + '/thumbnail' : landscape} alt="" /></div>

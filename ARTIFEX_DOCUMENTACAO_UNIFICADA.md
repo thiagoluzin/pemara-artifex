@@ -733,6 +733,8 @@ Uma correção verificada entra automaticamente em uma nova revisão recuperáve
 
 ## Direção de câmera e estilo
 
+Em **Estrutura → Câmera 3D**, salve os enquadramentos e clique em **Abrir plano no Cinema**. O Cinema preenche o projeto, o pedido com a direção da cena e a orientação inicial. Em **Direção textual de câmera**, o plano salvo vem selecionado e você pode conferir os valores de abertura e encerramento que acompanharão o pedido ao Codex. Escolha **Livre** para retirar a direção ou outro movimento do catálogo. O plano fica disponível quando o destino é o projeto de origem e o modo usa direção textual.
+
 No Cinema, selecione **MiniMax H3 Base → Animar uma âncora → Enquadramento final → Zoom central de 1,25×**. As duas prévias mostram a abertura e o recorte solicitado para o encerramento. O worker adapta a imagem ao quadro de saída com `ImageScale`, calcula um recorte central com `ImageCropV2` e liga as duas imagens às entradas `first_frame` e `last_frame` do H3. O modelo gera a transição. Este perfil controla o enquadramento pelas extremidades. Trajetórias 3D, paralaxe e distância focal em milímetros continuam fora do escopo qualificado. [Teste de geração e medição](evidence/cinema_zoom_central.md)
 
 Modelo sem API de câmera 3D controlável? Exibir “Direção textual de câmera” em vez de simular controle mecânico. Quando um node de depth/pose/3D existe e está qualificado, habilitar botão “Controle estrutural”. Assuntos repetidos e física são hipóteses generativas, não garantias do modelo.
@@ -1222,6 +1224,8 @@ A [Fase 09](evidence/fase_09.md) entregou a conferência de entradas dinâmicas 
 A [Fase 10](evidence/fase_10.md) fecha a primeira implantação técnica. O catálogo expõe a origem e os termos dos motores e LoRAs, com status para evidências pendentes. Os SBOMs e as verificações de restauro completam os itens A-008 e A-018 no escopo de engenharia.
 
 A [Fase 11](evidence/fase_11.md) inicia a segunda implantação com **Câmera 3D** na estrutura da cena. O criador salva os enquadramentos de abertura e encerramento e percorre a trajetória em um cenário de referência. O uso de trajetórias físicas na geração será qualificado por motor.
+
+A [Fase 12](evidence/fase_12.md) leva o plano da cena ao Cinema como direção textual. Antes de gerar, o criador pode conferir os dois enquadramentos e escolher a direção que acompanha o pedido ao Codex.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

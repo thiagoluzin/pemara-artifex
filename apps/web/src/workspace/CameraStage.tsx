@@ -22,10 +22,11 @@ function planKey(plan: CameraPlan | null | undefined) {
   return plan ? [plan.schemaVersion, ...CONTROLS.flatMap(({ field }) => [plan.opening[field], plan.closing[field]])].join('/') : ''
 }
 
-export function CameraStage({ saved, aspectRatio, disabled, onSave }: {
+export function CameraStage({ saved, aspectRatio, disabled, cinemaHref, onSave }: {
   saved: CameraPlan | null | undefined
   aspectRatio: string
   disabled: boolean
+  cinemaHref?: string
   onSave: (plan: CameraPlan) => Promise<boolean>
 }) {
   const [pose, setPose] = useState<'opening' | 'closing'>('opening')
@@ -97,6 +98,7 @@ export function CameraStage({ saved, aspectRatio, disabled, onSave }: {
           </div>}
           <button type="button" className="btn-primary" disabled={disabled || changedRemotely || (!!saved && !dirty)}
             onClick={() => void save()}>Salvar plano de câmera</button>
+          {saved && !dirty && !disabled && cinemaHref && <a className="workspace-button" href={cinemaHref}>Abrir plano no Cinema</a>}
           <p className="item-meta" role="status">{dirty ? 'Alterações locais' : saved ? 'Plano salvo na cena' : 'Prévia de exemplo'}</p>
         </div>
       </div>

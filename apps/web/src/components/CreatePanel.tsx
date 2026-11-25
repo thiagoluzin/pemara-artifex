@@ -6,7 +6,7 @@ import { useCodexConversation } from '../useCodexConversation'
 import type { ConversationTurn, Preferences } from '../useCodexConversation'
 import { AdvancedPreferences } from './AdvancedPreferences'
 import { useWorkspaceResource } from '../workspace/api'
-import type { Page, ProjectCard } from '../workspace/types'
+import type { CameraPlan, CameraPose, Page, ProjectCard } from '../workspace/types'
 import { ActiveGeneration } from '../workspace/GenerationJobs'
 import { emptyAnchors } from '../workspace/generation'
 import { CameraDirection } from './CameraDirection'
@@ -18,9 +18,19 @@ import type { GenerationConsent, ImageProfile } from '../workspace/generation'
 
 const ImageMaskEditor = lazy(() => import('./ImageMaskEditor').then(module => ({ default: module.ImageMaskEditor })))
 const sides = { left: 'Esquerda', right: 'Direita', top: 'Superior', bottom: 'Inferior' } as const
+const REQUEST_LIMIT = 24000
+const CAMERA_NUMBER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+function describePose(pose: CameraPose) {
+  const format = (value: number) => CAMERA_NUMBER.format(value)
+  return `ângulo horizontal ${format(pose.azimuthDeg)}°, elevação ${format(pose.elevationDeg)}°, distância ${format(pose.distanceM)} m, lente ${format(pose.lensMm)} mm, altura da mira ${format(pose.targetHeightM)} m`
+}
 
 interface CreatePanelProps {
-  initialBrief?: {name: string; scene: string; direction: string; appearance: string; wardrobe: string; referenceAssetIds: string[]}
+  initialBrief?: { scene: string; direction: string; name?: string; appearance?: string; wardrobe?: string; referenceAssetIds?: string[] }
+  sceneId?: string
+  cameraPlan?: CameraPlan | null
+  initialOrientation?: ShotDraft['orientation']
   module: ModuleId
   initialProject?: string
   initialMask?: string
@@ -102,7 +112,7 @@ function Transcript({ entries, module }: { entries: ConversationTurn[]; module: 
   )
 }
 
-export function CreatePanel({ module, headingRef, direct, setDirect, initialProject, initialAsset, initialMask, initialBrief }: CreatePanelProps) {
+export function CreatePanel({ module, headingRef, direct, setDirect, initialProject, initialAsset, initialMask, initialBrief, sceneId, cameraPlan, initialOrientation = 'landscape' }: CreatePanelProps) {
   const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: initialBrief ? [
     initialBrief.scene, initialBrief.direction, initialBrief.name, initialBrief.appearance,
     initialBrief.wardrobe && 'Figurino da cena: ' + initialBrief.wardrobe,
@@ -113,7 +123,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const [imageTier, setImageTier] = useState('2K')
   const [imageLook, setImageLook] = useState('')
   const [cinemaLook, setCinemaLook] = useState('')
-  const [camera, setCamera] = useState('')
+  const [camera, setCamera] = useState<string>()
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
@@ -124,7 +134,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     const original = submitted.current?.prompt === turn.prompt ? submitted.current.draft : turn.prompt
     setDrafts((current) => turn.module !== 'music' && current[turn.module].trim() === original
       ? { ...current, [turn.module]: '' } : current)
-  }, markUnavailable, `criar-${initialProject ?? 'home'}-${initialAsset ?? 'sem-referencia'}`)
+  }, markUnavailable, `criar-${initialProject ?? 'home'}-${initialAsset ?? 'sem-referencia'}${sceneId ? `-${sceneId}` : ''}`)
   const mode = MODES.find(({ id }) => id === module)
   const draft = drafts[module]
   const latest = chat.turns[module].at(-1)
@@ -141,7 +151,12 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const guideReady = 'cinemaGuideReady' in state && state.cinemaGuideReady === true
   const quick = useWorkspaceResource<{ collectionId: string; videoReady: boolean }>('/v1/quick')
   const catalog = useWorkspaceResource<CinemaOptions>(direct && module === 'cinema' ? '/v1/cinema/options' : null)
-  const [shot, setShot] = useState<ShotDraft>({profileId:'h3_base_native_v1', mode:initialBrief ? 'reference' : initialAsset ? 'first' : 'text', tier:'production', orientation:'landscape', refs:initialBrief?.referenceAssetIds ?? (initialAsset ? [initialAsset] : []), guide:'', contentKind:''})
+  const [shot, setShot] = useState<ShotDraft>({
+    profileId: 'h3_base_native_v1',
+    mode: initialBrief?.referenceAssetIds ? 'reference' : initialAsset ? 'first' : 'text',
+    tier: 'production', orientation: initialOrientation,
+    refs: initialBrief?.referenceAssetIds ?? (initialAsset ? [initialAsset] : []), guide: '', contentKind: '',
+  })
   const [imageMode, setImageMode] = useState<ImageMode>(initialMask ? 'mask' : initialAsset ? 'reference' : 'text')
   const [maskId, setMaskId] = useState('')
   const [reference, setReference] = useState(initialAsset ?? '')
@@ -158,6 +173,10 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const destination = destinationProject || quick.data?.collectionId || ''
   const sources = useWorkspaceResource<Page<ProjectCard>>(direct ? '/v1/projects?limit=100' : null)
   const fixed = shot.mode === 'fixed'
+  const savedDirection = cameraPlan && destination === initialProject
+    ? `Plano de câmera da cena. Abertura com ${describePose(cameraPlan.opening)}. Encerramento com ${describePose(cameraPlan.closing)}.`
+    : undefined
+  const direction = camera ?? savedDirection ?? ''
   const shotEngine = catalog.data?.engines.find(engine => engine.profileId === shot.profileId)
   const shotMode = shotEngine?.modes[shot.mode]
   const countReady = shot.mode === 'reference'
@@ -170,6 +189,8 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     && shot.refs.every(Boolean) && new Set(shot.refs).size === shot.refs.length && !!shot.contentKind
   const refSupport = (engines.find(e => e.id === chosenEngine)?.maxReferences ?? 0) > 0
   const standalone = direct && module !== 'sonus'
+  const look = standalone ? module === 'imago' ? imageLook : cinemaLook : ''
+  const prompt = [draft.trim(), look, standalone && module === 'cinema' && !fixed && !shot.cameraProfile ? direction : ''].filter(Boolean).join('\n')
   const wantsVideo = module === 'cinema' && videoApproved
   const canGenerateVideo = wantsVideo && cinemaProfile && cinema.projectId && cinema.firstFrameAssetId && cinema.lastFrameAssetId && cinema.firstFrameAssetId !== cinema.lastFrameAssetId
     && (!cinema.guide || guideReady)
@@ -177,7 +198,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const wantsImage = module === 'imago' && imageApproved
   const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
   const canGenerate = approveImage && projectChoices.data?.items.some(({ project }) => project.id === projectId)
-  const canSend = state.status === 'available' && !chat.active && !!draft.trim() && latest?.status !== 'unconfirmed'
+  const canSend = state.status === 'available' && !chat.active && !!draft.trim() && prompt.length <= REQUEST_LIMIT && latest?.status !== 'unconfirmed'
     && (!expanding || validExpansion)
     && (standalone ? !!destination && (module === 'imago' ? !!profile && (imageMode === 'text' || (refSupport && !!reference && (imageMode !== 'mask' || !!maskId))) : shotReady)
       : (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo))
@@ -217,8 +238,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true as const,
         } : undefined
         const selected: Preferences = standalone || (consent && 'firstFrameAssetId' in consent) ? {} : preferences[module]
-        const look = standalone ? module === 'imago' ? imageLook : cinemaLook : ''
-        const prompt = [draft.trim(), look, standalone && module === 'cinema' && !fixed && !shot.cameraProfile ? camera : ''].filter(Boolean).join('\n')
         submitted.current = { prompt, draft: draft.trim() }
         chat.send(module, prompt, { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? {format: imageRatio} : {}) }, consent)
         if (consent) {
@@ -238,7 +257,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             value={draft}
             onChange={(event) => setDrafts((current) => ({ ...current, [module]: event.target.value }))}
             placeholder={mode?.example}
-            maxLength={24000}
+            maxLength={REQUEST_LIMIT}
             rows={4}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
@@ -247,6 +266,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
               }
             }}
           />
+          {prompt.length > REQUEST_LIMIT && <p className="panel-note" role="status">Encurte o pedido para incluir as opções de direção.</p>}
         </div>
 
         {module === 'imago' && <fieldset className="generation-options" disabled={!!chat.active}>
@@ -315,8 +335,10 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             <option value="Desenho animado em 2D, contornos definidos e cor plana.">Desenho</option>
             <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
           </select></label>
-          {!fixed && !shot.cameraProfile && <CameraDirection reference={shot.refs[0]} value={camera} onChange={setCamera}
+          {!fixed && !shot.cameraProfile && <CameraDirection reference={shot.refs[0]} value={direction}
+            onChange={value => setCamera(value === savedDirection ? undefined : value)} savedDirection={savedDirection}
             guidedZoom={shot.mode === 'first' && !!catalog.data?.engines.find(e=>e.profileId === shot.profileId)?.cameraProfiles?.center_zoom_125?.available} />}
+          {(fixed || !!shot.cameraProfile) && savedDirection && <p className="panel-note">Este modo usa os quadros de referência para o enquadramento.</p>}
           {catalog.data && destination && <CinemaControls key={destination} options={catalog.data} draft={shot} change={setShot} destination={destination} fixedReady={guideReady} />}
           {catalog.loading && <p role="status">Consultando os motores de vídeo…</p>}
           {catalog.error && <button type="button" onClick={catalog.reload}>Recarregar motores de vídeo</button>}

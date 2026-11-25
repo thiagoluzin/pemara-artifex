@@ -29,7 +29,7 @@ import { LibraryView } from './workspace/LibraryView'
 import { MusicWorkspace } from './workspace/MusicWorkspace'
 import { SonusWorkspace } from './workspace/SonusWorkspace'
 import { ModelsView, ProjectGenerations } from './workspace/GenerationJobs'
-import type { Page, ProjectCard } from './workspace/types'
+import type { Page, ProjectCard, ProjectDetail } from './workspace/types'
 import { PROJECT_KINDS } from './workspace/types'
 import './workspace/workspace.css'
 
@@ -77,8 +77,16 @@ export function App() {
   const visualModule = route === '#imago' ? 'imago' : 'cinema'
   const linkedAsset = visual && projectId && panel && ID.test(panel) ? panel : undefined
   const castLink = route === '#cinema' && panel === 'elenco'
+  const sceneLink = route === '#cinema' && panel === 'cena'
+  const sceneId = sceneLink && clipId && ID.test(clipId) ? clipId : undefined
   const cast = useWorkspaceResource<{name:string; appearance:string; scene:string; direction:string; wardrobe:string; referenceAssetIds:string[]}>(
     castLink && projectId && ID.test(clipId ?? '') && ID.test(characterId ?? '') ? `/v1/projects/${projectId}/cinema/scenes/${clipId}/characters/${characterId}` : null)
+  const sceneProject = useWorkspaceResource<ProjectDetail>(projectId && sceneId ? `/v1/projects/${projectId}` : null)
+  const scene = sceneProject.data?.project.archivedAt ? undefined : sceneProject.data?.scenes.find(item =>
+    item.id === sceneId && !item.archivedAt && !sceneProject.data?.episodes.find(episode => episode.id === item.episodeId)?.archivedAt)
+  const sceneBrief = sceneLink && scene ? { scene: scene.title, direction: scene.direction } : undefined
+  const [sceneWidth, sceneHeight] = (sceneProject.data?.project.aspectRatio ?? '16:9').split(':').map(Number)
+  const sceneBack = projectId && sceneId ? `#projetos/${projectId}/cena/${sceneId}` : undefined
   const repairLink = route === '#projetos' && panel === 'corrigir-fundo'
   const repairClipId = repairLink && clipId && ID.test(clipId) ? clipId : undefined
   const timelineLink = route === '#projetos' && panel === 'timeline'
@@ -123,7 +131,7 @@ export function App() {
       <div className="app-body">
         <Sidebar items={NAV_ITEMS} activeHref={route} menuOpen={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main id="inicio" className={visual ? 'workspace visual-studio' : 'content home-creation'} hidden={route !== '#inicio' && !visual} tabIndex={-1}>
-          {visual && <a className="workspace-back" href="#inicio">Voltar ao início</a>}
+          {visual && <a className="workspace-back" href={sceneBack ?? '#inicio'}>{sceneBack ? 'Voltar à cena' : 'Voltar ao início'}</a>}
           {!visual && <><Hero />
 
           <section className="modules" aria-label="Módulos de criação">
@@ -146,7 +154,9 @@ export function App() {
             {!visual && <button className="workspace-button" aria-expanded={homeChat} onClick={() => setHomeChat(!homeChat)}>Conversar com o Codex</button>}
             <div hidden={!visual && !homeChat}>
               {castLink && !cast.data ? <p role="status">{cast.error ?? (cast.loading ? 'Carregando ficha da cena…' : 'Ficha de cena indisponível.')}</p> :
-              <CreatePanel key={linkedAsset || projectId && visual ? hash : 'creation'} module={visual ? visualModule : activeModule} initialBrief={cast.data}
+              sceneLink && !scene ? <p role="status">{sceneProject.error ?? (sceneProject.loading ? 'Carregando cena…' : 'Cena indisponível.')}</p> :
+              <CreatePanel key={linkedAsset || projectId && visual ? hash : 'creation'} module={visual ? visualModule : activeModule} initialBrief={cast.data ?? sceneBrief}
+                sceneId={sceneId} cameraPlan={scene?.cameraPlan} initialOrientation={sceneWidth < sceneHeight ? 'portrait' : 'landscape'}
                 direct={visual && chatRoute !== hash} setDirect={on => visual ? setChatRoute(on ? '' : hash) : openModule(activeModule)}
                 headingRef={panelHeading} initialProject={visual ? projectId : undefined} initialAsset={linkedAsset} initialMask={area === '#imago' && linkedAsset && clipId && ID.test(clipId) ? clipId : undefined} />}
             </div>
