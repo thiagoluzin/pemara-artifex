@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 from app.persistence.assets import Assets
@@ -179,6 +180,23 @@ class Exports:
         return self.database.files.path(
             f"projects/{project_id}/exports/{export_id}.mp4"
         )
+
+    @contextmanager
+    def lease(self):
+        with self.database.files.path("timeline-export-worker.lock").open("a+b") as lock:
+            if lock.tell() == 0:
+                lock.write(b"\0")
+                lock.flush()
+            lock.seek(0)
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
 
     def recover(self) -> None:
         with self.database.transaction(write=True) as conn:

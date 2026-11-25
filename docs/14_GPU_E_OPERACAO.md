@@ -27,7 +27,7 @@ O primeiro perfil Imago usa admissão de 28 GiB de VRAM livre e 32 GiB de RAM di
 - `ARTIFEX_ROOT` configurável, sugerido `E:\Pemara\artifex`.
 - `ARTIFEX_DATA_ROOT` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
 - Runtimes DEV no diretório próprio. Nunca `pip install -U` na instalação Python/ComfyUI do Maestro.
-- Tauri sidecar bundle só quando projeto estável; usar PyInstaller/embalagem de Python isolada, no ambiente build, conforme docs Tauri.
+- O gateway web publica a interface e encaminha as rotas autenticadas locais. A RTX 5090 e os motores continuam no computador de produção. [Operação no domínio](17_WEB_DOMINIO.md)
 
 ## Telemetria de operação
 

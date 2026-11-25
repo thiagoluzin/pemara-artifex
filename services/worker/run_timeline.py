@@ -17,19 +17,7 @@ def main() -> None:
     database = Database(settings.data_root)
     database.initialize()
     service = Exports(database, Assets(database))
-    with database.files.path("timeline-export-worker.lock").open("a+b") as lease:
-        if lease.tell() == 0:
-            lease.write(b"\0")
-            lease.flush()
-        lease.seek(0)
-        if sys.platform == "win32":
-            import msvcrt
-
-            msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lease.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with service.lease():
         service.recover()
         while True:
             try:

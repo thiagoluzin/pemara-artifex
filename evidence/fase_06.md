@@ -27,4 +27,4 @@ O Ruff passou nos arquivos da fase. A verificação global ainda aponta dois imp
 
 O fluxo de pedidos completos foi exercitado com um App Server de teste. A ativação da fase reutiliza a sessão autenticada existente. O ensaio principal continua com o render de Íris aguardando recursos e com a revisão artística das produções a cargo do proprietário.
 
-[Contrato Codex e MCP](../docs/09_CODEX_MCP.md) · [Próxima fase](../prompts/FASE_07_DESKTOP.md)
+[Contrato Codex e MCP](../docs/09_CODEX_MCP.md) · [Escopo vigente da Fase 07](../prompts/FASE_07_WEB.md)

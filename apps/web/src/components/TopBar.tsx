@@ -63,6 +63,7 @@ export function TopBar({ searchValue, onSearchChange, onSearchSubmit, menuOpen, 
         />
         <kbd aria-hidden="true">Ctrl K</kbd>
       </form>
+      {window.location.hostname === 'artifex.pemaratech.com.br' && <a className="workspace-button" href="/sair">Sair</a>}
     </header>
   )
 }

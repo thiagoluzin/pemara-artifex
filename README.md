@@ -1,6 +1,8 @@
 # PEMARA ARTIFEX
 
-Estúdio local para Windows. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
+Estúdio de criação no navegador com processamento no computador de produção. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
+
+Para acessar de outro computador, abra o ARTIFEX no domínio Pemara com a conta do Maestro. Os workers e a RTX 5090 ficam na máquina de produção. [Abrir ARTIFEX web](https://artifex.pemaratech.com.br/) · [Operação no domínio](docs/17_WEB_DOMINIO.md)
 
 **Primeira produção.** Em Imago, escolha motor, orientação e resolução. No Cinema, escolha motor, modo, âncoras, estilo e tipo de produção. O painel mostra o progresso do job e a prévia parcial quando o motor a fornece. A Galeria oferece **Adicionar a um projeto**. A cópia preserva o original.
 

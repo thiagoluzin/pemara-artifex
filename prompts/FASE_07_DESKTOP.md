@@ -1,5 +1,3 @@
-# PROMPT — FASE 07: Desktop Windows, confiabilidade e distribuição
+# Fase 07 — Escopo histórico
 
-Encapsular UI pronta em Tauri 2/Rust Windows. Sidecar Python isolado conforme docs oficiais Tauri, com verificações de bind localhost, token, restart limitado e shutdown limpo apenas para processos filhos identificados. Não incorporar ComfyUI/pesos no installer por default. Separar app/config/dados; permitir selecionar raiz de dados. Implementar auto diagnóstico, backup/restore de projeto, logs locais redigidos, export/zip projeto.
-
-Testar instalação em perfil Windows novo; ffmpeg, Python sidecar, Tauri/WebView2, execução sem privilégios admin, Windows Defender, cancelamento, atualização/rollback, desinstalar sem apagar mídias por default. Sem publicar binário ou release automaticamente.
+Em 25/11/2026, o proprietário direcionou a distribuição do ARTIFEX para o navegador no domínio Pemara, com autenticação do Maestro. [Escopo web vigente](FASE_07_WEB.md)

@@ -18,11 +18,11 @@ As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](../evidence/producao_nil
 
 O Imago permite [editar uma seleção](../evidence/imago_edicao_mascara.md) e [expandir as bordas](../evidence/imago_expansao_bordas.md) em versões recuperáveis. A expansão foi exercitada com Qwen-Image 2.1 no runtime dedicado.
 
-Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Para distribuição, validar instalador Tauri em Windows limpo, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
+Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Na publicação web, verificar acesso no domínio, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](../evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
-As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. A próxima fase de engenharia é a [Fase 07](../prompts/FASE_07_DESKTOP.md), que cobre desktop Windows, confiabilidade e distribuição.
+As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](../prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.
 
 ## Backlog de engenharia (IDs)
 
@@ -41,7 +41,7 @@ As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evi
 - **A-013:** Musica e Sonus em interfaces próprias, conforme qualificação.
 - **A-014:** MCP ARTIFEX com contexto, propostas e ferramentas tipadas para geração e edição.
 - **A-015:** ponte Codex App Server com autorização pelo host. Começar pelo transporte na Fase 01.
-- **A-016:** Tauri sidecar Windows, logs e distribuição.
+- **A-016:** gateway web no domínio Pemara, sessão Maestro, logs locais e túnel separado.
 - **A-017:** projeto demo original e screenshots/responsividade.
 - **A-018:** catálogo de licenças, SBOM, backup/restore.
 

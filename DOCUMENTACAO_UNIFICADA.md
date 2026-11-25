@@ -10,7 +10,9 @@ Edição consolidada a partir dos capítulos canônicos. O plano de implantaçã
 
 # PEMARA ARTIFEX
 
-Estúdio local para Windows. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
+Estúdio de criação no navegador com processamento no computador de produção. Na Home, **Cinema** gera vídeos, **Imago** cria e edita imagens, **Sonus** cuida de voz e narração e **Musica** compõe e reproduz faixas. Abra a ferramenta para criar avulso ou escolha um projeto como destino. O Codex recebe os pedidos pelo App Server e aciona as ferramentas do ARTIFEX via MCP.
+
+Para acessar de outro computador, abra o ARTIFEX no domínio Pemara com a conta do Maestro. Os workers e a RTX 5090 ficam na máquina de produção. [Abrir ARTIFEX web](https://artifex.pemaratech.com.br/) · [Operação no domínio](docs/17_WEB_DOMINIO.md)
 
 **Primeira produção.** Em Imago, escolha motor, orientação e resolução. No Cinema, escolha motor, modo, âncoras, estilo e tipo de produção. O painel mostra o progresso do job e a prévia parcial quando o motor a fornece. A Galeria oferece **Adicionar a um projeto**. A cópia preserva o original.
 
@@ -80,6 +82,10 @@ Com a sessão habilitada e autenticada, defina `ARTIFEX_EXPECT_CODEX=1` para exi
 
 # Instruções permanentes de engenharia do ARTIFEX
 
+## Distribuição web — ordem do proprietário, 2026-11-25
+
+O ARTIFEX é acessado pelo navegador em `https://artifex.pemaratech.com.br`. API, worker e RTX 5090 permanecem no computador de produção. O gateway usa o login, as contas e a validação de sessão do Maestro. O escopo público termina no gateway autenticado. [Operação web](docs/17_WEB_DOMINIO.md)
+
 ## Pedidos ao Codex e continuação de filmes — ordem do proprietário, 2026-11-24
 
 Todo pedido em linguagem natural de criação, continuação e edição no ARTIFEX chega ao Codex via App Server. O Codex coordena as ferramentas do ARTIFEX via MCP e encaminha a geração qualificada ao ComfyUI pelo domínio e worker. A aba **Continuação e edição** leva ao Codex o contexto do projeto, da montagem e das mídias selecionadas. O Codex executa o pedido no projeto em revisões recuperáveis e usa o ComfyUI quando a continuação precisa de material novo. O app controla as autorizações para operações com impacto e lê o estado dos jobs e da timeline no backend. Esta ordem atualiza os trechos anteriores que tratavam o Codex como opcional nos pedidos. A integração e os limites estão em `docs/09_CODEX_MCP.md`.
@@ -89,7 +95,7 @@ Todo pedido em linguagem natural de criação, continuação e edição no ARTIF
 3. **Fonte da verdade:** `docs/`, `contracts/`, `references/open_source_lock.json`; contratos e evidências antes de integrar código de terceiros.
 4. **Pilares:** Cinema, Imago, Sonus, Musica, Forma, Projetos, Codex; backend separa Media, Project, Generation, ModelCapability, Asset, Timeline, Voice, Agent.
 5. **Autoridade:** usuário aprova despesas, downloads, publicação, exclusão, clonagem de voz, alterações destrutivas e render de alta VRAM; Codex só propõe/solicita por API autorizada.
-6. **Arquitetura:** shell Tauri/Rust apenas nativo; UI React/TS; API FastAPI; worker independente; modelo/ComfyUI separado; MCP não implementa operações privilegiadas sozinho.
+6. **Arquitetura:** UI React/TS no navegador; gateway web autenticado; API FastAPI em loopback; worker independente; modelo/ComfyUI separado; operações privilegiadas decididas pela API.
 7. **Não mentir:** status da geração vem de jobs; readiness vem do runtime; não usar tempos/resoluções de exemplo como capacidade real.
 8. **Recursos:** filas duráveis, idempotência, locks, cancelamento e recuperação; sem force kill de trabalhos sem ownership comprovada.
 9. **Referências:** código MIT/Apache pode ser adaptado com atribuição; GPL só via integração por processo/serviço revisada ou estudo. Preserve copyright, notice e licença. Nunca integrar binários de origem desconhecida.
@@ -172,7 +178,7 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário 
 
 ## Stack definitiva
 
-- **Windows desktop:** Tauri 2 + Rust (shell, bandeja, file dialogs, permissões, serviço local, logs de aplicação, empacotamento). A UI React roda em WebView2.
+- **Distribuição web:** o navegador abre o ARTIFEX em HTTPS pelo domínio Pemara. O gateway autentica a sessão no Maestro e encaminha as rotas permitidas para a API no computador de produção.
 - **Frontend:** React + TypeScript + Vite; UI tokens e componentes próprios; estado de servidor via query cache; validação Zod; acessibilidade WCAG 2.2 AA como meta.
 - **Domínio/API local:** Python 3.11+ (compatibilidade a confirmar) e FastAPI/Pydantic v2; workers sem UI; serviços não devem crescer em único arquivo enorme.
 - **Persistência:** SQLite WAL e transações, migrações versionadas; arquivos de mídia fora do banco; referências SHA-256.
@@ -184,7 +190,7 @@ PEMARA ARTIFEX é uma plataforma de produção criativa local-first. O usuário 
 
 ```text
 Usuario Windows
-   └─ ARTIFEX Desktop (Tauri/Rust)
+   └─ Navegador → HTTPS → gateway ARTIFEX → sessão Maestro
          ├─ ARTIFEX UI (React/TS: Cinema, Imago, Sonus, Forma, Projetos)
          ├─ ARTIFEX API (FastAPI loopback, auth session native, capa domínio)
          │     ├─ SQLite + Media Asset Store
@@ -221,7 +227,6 @@ ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
 
 ```text
 apps/
-  desktop/           # Tauri/Rust, launcher e IPC autorizados
   web/               # React + TS, componentes/páginas
 services/
   api/               # FastAPI, auth, domínios e OpenAPI
@@ -237,9 +242,9 @@ tests/               # testes integração/E2E
 storage/             # dados dev não versionados
 ```
 
-## Iniciar sem Rust?
+## Sessão local e publicação
 
-Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. O empacotamento Tauri para Windows permanece no roteiro de distribuição. O worker e os dados do ARTIFEX têm ciclo de vida próprio.
+Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. No domínio Pemara, o gateway serve o build React e encaminha as rotas da API pela sessão autorizada. O worker e os dados do ARTIFEX têm ciclo de vida próprio. [ARTIFEX web no domínio](docs/17_WEB_DOMINIO.md)
 
 ## Organização recomendada do API
 
@@ -1088,7 +1093,7 @@ A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a re
 - Unitários: schemas, compatibilidade LoRA, capabilities, regras de duração, timestamps, paths, upload MIME, seleção de engine.
 - API: CRUD projects/scene/takes, paginação, idempotência, revisão otimista, estados de jobs, autorização, recebimento de upload.
 - Contract tests: adapter Comfy fake server sem GPU, FFmpeg com fixture local, MCP com servidor simulado.
-- E2E UI: Windows (WebView2/Tauri) e navegador; Home, modos, seleção, projeto, biblioteca, versões, timeline; test keyboard/mobile/responsividade.
+- E2E no navegador: Home, modos, seleção, projeto, biblioteca, versões, timeline, teclado e responsividade. No domínio, conferir login Maestro e isolamento da API.
 - GPU smoke: somente com autorização do operador e ComfyUI DEV/revisão fixada; teste minúsculo, sem matar sessão de IA local.
 
 ## Fase 00 (fundação)
@@ -1182,11 +1187,11 @@ As etapas 1 a 4 chegaram ao [ensaio de Nilo na oficina](evidence/producao_nilo_2
 
 O Imago permite [editar uma seleção](evidence/imago_edicao_mascara.md) e [expandir as bordas](evidence/imago_expansao_bordas.md) em versões recuperáveis. A expansão foi exercitada com Qwen-Image 2.1 no runtime dedicado.
 
-Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Para distribuição, validar instalador Tauri em Windows limpo, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
+Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Na publicação web, verificar acesso no domínio, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
-As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. A próxima fase de engenharia é a [Fase 07](prompts/FASE_07_DESKTOP.md), que cobre desktop Windows, confiabilidade e distribuição.
+As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.
 
 ## Backlog de engenharia (IDs)
 
@@ -1205,7 +1210,7 @@ As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](eviden
 - **A-013:** Musica e Sonus em interfaces próprias, conforme qualificação.
 - **A-014:** MCP ARTIFEX com contexto, propostas e ferramentas tipadas para geração e edição.
 - **A-015:** ponte Codex App Server com autorização pelo host. Começar pelo transporte na Fase 01.
-- **A-016:** Tauri sidecar Windows, logs e distribuição.
+- **A-016:** gateway web no domínio Pemara, sessão Maestro, logs locais e túnel separado.
 - **A-017:** projeto demo original e screenshots/responsividade.
 - **A-018:** catálogo de licenças, SBOM, backup/restore.
 
@@ -1257,7 +1262,7 @@ O primeiro perfil Imago usa admissão de 28 GiB de VRAM livre e 32 GiB de RAM di
 - `ARTIFEX_ROOT` configurável, sugerido `E:\Pemara\artifex`.
 - `ARTIFEX_DATA_ROOT` configurável; perfil e mídia fora do repositório Git. Separar caches temporários.
 - Runtimes DEV no diretório próprio. Nunca `pip install -U` na instalação Python/ComfyUI do Maestro.
-- Tauri sidecar bundle só quando projeto estável; usar PyInstaller/embalagem de Python isolada, no ambiente build, conforme docs Tauri.
+- O gateway web publica a interface e encaminha as rotas autenticadas locais. A RTX 5090 e os motores continuam no computador de produção. [Operação no domínio](docs/17_WEB_DOMINIO.md)
 
 ## Telemetria de operação
 
@@ -1358,6 +1363,26 @@ A ficha de personagem contém nome, aparência e imagens. Cada imagem abre o Cin
 ## Estados por componente
 
 Sempre implementar: `empty`, `loading`, `ready`, `submitting`, `success`, `error`, `offline`, `permission_required`, `disabled`. Não mostrar skeleton eterno. Empty state orienta próxima ação. Erro apresenta causa e ação recomendada. Ação em andamento não deve gerar duplicatas por clique duplo; backend protege por requestId.
+
+---
+
+## Fonte [docs/17_WEB_DOMINIO.md](docs/17_WEB_DOMINIO.md)
+
+# 17 — ARTIFEX web no domínio Pemara
+
+Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegador e entre com a conta do Maestro. **Sair** encerra a sessão pelo Maestro. O estado do job continua na fila do computador com a RTX 5090 quando a aba é fechada.
+
+O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React, encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão no Maestro antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
+
+Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida o pacote em uma base temporária e recupera o mesmo identificador se ele estiver livre no destino.
+
+## Operação no computador de produção
+
+Com Maestro, sessão local do ARTIFEX e worker ativos, execute `npm run build`. `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` inicia o gateway e o túnel por identidade de processo. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/web` do ARTIFEX.
+
+O acesso remoto depende do computador de produção ligado e dos serviços locais ativos. O gateway pode responder com a página de login mesmo quando um motor está indisponível. O catálogo e o worker confirmam a prontidão de cada motor.
+
+[Roteamento DNS de túneis Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/dns/)
 
 ---
 
@@ -1491,11 +1516,19 @@ Testar escopo do projeto, aprovação pelo host, propostas, edição versionada,
 
 ## Fonte [prompts/FASE_07_DESKTOP.md](prompts/FASE_07_DESKTOP.md)
 
-# PROMPT — FASE 07: Desktop Windows, confiabilidade e distribuição
+# Fase 07 — Escopo histórico
 
-Encapsular UI pronta em Tauri 2/Rust Windows. Sidecar Python isolado conforme docs oficiais Tauri, com verificações de bind localhost, token, restart limitado e shutdown limpo apenas para processos filhos identificados. Não incorporar ComfyUI/pesos no installer por default. Separar app/config/dados; permitir selecionar raiz de dados. Implementar auto diagnóstico, backup/restore de projeto, logs locais redigidos, export/zip projeto.
+Em 25/11/2026, o proprietário direcionou a distribuição do ARTIFEX para o navegador no domínio Pemara, com autenticação do Maestro. [Escopo web vigente](prompts/FASE_07_WEB.md)
 
-Testar instalação em perfil Windows novo; ffmpeg, Python sidecar, Tauri/WebView2, execução sem privilégios admin, Windows Defender, cancelamento, atualização/rollback, desinstalar sem apagar mídias por default. Sem publicar binário ou release automaticamente.
+---
+
+## Fonte [prompts/FASE_07_WEB.md](prompts/FASE_07_WEB.md)
+
+# Fase 07 — Publicação web no domínio Pemara
+
+Publicar o ARTIFEX em HTTPS para uso pelo navegador de outro computador. Reaproveitar as contas, o login e a verificação de sessão do Maestro. Preservar a execução local dos workers, motores, API e dados na máquina com RTX 5090.
+
+Validar o login protegido no domínio, a rejeição de acesso anônimo, as rotas permitidas, a revogação de sessão e o caminho de mídia com requisições por intervalo. Registrar o ZIP portátil de projeto e o teste de restauração em base separada. [Operação](docs/17_WEB_DOMINIO.md)
 
 ---
 

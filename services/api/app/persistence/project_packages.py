@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import UUID, uuid4
+from zipfile import BadZipFile, ZipFile
+
+from app.workspace.errors import WorkspaceError
+
+from .database import Database, utc_now
+from .project_archive import CATALOG, MANIFEST, ProjectArchive
+from .project_records import PROJECT_ROWS, check_project_idle, owned_paths, project_records
+from .projects import QUICK_COLLECTION
+from .workspace_queries import audit, require_active, require_project
+
+MAX_PACKAGE = 32 * 1024**3
+MAX_METADATA = 32 * 1024**2
+MAX_FILES = 25000
+
+
+def invalid_package() -> WorkspaceError:
+    return WorkspaceError(422, "PROJECT_PACKAGE_INVALID", "O ZIP está incompleto ou contém dados de projeto inválidos.")
+
+
+def _identifier(value) -> str:
+    parsed = UUID(value)
+    if parsed.version != 4 or str(parsed) != value:
+        raise ValueError("identificador")
+    return value
+
+
+class ProjectPackages:
+    def __init__(self, database: Database):
+        self.database = database
+        self.files = database.files
+        self.archive = ProjectArchive(self.files, self.files.root, None)
+
+    def build(self, project_id: str, target: Path) -> None:
+        if project_id == QUICK_COLLECTION:
+            raise invalid_package()
+        with self.database.transaction() as conn:
+            row = require_project(conn, project_id)
+            require_active(row)
+            check_project_idle(conn, project_id)
+            records = project_records(conn, project_id)
+        self.archive.create(target, project_id, str(uuid4()), row["revision"], records,
+                            owned_paths(project_id, records, engine=False), _assets(records, project_id))
+        _catalog(target)
+        with self.database.transaction() as conn:
+            same = records == project_records(conn, project_id)
+        if not same:
+            raise WorkspaceError(409, "PROJECT_PACKAGE_SOURCE_CHANGED", "O projeto mudou durante a cópia. Gere outro ZIP.")
+
+    def restore(self, path: Path, staging: Path) -> dict:
+        copying = False
+        try:
+            project_id, archive_id, revision, records = _catalog(path)
+            if project_id == QUICK_COLLECTION:
+                raise invalid_package()
+            assets = _assets(records, project_id)
+            roots = owned_paths(project_id, records, engine=False)
+            members = self.archive.verify(path, project_id, archive_id, revision, roots, assets)
+            with TemporaryDirectory(dir=staging) as validation_root:
+                validation = Database(Path(validation_root))
+                validation.initialize()
+                with validation.transaction(write=True) as conn:
+                    _insert(conn, records)
+                    row = require_project(conn, project_id)
+                    require_active(row)
+                    check_project_idle(conn, project_id)
+                    restored = project_records(conn, project_id)
+                    if row["revision"] != revision or any(
+                        _canonical(rows) != _canonical(restored[table]) for table, rows in records.items()
+                    ) or conn.execute("PRAGMA foreign_key_check").fetchone():
+                        raise invalid_package()
+            with self.database.transaction(write=True) as conn:
+                if conn.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+                    raise WorkspaceError(409, "PROJECT_PACKAGE_EXISTS", "Este projeto já está na pasta de dados.")
+                _insert(conn, records)
+                copying = True
+                self.archive.restore(path, archive_id, roots, members)
+                audit(conn, project_id, "project.package_restored", None, archive_id, {"assetCount": len(assets)}, utc_now())
+        except sqlite3.IntegrityError as exc:
+            raise invalid_package() from exc
+        except (BadZipFile, TypeError, ValueError, AttributeError, KeyError, IndexError) as exc:
+            raise invalid_package() from exc
+        finally:
+            if copying:
+                self.archive.clear_restore_staging(archive_id)
+        return {"projectId": project_id, "assetCount": len(assets)}
+
+
+def _assets(records: dict, project_id: str) -> dict:
+    result = {}
+    for row in records["assets"]:
+        asset = _identifier(row["id"])
+        relative = row["relative_path"]
+        if not relative.startswith(f"projects/{project_id}/assets/{asset}/"):
+            raise invalid_package()
+        result["workspace/" + relative] = {"sha256": row["sha256"], "bytes": row["size_bytes"]}
+    return result
+
+
+def _catalog(path: Path) -> tuple[str, str, int, dict]:
+    with ZipFile(path) as bundle:
+        entries = bundle.infolist()
+        if len(entries) > MAX_FILES or sum(entry.file_size for entry in entries) > MAX_PACKAGE:
+            raise invalid_package()
+        if any(bundle.getinfo(name).file_size > MAX_METADATA for name in (CATALOG, MANIFEST)):
+            raise invalid_package()
+        raw = bundle.read(CATALOG)
+        manifest = json.loads(bundle.read(MANIFEST))
+        if manifest["catalogSha256"] != hashlib.sha256(raw).hexdigest() or manifest["schemaVersion"] != 1:
+            raise invalid_package()
+        project_id = _identifier(manifest["projectId"])
+        archive_id = _identifier(manifest["archiveId"])
+        revision = manifest["revision"]
+        records = json.loads(raw)
+    if (
+        type(revision) is not int or revision < 1 or not isinstance(records, dict)
+        or set(records) != {table for table, _ in PROJECT_ROWS}
+        or any(not isinstance(rows, list) for rows in records.values())
+        or len(records["projects"]) != 1
+        or records["projects"][0]["id"] != project_id
+    ):
+        raise invalid_package()
+    return project_id, archive_id, revision, records
+
+
+def _canonical(rows: list[dict]) -> list[str]:
+    return sorted(json.dumps(row, sort_keys=True, ensure_ascii=True) for row in rows)
+
+
+def _insert(conn: sqlite3.Connection, records: dict) -> None:
+    conn.execute("PRAGMA defer_foreign_keys=ON")
+    for table, _ in PROJECT_ROWS:
+        columns = [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]
+        query = f"INSERT INTO {table} ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})"
+        values = []
+        for row in records[table]:
+            if not isinstance(row, dict) or set(row) != set(columns):
+                raise invalid_package()
+            if any(type(value) not in (str, int, float, type(None)) for value in row.values()):
+                raise invalid_package()
+            values.append(tuple(row[column] for column in columns))
+        conn.executemany(query, values)

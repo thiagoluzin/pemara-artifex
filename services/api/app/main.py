@@ -20,6 +20,7 @@ from app.generation.service import GenerationService
 from app.persistence.assets import Assets
 from app.persistence.backups import Backups
 from app.persistence.database import Database
+from app.persistence.project_packages import ProjectPackages
 from app.persistence.project_storage import ProjectStorage
 from app.persistence.projects import Projects
 from app.routes import (
@@ -29,6 +30,7 @@ from app.routes import (
     generation,
     health,
     local_access,
+    project_packages,
     projects,
     sonus,
     timeline,
@@ -92,6 +94,7 @@ def create_app(
     api.state.codex = codex
     api.state.projects = Projects(database)
     api.state.project_storage = ProjectStorage(database, archive_root or settings.archive_root, settings.comfy_root)
+    api.state.project_packages = ProjectPackages(database)
     api.state.assets = library
     api.state.backups = Backups(database, library)
     api.state.timelines = Timelines(database)
@@ -114,6 +117,7 @@ def create_app(
     api.include_router(capabilities.router, prefix="/v1")
     api.include_router(assistant.router, prefix="/v1")
     api.include_router(projects.router, prefix="/v1")
+    api.include_router(project_packages.router, prefix="/v1")
     api.include_router(timeline.router, prefix="/v1")
     api.include_router(assets.router, prefix="/v1")
     api.include_router(generation.router, prefix="/v1")

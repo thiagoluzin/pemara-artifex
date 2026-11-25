@@ -2,7 +2,7 @@
 
 ## Stack definitiva
 
-- **Windows desktop:** Tauri 2 + Rust (shell, bandeja, file dialogs, permissões, serviço local, logs de aplicação, empacotamento). A UI React roda em WebView2.
+- **Distribuição web:** o navegador abre o ARTIFEX em HTTPS pelo domínio Pemara. O gateway autentica a sessão no Maestro e encaminha as rotas permitidas para a API no computador de produção.
 - **Frontend:** React + TypeScript + Vite; UI tokens e componentes próprios; estado de servidor via query cache; validação Zod; acessibilidade WCAG 2.2 AA como meta.
 - **Domínio/API local:** Python 3.11+ (compatibilidade a confirmar) e FastAPI/Pydantic v2; workers sem UI; serviços não devem crescer em único arquivo enorme.
 - **Persistência:** SQLite WAL e transações, migrações versionadas; arquivos de mídia fora do banco; referências SHA-256.
@@ -14,7 +14,7 @@
 
 ```text
 Usuario Windows
-   └─ ARTIFEX Desktop (Tauri/Rust)
+   └─ Navegador → HTTPS → gateway ARTIFEX → sessão Maestro
          ├─ ARTIFEX UI (React/TS: Cinema, Imago, Sonus, Forma, Projetos)
          ├─ ARTIFEX API (FastAPI loopback, auth session native, capa domínio)
          │     ├─ SQLite + Media Asset Store
@@ -51,7 +51,6 @@ ARTIFEX Worker -> FFmpeg/ffprobe/NVENC -> export
 
 ```text
 apps/
-  desktop/           # Tauri/Rust, launcher e IPC autorizados
   web/               # React + TS, componentes/páginas
 services/
   api/               # FastAPI, auth, domínios e OpenAPI
@@ -67,9 +66,9 @@ tests/               # testes integração/E2E
 storage/             # dados dev não versionados
 ```
 
-## Iniciar sem Rust?
+## Sessão local e publicação
 
-Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. O empacotamento Tauri para Windows permanece no roteiro de distribuição. O worker e os dados do ARTIFEX têm ciclo de vida próprio.
+Na sessão de desenvolvimento a UI React usa o proxy local para a API FastAPI. No domínio Pemara, o gateway serve o build React e encaminha as rotas da API pela sessão autorizada. O worker e os dados do ARTIFEX têm ciclo de vida próprio. [ARTIFEX web no domínio](17_WEB_DOMINIO.md)
 
 ## Organização recomendada do API
 

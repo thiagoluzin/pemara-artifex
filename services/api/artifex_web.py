@@ -1,0 +1,307 @@
+"""Authenticated web entry point for ARTIFEX on the Pemara domain."""
+
+from __future__ import annotations
+
+import ipaddress
+import os
+import re
+from contextlib import asynccontextmanager
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+from pathlib import Path
+
+import httpx
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import (
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
+from starlette.staticfiles import StaticFiles
+
+HOST = "artifex.pemaratech.com.br"
+ORIGIN = f"https://{HOST}"
+MAESTRO_HOST = "maestro.pemaratech.com.br"
+MAESTRO = "http://127.0.0.1:9501"
+MAESTRO_ORIGIN = f"https://{MAESTRO_HOST}"
+BRIDGE = "http://127.0.0.1:5180"
+LOGIN_ASSETS = {"/assets/auth.css", "/assets/brand/pemara-tech-logo.png"}
+SESSION = re.compile(r"[A-Za-z0-9_-]{43}\Z")
+API = re.compile(
+    r"/v1/(?:health|capabilities|sonus(?:/.*)?|music|quick|cinema/options|"
+    r"(?:codex/(?:turns|projects/[0-9a-f-]+/drafts)|projects|assets|engines|profiles|loras|generations)(?:/.*)?)\Z"
+)
+METHODS = ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"]
+SECURITY = {
+    "Cache-Control": "private, no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Strict-Transport-Security": "max-age=31536000",
+}
+STUDIO_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; media-src 'self' blob:; "
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+)
+CLIENT_HEADERS = ("content-type", "content-length", "range", "if-range")
+RESPONSE_HEADERS = (
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "content-encoding",
+    "content-disposition",
+    "retry-after",
+    "www-authenticate",
+    "content-security-policy",
+)
+
+
+class _NoStoredCookies(DefaultCookiePolicy):
+    def set_ok(self, cookie, request):
+        return False
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        {"error": {"code": code, "message": message}}, status_code=status
+    )
+
+
+def _login_headers(request: Request) -> dict:
+    headers = {"Host": MAESTRO_HOST, "X-Forwarded-Proto": "https"}
+    if request.method == "POST":
+        headers.update({"Origin": MAESTRO_ORIGIN, "Sec-Fetch-Site": "same-origin"})
+    cookies = []
+    for name in ("maestro_session", "maestro_csrf"):
+        value = request.cookies.get(name, "")
+        if re.fullmatch(r"[A-Za-z0-9_.~+/=-]{1,2048}", value):
+            cookies.append(f"{name}={value}")
+    if cookies:
+        headers["Cookie"] = "; ".join(cookies)
+    ray = request.headers.get("cf-ray", "")
+    if re.fullmatch(r"[0-9a-fA-F]{8,40}-[A-Z0-9]{3,5}", ray):
+        try:
+            headers["CF-Connecting-IP"] = str(
+                ipaddress.ip_address(request.headers.get("cf-connecting-ip", ""))
+            )
+            headers["CF-Ray"] = ray
+        except ValueError:
+            pass
+    return headers
+
+
+async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
+    token = request.cookies.get("maestro_session", "")
+    if not SESSION.fullmatch(token):
+        return False
+    # An unknown tool has no effect. The Maestro authenticates before returning this exact result.
+    response = await client.get(
+        MAESTRO + "/api/maestro/tool-link?tool=artifex-session-check",
+        headers={"Host": MAESTRO_HOST, "Cookie": f"maestro_session={token}"},
+        timeout=4,
+    )
+    if response.status_code == 401:
+        return False
+    if response.status_code != 404 or response.json() != {
+        "ok": False,
+        "erro": "Ferramenta desconhecida",
+    }:
+        raise ValueError("Contrato de sessão do Maestro indisponível.")
+    return True
+
+
+async def _login(request: Request, client: httpx.AsyncClient) -> Response:
+    path = request.url.path
+    body = None
+    headers = _login_headers(request)
+    if request.method == "POST":
+        if (
+            path == "/login"
+            and request.headers.get("content-type", "").partition(";")[0]
+            != "application/x-www-form-urlencoded"
+        ):
+            return _error(
+                415, "MAESTRO_FORM_REQUIRED", "Use a página de login do Maestro."
+            )
+        body = bytearray()
+        async for part in request.stream():
+            body.extend(part)
+            if len(body) > 16384:
+                return _error(
+                    413, "MAESTRO_FORM_TOO_LARGE", "Requisição de login inválida."
+                )
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    response = await client.request(
+        request.method,
+        MAESTRO + path,
+        headers=headers,
+        content=bytes(body) if body is not None else None,
+    )
+    if response.is_redirect:
+        result = RedirectResponse(
+            "/login" if path == "/logout" else "/", status_code=303
+        )
+    else:
+        result = Response(
+            response.content,
+            status_code=response.status_code,
+            headers={
+                key: response.headers[key]
+                for key in ("content-type", "content-security-policy", "retry-after")
+                if key in response.headers
+            },
+        )
+    for cookie in response.headers.get_list("set-cookie"):
+        name = cookie.partition("=")[0]
+        if name in {"maestro_session", "maestro_csrf"} and not re.search(
+            r"(?:^|;)\s*domain\s*=", cookie, re.I
+        ):
+            result.headers.append("Set-Cookie", cookie)
+    return result
+
+
+async def _proxy(request: Request, client: httpx.AsyncClient) -> Response:
+    if not API.fullmatch(request.url.path):
+        return _error(404, "ARTIFEX_ROUTE_UNKNOWN", "Rota do ARTIFEX indisponível.")
+    headers = {
+        key: request.headers[key] for key in CLIENT_HEADERS if key in request.headers
+    }
+    if request.method not in ("GET", "HEAD"):
+        headers.update({"Origin": BRIDGE, "Sec-Fetch-Site": "same-origin"})
+    target = httpx.URL(BRIDGE).copy_with(
+        path=request.url.path,
+        query=request.scope["query_string"],
+    )
+    outgoing = client.build_request(
+        request.method,
+        target,
+        headers=headers,
+        content=request.stream() if request.method not in ("GET", "HEAD") else None,
+    )
+    received = await client.send(outgoing, stream=True)
+    response_headers = {
+        key: received.headers[key]
+        for key in RESPONSE_HEADERS
+        if key in received.headers
+    }
+
+    async def stream():
+        try:
+            async for chunk in received.aiter_raw():
+                yield chunk
+        finally:
+            await received.aclose()
+
+    return StreamingResponse(
+        stream(), status_code=received.status_code, headers=response_headers
+    )
+
+
+def create_web(
+    directory: Path, *, transport: httpx.AsyncBaseTransport | None = None
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async with httpx.AsyncClient(
+            transport=transport,
+            trust_env=False,
+            follow_redirects=False,
+            cookies=CookieJar(policy=_NoStoredCookies()),
+            timeout=httpx.Timeout(90, connect=4, pool=4),
+            limits=httpx.Limits(max_connections=64, max_keepalive_connections=16),
+        ) as client:
+            app.state.http = client
+            yield
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        headers = request.headers
+        if (
+            request.client is None
+            or request.client.host != "127.0.0.1"
+            or headers.get("host") != HOST
+        ):
+            return _error(421, "ARTIFEX_HOST_REQUIRED", "Endereço do ARTIFEX inválido.")
+        if headers.get("x-forwarded-proto") != "https":
+            return RedirectResponse(ORIGIN + "/", status_code=308)
+        if request.method not in ("GET", "HEAD") and (
+            headers.get("origin") != ORIGIN
+            or headers.get("sec-fetch-site") not in (None, "same-origin")
+        ):
+            return _error(
+                403,
+                "ARTIFEX_ORIGIN_REQUIRED",
+                "A solicitação precisa partir do ARTIFEX.",
+            )
+        path = request.url.path
+        if "\\" in path or any(segment in (".", "..") for segment in path.split("/")):
+            return _error(404, "ARTIFEX_ROUTE_UNKNOWN", "Rota do ARTIFEX indisponível.")
+        client = request.app.state.http
+        try:
+            if path in ("/login", "/logout") or path in LOGIN_ASSETS:
+                supported = (
+                    path == "/login"
+                    and request.method in ("GET", "POST")
+                    or (path == "/logout" and request.method == "POST")
+                    or (path in LOGIN_ASSETS and request.method in ("GET", "HEAD"))
+                )
+                result = (
+                    await _login(request, client)
+                    if supported
+                    else _error(405, "ARTIFEX_METHOD", "Método indisponível.")
+                )
+            elif path.startswith("/v1/") and not API.fullmatch(path):
+                result = _error(
+                    404, "ARTIFEX_ROUTE_UNKNOWN", "Rota do ARTIFEX indisponível."
+                )
+            elif not await _valid_session(request, client):
+                result = (
+                    _error(
+                        401, "MAESTRO_LOGIN_REQUIRED", "Entre com sua conta do Maestro."
+                    )
+                    if path.startswith("/v1/")
+                    else RedirectResponse("/login", status_code=303)
+                )
+            else:
+                result = (
+                    await _proxy(request, client)
+                    if path.startswith("/v1/")
+                    else await call_next(request)
+                )
+                result.headers.setdefault("Content-Security-Policy", STUDIO_CSP)
+        except (httpx.HTTPError, ValueError):
+            result = _error(
+                503, "ARTIFEX_SERVICE_UNAVAILABLE", "O serviço local está indisponível."
+            )
+        for name, value in SECURITY.items():
+            result.headers[name] = value
+        return result
+
+    @app.get("/sair", include_in_schema=False)
+    async def sign_out():
+        return Response(
+            '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Sair do ARTIFEX</title>'
+            '<h1>Sair do ARTIFEX</h1><form method="post" action="/logout"><button>Sair</button></form>'
+            '<p><a href="/">Voltar ao estúdio</a></p></html>',
+            media_type="text/html",
+        )
+
+    app.mount("/", StaticFiles(directory=directory, html=True), name="studio")
+    return app
+
+
+if __name__ == "__main__":
+    studio = Path(__file__).resolve().parents[2] / "apps" / "web" / "dist"
+    uvicorn.run(
+        create_web(studio),
+        host="127.0.0.1",
+        port=int(os.environ.get("ARTIFEX_WEB_GATEWAY_PORT", "5190")),
+        proxy_headers=False,
+        server_header=False,
+        access_log=False,
+    )

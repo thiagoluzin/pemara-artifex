@@ -5,6 +5,7 @@ import type { Page, Project, ProjectCard, ProjectStorageOperation } from './type
 import { PROJECT_KINDS, PROJECT_STORAGE_RESULT, SHORT_DATE } from './types'
 import { Feedback, PageControls } from './Shared'
 import { ProjectStorageActions } from './ProjectStorageActions'
+import { ProjectPackageImport } from './ProjectPackageImport'
 
 export function ProjectFields({ project }: { project?: Project }) {
   return (
@@ -81,6 +82,10 @@ export function ProjectsView({ search, onChange }: { search: string; onChange: (
         </fieldset>
         <Feedback error={action.error?.message} />
       </form>}
+      <ProjectPackageImport onRestored={(projectId) => {
+        onChange()
+        window.location.hash = `#projetos/${projectId}`
+      }} />
 
       <section className="workspace-panel" aria-label="Lista de projetos">
         <div className="workspace-tabs" role="group" aria-label="Estado dos projetos">

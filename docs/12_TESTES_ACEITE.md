@@ -13,7 +13,7 @@
 - Unitários: schemas, compatibilidade LoRA, capabilities, regras de duração, timestamps, paths, upload MIME, seleção de engine.
 - API: CRUD projects/scene/takes, paginação, idempotência, revisão otimista, estados de jobs, autorização, recebimento de upload.
 - Contract tests: adapter Comfy fake server sem GPU, FFmpeg com fixture local, MCP com servidor simulado.
-- E2E UI: Windows (WebView2/Tauri) e navegador; Home, modos, seleção, projeto, biblioteca, versões, timeline; test keyboard/mobile/responsividade.
+- E2E no navegador: Home, modos, seleção, projeto, biblioteca, versões, timeline, teclado e responsividade. No domínio, conferir login Maestro e isolamento da API.
 - GPU smoke: somente com autorização do operador e ComfyUI DEV/revisão fixada; teste minúsculo, sem matar sessão de IA local.
 
 ## Fase 00 (fundação)

@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**25/11/2026. Fase 07 do ARTIFEX web.** O domínio Pemara serve a tela de login do Maestro e protege a API e as mídias pela sessão do Maestro. A RTX 5090 e os workers continuam na máquina de produção. O ZIP portátil copia e restaura projetos com verificação de integridade. [ARTIFEX web](https://artifex.pemaratech.com.br/) · [Evidências da Fase 07](fase_07_web.md)
+
 **25/11/2026. Fase 06 do Codex e MCP.** A conversa isola o contexto por projeto. **Continuação e edição** permite pedir e reabrir rascunhos de plano ou revisão. O ARTIFEX recupera o resultado registrado quando a conversa cai ou a API reinicia. O App Server instalado confirmou a sessão e as 13 ferramentas. [Evidências da fase](fase_06.md) · [Próxima fase de engenharia](../prompts/FASE_07_DESKTOP.md)
 
 **24/11/2026. Projetos com arquivamento no G: e exclusão definitiva.** A lista permite arquivar em ZIP verificado, restaurar em **Arquivados** e apagar os dados gerenciados do projeto após confirmação pelo nome. A jornada passou no Edge entre E: e G: e na sessão principal. [Evidências](projetos_armazenamento_20261124.md) · [Abrir Projetos](http://127.0.0.1:5180/#projetos)

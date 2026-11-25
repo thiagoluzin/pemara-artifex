@@ -54,6 +54,8 @@ export function ProjectStorageActions({ project, compact, disabled, onFinish, on
 
   return <div className="project-storage-actions">
     <div className="workspace-actions">
+      {!compact && !project.archivedAt && !pending && <a className="workspace-button"
+        href={`/v1/projects/${project.id}/package`} download>Baixar ZIP do projeto</a>}
       {((!pending && !project.archivedOnDisk) || pending === 'archive') && <button type="button" className="workspace-button" disabled={locked}
         onClick={() => void execute('archive')}>{archiveLabel}</button>}
       {((!pending && project.archivedAt) || pending === 'restore') && <button type="button" className="workspace-button" disabled={locked}
