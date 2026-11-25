@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Feedback } from './Shared'
+import { apiRequest, WorkspaceApiError } from './api'
 
 export function ProjectPackageImport({ onRestored }: { onRestored: (id: string) => void }) {
   const [file, setFile] = useState<File>()
@@ -16,17 +17,17 @@ export function ProjectPackageImport({ onRestored }: { onRestored: (id: string) 
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/v1/projects/package/restore', {
+      const result = await apiRequest<{ projectId: string }>('/v1/projects/package/restore', {
         method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file, signal: controller.signal,
       })
-      const result = await response.json()
-      if (!response.ok || typeof result.projectId !== 'string') {
-        setError(result.error?.message ?? 'O ARTIFEX não conseguiu restaurar o projeto.')
+      if (typeof result.projectId !== 'string') {
+        setError('O ARTIFEX não conseguiu confirmar a restauração. Confira a lista de projetos.')
         return
       }
       onRestored(result.projectId)
-    } catch {
-      if (!controller.signal.aborted) setError('A transferência foi interrompida. Confira a lista de projetos.')
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof WorkspaceApiError ? failure.message
+        : 'A transferência foi interrompida. Confira a lista de projetos.')
     } finally {
       request.current = null
       setBusy(false)

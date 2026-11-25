@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { observeSessionResponse } from './remoteSession'
 import type { ModuleId as HomeModule } from './types'
 type ModuleId = HomeModule | 'music'
 import type { GenerationConsent } from './workspace/generation'
@@ -72,6 +73,7 @@ async function readSnapshot(url: string, signal: AbortSignal, requestId: string,
   })
   const body = await response.json()
   if (!response.ok) {
+    observeSessionResponse(response.status, body)
     if (typeof body?.error?.code === 'string') throw new RequestError(body.error.code)
     throw new Error('Falha na API local')
   }

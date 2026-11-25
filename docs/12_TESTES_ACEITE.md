@@ -6,7 +6,7 @@
 2. Abrir a cena por link. Escolher o personagem, gerar duas interpretações H3 via Codex e registrar no mesmo take. Conferir motor, origem, conclusão, progresso e arquivos.
 3. Abrir o comparador. Preparar o quadro 123 da versão A e usá-lo em um terceiro render. Conferir PNG, nova referência e vídeo após fechar e reabrir a interface.
 4. Exercitar revisão, versão aprovada na timeline, nova revisão, exportação e reabertura em base de teste. Na sessão principal, apresentar A e B ao proprietário antes de registrar uma decisão artística.
-5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. A entrega pública e o instalador Windows têm aceite próprio.
+5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. Conferir o acesso remoto em um navegador sem sessão prévia e repetir o fluxo com login do Maestro.
 
 ## Pirâmide de testes
 
@@ -68,6 +68,12 @@
 - Falha de Codex não cancela worker em execução.
 - Rascunhos de plano e de revisão pertencem ao projeto autorizado. A interface permite reabri-los antes de criar uma montagem.
 - Após timeout, perda da resposta de envio ou reinício da API, consultar o mesmo turno recupera o resultado persistido. Verificar que a fila e a montagem receberam uma única operação.
+
+## Fase 08 (revisão web)
+
+- Do build de produção, renovar uma sessão vencida em outra aba e retornar ao rascunho. A verificação do acesso atualiza consultas e capacidades sem reenviar pedidos.
+- Restaurar um ZIP numa base vazia e comparar o arquivo original. Simular falha após a publicação dos arquivos, verificar a reversão e repetir a importação do mesmo ZIP.
+- Testar build, contratos, API e jornada Edge no Windows com dados isolados e App Server de teste. Medir o percurso fixo de criação simulada, edição, exportação FFmpeg e restauração.
 
 ## Evidências por fase
 

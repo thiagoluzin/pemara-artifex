@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { observeSessionResponse, onSessionRestored } from './remoteSession'
 import type { CinemaProfile, ImageEngine, ImageOutput } from './workspace/generation'
 
 type CapabilityState =
@@ -29,8 +30,11 @@ export function useCapabilities() {
     async function check() {
       try {
         const response = await fetch('/v1/capabilities', { signal: controller.signal, cache: 'no-store' })
-        if (!response.ok) throw new Error('API indisponível')
         const data = await response.json()
+        if (!response.ok) {
+          observeSessionResponse(response.status, data)
+          throw new Error('API indisponível')
+        }
         if (data?.schemaVersion !== '1.0'
           || !['available', 'unavailable'].includes(data.assistant?.status)
           || typeof data.assistant?.reason !== 'string'
@@ -63,6 +67,8 @@ export function useCapabilities() {
       controller.abort()
     }
   }, [attempt])
+
+  useEffect(() => onSessionRestored(() => setAttempt((value) => value + 1)), [])
 
   return { state, retry, markUnavailable }
 }

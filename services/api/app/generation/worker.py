@@ -40,9 +40,7 @@ from .sonus_seedvc import SeedVCRegistry
 from .registry import (
     PROFILES,
     QWEN,
-    QWEN_FILES,
     QWEN_VRAM_MIN,
-    MODEL_REFS,
     MODEL_REVISION,
     RAM_MIN,
     VRAM_MIN,

@@ -1,0 +1,54 @@
+name: ARTIFEX web no Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            services/api/requirements*.txt
+            services/api/constraints-web-windows.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Preparar FFmpeg
+        run: choco install ffmpeg --version 8.1.1 --yes --no-progress
+      - name: Instalar dependências da API
+        run: python -m pip install -r services/api/requirements-dev.txt -c services/api/constraints-web-windows.txt
+      - name: Conferir contratos e API
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ffprobe -version
+          python scripts/validar_blueprint.py
+          python -m ruff check services/api scripts/test_web_windows.py tests
+          $env:PYTHONPATH = Join-Path $PWD 'services/api'
+          python -m pytest -q services/api/tests
+        env:
+          ARTIFEX_RUN_SONUS_UI: '1'
+      - name: Gerar build web
+        working-directory: apps/web
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci
+          npm run lint
+          npm run build
+      - name: Testar jornada no Edge
+        run: python scripts/test_web_windows.py

@@ -44,6 +44,33 @@ def use_demo_projects(page):
     )
 
 
+def test_expired_maestro_session_recovers_without_resending_draft(page):
+    login_required = {"error": {"code": "MAESTRO_LOGIN_REQUIRED", "message": "Entre com sua conta do Maestro."}}
+    writes = []
+    page.on("request", lambda request: writes.append(request.method) if request.method != "GET" else None)
+    page.route("**/v1/capabilities", lambda route: route.fulfill(status=401, json=login_required))
+    page.route("**/v1/health", lambda route: route.fulfill(status=401, json=login_required))
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_home(page, chat=True)
+    draft = page.get_by_label("O que você quer pedir ao Codex?")
+    draft.fill("Conserve o plano de abertura da cena.")
+    notice = page.get_by_role("region", name="Sessão do Maestro")
+    expect(notice.get_by_role("alert")).to_contain_text("Sessão do Maestro expirada")
+    expect(notice.get_by_role("link", name="Entrar em nova aba")).to_have_attribute("target", "_blank")
+    assert page.locator(".remote-session").evaluate("element => element.scrollWidth <= element.clientWidth")
+    verify = notice.get_by_role("button", name="Verificar acesso")
+    verify.click()
+    expect(notice.get_by_role("status")).to_contain_text("Acesso ainda indisponível")
+    page.unroute("**/v1/health")
+    page.unroute("**/v1/capabilities")
+    with page.expect_response("**/v1/capabilities") as resumed:
+        verify.click()
+    assert resumed.value.ok
+    expect(notice).to_have_count(0)
+    expect(draft).to_have_value("Conserve o plano de abertura da cena.")
+    assert not writes
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900), (1280, 720), (390, 844)])
 def test_layout_and_real_capability_response(page, width, height):
     use_demo_projects(page)

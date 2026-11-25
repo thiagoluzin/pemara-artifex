@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Sidebar } from './components/Sidebar'
 import type { NavItem } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
+import { RemoteSessionNotice } from './components/RemoteSessionNotice'
 import { Hero } from './components/Hero'
 import { ModuleCard } from './components/ModuleCard'
 import { RecentProjects } from './components/RecentProjects'
@@ -118,6 +119,7 @@ export function App() {
         menuOpen={menuOpen}
         onMenuToggle={() => setMenuOpen((open) => !open)}
       />
+      <RemoteSessionNotice />
       <div className="app-body">
         <Sidebar items={NAV_ITEMS} activeHref={route} menuOpen={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main id="inicio" className={visual ? 'workspace visual-studio' : 'content home-creation'} hidden={route !== '#inicio' && !visual} tabIndex={-1}>

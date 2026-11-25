@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { observeSessionResponse, onSessionRestored } from '../remoteSession'
 
 export class WorkspaceApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly details?: {assetId?: string}) {
@@ -22,6 +23,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   const response = await fetch(path, { cache: 'no-store', ...options })
   const body = await response.json().catch(() => null)
   if (!response.ok) {
+    observeSessionResponse(response.status, body)
     throw new WorkspaceApiError(response.status, body?.error?.code ?? 'LOCAL_API_ERROR',
       body?.error?.message ?? 'A operação falhou. Tente novamente.', body?.error?.details)
   }
@@ -33,6 +35,8 @@ export function useWorkspaceResource<T>(url: string | null) {
   const [state, setState] = useState<{ url: string; data?: T; error?: string }>()
   const [attempt, setAttempt] = useState(0)
   const reload = useCallback(() => setAttempt((current) => current + 1), [])
+
+  useEffect(() => url ? onSessionRestored(reload) : undefined, [reload, url])
 
   useEffect(() => {
     if (!url) return
@@ -48,7 +52,8 @@ export function useWorkspaceResource<T>(url: string | null) {
           if (controller.signal.aborted) return
           const rejected = error instanceof WorkspaceApiError && error.status < 500
           if (rejected || !remaining) {
-            setState({ url: path, error: errorMessage(error) })
+            setState((previous) => error instanceof WorkspaceApiError && error.code === 'MAESTRO_LOGIN_REQUIRED'
+              && previous?.url === path && previous.data !== undefined ? previous : { url: path, error: errorMessage(error) })
             return
           }
         }

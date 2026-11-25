@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -26,7 +28,11 @@ def _staging(request: Request) -> TemporaryDirectory:
 def _slot(request: Request):
     slot = request.app.state.backup_slot
     if slot.locked():
-        raise WorkspaceError(429, "PROJECT_STORAGE_BUSY", "Aguarde a operação de armazenamento em andamento.")
+        raise WorkspaceError(
+            429,
+            "PROJECT_STORAGE_BUSY",
+            "Aguarde a operação de armazenamento em andamento.",
+        )
     return slot
 
 
@@ -36,27 +42,68 @@ async def download(request: Request, project_id: UUID4) -> FileResponse:
         stage = _staging(request)
         path = Path(stage.name) / "projeto.zip"
         try:
-            await run_in_threadpool(request.app.state.project_packages.build, str(project_id), path)
+            await run_in_threadpool(
+                request.app.state.project_packages.build, str(project_id), path
+            )
         except BaseException:
             stage.cleanup()
             raise
-    return FileResponse(path, media_type="application/zip", filename=f"ARTIFEX-{project_id}.zip",
-                        background=BackgroundTask(stage.cleanup))
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"ARTIFEX-{project_id}.zip",
+        background=BackgroundTask(stage.cleanup),
+    )
 
 
 @router.post("/package/restore", status_code=201)
 async def restore(request: Request) -> dict:
     if request.headers.get("content-type") != "application/zip":
-        raise WorkspaceError(415, "PROJECT_PACKAGE_REQUIRED", "Selecione um ZIP de projeto do ARTIFEX.")
+        raise WorkspaceError(
+            415, "PROJECT_PACKAGE_REQUIRED", "Selecione um ZIP de projeto do ARTIFEX."
+        )
+    declared = request.headers.get("content-length")
+    if declared is not None and (
+        len(declared) > 20 or not declared.isascii() or not declared.isdecimal()
+    ):
+        raise WorkspaceError(
+            422, "TRANSFER_SIZE_INVALID", "O tamanho informado para o ZIP é inválido."
+        )
+    length = int(declared) if declared is not None else None
+    if length == 0:
+        raise WorkspaceError(422, "TRANSFER_SIZE_INVALID", "O ZIP está vazio.")
+    if length is not None and length > MAX_PACKAGE:
+        raise WorkspaceError(413, "PROJECT_PACKAGE_TOO_LARGE", "O ZIP excede 32 GiB.")
     async with _slot(request):
         with _staging(request) as directory:
             folder = Path(directory)
             original = folder / "upload.zip"
             size = 0
-            async with await anyio.open_file(original, "wb") as output:
-                async for chunk in request.stream():
-                    size += len(chunk)
-                    if size > MAX_PACKAGE:
-                        raise WorkspaceError(413, "PROJECT_PACKAGE_TOO_LARGE", "O ZIP excede 32 GiB.")
-                    await output.write(chunk)
-            return await run_in_threadpool(request.app.state.project_packages.restore, original, folder)
+            if (
+                length is not None
+                and (await run_in_threadpool(shutil.disk_usage, folder)).free < length
+            ):
+                raise WorkspaceError(
+                    507,
+                    "STORAGE_SPACE_LOW",
+                    "Libere espaço na unidade de dados e tente novamente.",
+                )
+            try:
+                async with (
+                    asyncio.timeout(120),
+                    await anyio.open_file(original, "wb") as output,
+                ):
+                    async for chunk in request.stream():
+                        size += len(chunk)
+                        if size > MAX_PACKAGE:
+                            raise WorkspaceError(
+                                413, "PROJECT_PACKAGE_TOO_LARGE", "O ZIP excede 32 GiB."
+                            )
+                        await output.write(chunk)
+            except TimeoutError as exc:
+                raise WorkspaceError(
+                    408, "UPLOAD_TIMEOUT", "O tempo de transferência do ZIP expirou."
+                ) from exc
+            return await run_in_threadpool(
+                request.app.state.project_packages.restore, original, folder
+            )

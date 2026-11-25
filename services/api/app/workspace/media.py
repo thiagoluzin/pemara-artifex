@@ -75,6 +75,13 @@ def _invalid_media() -> WorkspaceError:
 
 
 def inspect_media(media: MediaType, source: Path, thumbnail: Path) -> dict:
+    verify_media_signature(media, source)
+    if media.kind == "image":
+        return _inspect_image(media, source, thumbnail)
+    return _inspect_av(media, source, thumbnail)
+
+
+def verify_media_signature(media: MediaType, source: Path) -> None:
     with source.open("rb") as file:
         header = file.read(16)
     matches = {
@@ -88,9 +95,6 @@ def inspect_media(media: MediaType, source: Path, thumbnail: Path) -> dict:
     }
     if not matches[media]:
         raise _invalid_media()
-    if media.kind == "image":
-        return _inspect_image(media, source, thumbnail)
-    return _inspect_av(media, source, thumbnail)
 
 
 def _require_dimensions(width: int, height: int) -> None:

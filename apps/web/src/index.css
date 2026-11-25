@@ -15,10 +15,27 @@ button, input, textarea { font: inherit; }
 }
 
 .app {
+  --topbar-height: 64px;
   display: grid;
-  grid-template-rows: 64px minmax(0, 1fr);
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
   height: 100dvh;
 }
+
+.app:has(> .remote-session) {
+  grid-template-rows: var(--topbar-height) auto minmax(0, 1fr);
+}
+
+.remote-session {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px clamp(12px, 3vw, 24px);
+  background: var(--artifex-navy);
+  border-bottom: 1px solid var(--artifex-orange);
+}
+
+.remote-session p { margin: 0; }
 
 .topbar {
   display: flex;
@@ -446,7 +463,7 @@ a.module-card { text-decoration: none; }
   .app {
     height: auto;
     min-height: 100dvh;
-    grid-template-rows: auto 1fr;
+    --topbar-height: auto;
   }
   .app-body {
     grid-template-columns: minmax(0, 1fr);

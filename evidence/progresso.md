@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**25/11/2026. Fase 08 do ARTIFEX web.** Entraram no domínio a recuperação da sessão do Maestro sem fechar a aba de criação, a restauração de ZIP com reversão após falha e as dependências atualizadas da API e do gateway. O ensaio de Íris concluiu no Pika Flex e o arquivo confere com o catálogo. [Evidências da Fase 08](fase_08.md)
+
 **25/11/2026. Fase 07 do ARTIFEX web.** O domínio Pemara serve a tela de login do Maestro e protege a API e as mídias pela sessão do Maestro. A RTX 5090 e os workers continuam na máquina de produção. O ZIP portátil copia e restaura projetos com verificação de integridade. [ARTIFEX web](https://artifex.pemaratech.com.br/) · [Evidências da Fase 07](fase_07_web.md)
 
 **25/11/2026. Fase 06 do Codex e MCP.** A conversa isola o contexto por projeto. **Continuação e edição** permite pedir e reabrir rascunhos de plano ou revisão. O ARTIFEX recupera o resultado registrado quando a conversa cai ou a API reinicia. O App Server instalado confirmou a sessão e as 13 ferramentas. [Evidências da fase](fase_06.md) · [Próxima fase de engenharia](../prompts/FASE_07_DESKTOP.md)

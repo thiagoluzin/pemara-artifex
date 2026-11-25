@@ -506,6 +506,12 @@ O ativo de saída é um PNG nas dimensões da fonte orientada somadas às margen
 - A criação e a atualização de personagem aceitam `sceneLook` com `sceneId`, `wardrobe` e de uma a três `referenceAssetIds` do projeto. Uma atualização com `expectedRevision` preserva os figurinos das outras cenas. `GET /v1/projects/{projectId}/cinema/scenes/{sceneId}/characters/{characterId}` devolve a ficha para abrir o Cinema com as imagens na ordem salva.
 - `GET /v1/loras?profileId=…&clipMode=…` qualifica os arquivos para o modo solicitado. Uma vinculação Pika Flex exige o SHA-256 da versão qualificada. O catálogo de câmera envia a direção textual ao motor. A disponibilidade do zoom guiado vem de `/v1/cinema/options`.
 
+## Projeto portátil e sessão web
+
+- `GET /v1/projects/{projectId}/package` baixa um ZIP com o catálogo, as revisões e os arquivos do projeto. `POST /v1/projects/package/restore` recebe `application/zip` e retorna `201` com `projectId` e `assetCount`. A API prepara a cópia em armazenamento temporário antes de publicar o projeto, verifica SHA-256, vínculos do catálogo e assinatura das mídias. Um projeto já existente retorna `409`.
+- A API admite até 32 GiB por ZIP e até 120 segundos para recebê-lo. O transporte web pode encerrar a requisição antes do limite da API. Um tamanho declarado inválido retorna `422`, um ZIP grande demais retorna `413`, o tempo de recebimento excedido retorna `408` e espaço insuficiente retorna `507`.
+- No domínio web, a API retorna `401` com `error.code` igual a `MAESTRO_LOGIN_REQUIRED` para uma sessão ausente ou vencida. `GET /v1/health` passa pela mesma autenticação do gateway e serve para conferir se o acesso foi renovado.
+
 ---
 
 ## Fonte [docs/05_DADOS_E_PROJETOS.md](docs/05_DADOS_E_PROJETOS.md)
@@ -1086,7 +1092,7 @@ A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a re
 2. Abrir a cena por link. Escolher o personagem, gerar duas interpretações H3 via Codex e registrar no mesmo take. Conferir motor, origem, conclusão, progresso e arquivos.
 3. Abrir o comparador. Preparar o quadro 123 da versão A e usá-lo em um terceiro render. Conferir PNG, nova referência e vídeo após fechar e reabrir a interface.
 4. Exercitar revisão, versão aprovada na timeline, nova revisão, exportação e reabertura em base de teste. Na sessão principal, apresentar A e B ao proprietário antes de registrar uma decisão artística.
-5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. A entrega pública e o instalador Windows têm aceite próprio.
+5. Registrar versão, comandos, três recibos, hashes, quantidade de quadros, duração e eventuais falhas. Conferir o acesso remoto em um navegador sem sessão prévia e repetir o fluxo com login do Maestro.
 
 ## Pirâmide de testes
 
@@ -1149,6 +1155,12 @@ A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a re
 - Rascunhos de plano e de revisão pertencem ao projeto autorizado. A interface permite reabri-los antes de criar uma montagem.
 - Após timeout, perda da resposta de envio ou reinício da API, consultar o mesmo turno recupera o resultado persistido. Verificar que a fila e a montagem receberam uma única operação.
 
+## Fase 08 (revisão web)
+
+- Do build de produção, renovar uma sessão vencida em outra aba e retornar ao rascunho. A verificação do acesso atualiza consultas e capacidades sem reenviar pedidos.
+- Restaurar um ZIP numa base vazia e comparar o arquivo original. Simular falha após a publicação dos arquivos, verificar a reversão e repetir a importação do mesmo ZIP.
+- Testar build, contratos, API e jornada Edge no Windows com dados isolados e App Server de teste. Medir o percurso fixo de criação simulada, edição, exportação FFmpeg e restauração.
+
 ## Evidências por fase
 
 Cada fase gera `evidence/fase_NN.md` com commit SHA, máquina/versões relevantes, comando de build/teste, resumo pass/fail, prints/logs redigidos, screenshots, regressões/limitações. Não dizer “testado” sem executar.
@@ -1193,6 +1205,8 @@ O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no 
 
 As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.
 
+A [Fase 08](evidence/fase_08.md) reforça a restauração de projetos e a recuperação de sessão enquanto o criador trabalha no navegador. Ela inclui dependências congeladas para o runtime web no Windows, testes isolados e medição repetível dos percursos de produção.
+
 ## Backlog de engenharia (IDs)
 
 - **A-001:** gerar estrutura e scripts dev sem modificar o Maestro.
@@ -1227,7 +1241,7 @@ Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 
 
 Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](docs/04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](evidence/comunidade_integrada.md)
 
-**Pendência do ensaio de Íris em 25/11.** O pedido chegou ao worker com as duas referências da cena. O render Pika Flex aguardava memória na última consulta. Quando houver MP4 e recibo, conferir o arquivo e avaliar se o take reproduz o figurino e as referências. [Estado do job na sessão local](http://127.0.0.1:5180/v1/generations/e6237bac-a57d-46c4-b915-adb5a30a82c3)
+**Ensaio de Íris em 25/11.** O worker Pika Flex concluiu o job com as duas referências da cena. O MP4 confere com o SHA-256 do catálogo e contém 124 quadros a 24 fps, em 1024 × 576. A conferência artística do figurino e das referências fica com o proprietário. [Projeto de Íris no ARTIFEX](https://artifex.pemaratech.com.br/#projetos/ee8bae01-b86c-4d52-b4db-f3a06a84edf7)
 
 ---
 
@@ -1372,13 +1386,24 @@ Sempre implementar: `empty`, `loading`, `ready`, `submitting`, `success`, `error
 
 Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegador e entre com a conta do Maestro. **Sair** encerra a sessão pelo Maestro. O estado do job continua na fila do computador com a RTX 5090 quando a aba é fechada.
 
+Se a sessão expirar durante a criação, clique em **Entrar em nova aba**. Depois de entrar no Maestro, volte à aba do rascunho e clique em **Verificar acesso**. O ARTIFEX retoma as consultas. Para um pedido já enviado cujo resultado ficou sem confirmação, use **Consultar pedido**.
+
 O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React, encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão no Maestro antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
 
-Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida o pacote em uma base temporária e recupera o mesmo identificador se ele estiver livre no destino.
+Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida catálogo e originais em uma área temporária, publica o projeto quando o identificador está livre e desfaz a publicação dos novos arquivos se a operação falhar. As contas autorizadas pelo Maestro acessam o estúdio compartilhado na máquina de produção.
 
 ## Operação no computador de produção
 
-Com Maestro, sessão local do ARTIFEX e worker ativos, execute `npm run build`. `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` inicia o gateway e o túnel por identidade de processo. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/web` do ARTIFEX.
+Na preparação do host Windows, instale a API e o gateway em `storage/web/python` com as versões validadas. A sessão local usa esse Python para a API quando ele está disponível. Os workers conservam seus próprios ambientes.
+
+```powershell
+python -m venv storage/web/python
+& storage/web/python/Scripts/python.exe -m pip install -r services/api/requirements.txt -c services/api/constraints-web-windows.txt
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+```
+
+Com Maestro, sessão local do ARTIFEX e worker ativos, `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` no PowerShell 7 inicia o gateway e o túnel por identidade de processo. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/web` do ARTIFEX.
 
 O acesso remoto depende do computador de produção ligado e dos serviços locais ativos. O gateway pode responder com a página de login mesmo quando um motor está indisponível. O catálogo e o worker confirmam a prontidão de cada motor.
 
@@ -1538,7 +1563,7 @@ Validar o login protegido no domínio, a rejeição de acesso anônimo, as rotas
 
 Você é Codex, responsável pela engenharia do ARTIFEX. Leia AGENTS.md, docs/ e evidence/; faça AUDITORIA por risco e diffs, não uma reescrita total. Valide API schemas, invariantes de banco, auth local, uploads, paths, GPU, MCP, licença das extrações, UX e acessibilidade. Classifique bloqueios P0/P1/P2.
 
-Depois: corrigir bugs com testes, refatorar arquivos grandes incrementalmente, executar suite e benchmark fixado, criar CI Windows, validar instalação limpa, fluxo projeto + geração + montagem + export e recuperação após queda. Preserve a marca (azul #12355B, laranja #FF6A00, branco). Registre before/after com evidência. Não ativar cloud nem gastar recursos sem aprovação.
+Corrija os bugs observados com testes. Execute a suíte e o benchmark fixo, prepare a CI Windows e valide um build web limpo com o fluxo de projeto, geração, montagem, exportação e recuperação após interrupção. Confira a renovação da sessão do Maestro no navegador. Preserve a marca com azul #12355B, laranja #FF6A00 e branco. Registre os resultados e o que depende de autorização para uso de nuvem, custos ou render de alta VRAM.
 
 ---
 

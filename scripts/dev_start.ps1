@@ -84,6 +84,8 @@ try {
         throw 'As dependências do frontend ainda não estão disponíveis em apps/web/node_modules.'
     }
     $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+    $apiPython = Join-Path $artifexRoot 'storage/web/python/Scripts/python.exe'
+    if (-not (Test-Path -LiteralPath $apiPython -PathType Leaf)) { $apiPython = $python }
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
@@ -110,7 +112,7 @@ try {
         $env:ARTIFEX_CODEX_ENABLED = '0'
     }
 
-    $api = Start-Process -FilePath $python -ArgumentList 'services/api/run_dev.py' `
+    $api = Start-Process -FilePath $apiPython -ArgumentList 'services/api/run_dev.py' `
         -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'api.log') `
         -RedirectStandardError (Join-Path $artifexSessionDir 'api.err.log') -PassThru -WindowStyle Hidden
     $processes += $api

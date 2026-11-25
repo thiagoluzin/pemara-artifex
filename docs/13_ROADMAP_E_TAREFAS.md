@@ -24,6 +24,8 @@ O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no 
 
 As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](../prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.
 
+A [Fase 08](../evidence/fase_08.md) reforça a restauração de projetos e a recuperação de sessão enquanto o criador trabalha no navegador. Ela inclui dependências congeladas para o runtime web no Windows, testes isolados e medição repetível dos percursos de produção.
+
 ## Backlog de engenharia (IDs)
 
 - **A-001:** gerar estrutura e scripts dev sem modificar o Maestro.
@@ -58,4 +60,4 @@ Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 
 
 Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](../evidence/comunidade_integrada.md)
 
-**Pendência do ensaio de Íris em 25/11.** O pedido chegou ao worker com as duas referências da cena. O render Pika Flex aguardava memória na última consulta. Quando houver MP4 e recibo, conferir o arquivo e avaliar se o take reproduz o figurino e as referências. [Estado do job na sessão local](http://127.0.0.1:5180/v1/generations/e6237bac-a57d-46c4-b915-adb5a30a82c3)
+**Ensaio de Íris em 25/11.** O worker Pika Flex concluiu o job com as duas referências da cena. O MP4 confere com o SHA-256 do catálogo e contém 124 quadros a 24 fps, em 1024 × 576. A conferência artística do figurino e das referências fica com o proprietário. [Projeto de Íris no ARTIFEX](https://artifex.pemaratech.com.br/#projetos/ee8bae01-b86c-4d52-b4db-f3a06a84edf7)

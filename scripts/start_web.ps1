@@ -28,7 +28,8 @@ try {
         if (Get-NetTCPConnection -State Listen -LocalPort 5190 -ErrorAction SilentlyContinue) {
             throw 'A porta 5190 já está em uso.'
         }
-        $python = (Get-Command python.exe).Source
+        $python = Join-Path $state 'python/Scripts/python.exe'
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { $python = (Get-Command python.exe).Source }
         $gateway = Start-Process -FilePath $python -ArgumentList @('-X', 'utf8', ('"' + $entry + '"')) -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $state 'gateway.stdout.log') -RedirectStandardError (Join-Path $state 'gateway.stderr.log')
         $session.gateway = @{id=$gateway.Id; startedAt=$gateway.StartTime.ToFileTimeUtc().ToString()}
         $session | ConvertTo-Json | Set-Content -LiteralPath $sessionFile -Encoding utf8

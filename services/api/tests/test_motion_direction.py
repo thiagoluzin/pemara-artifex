@@ -22,7 +22,8 @@ def test_four_keyframes_survive_request_and_conditioning():
         last=[key,0]
     assert graph["7"]["inputs"]["conditioning"]==last and graph["8"]["inputs"]["steps"]==20
     for bad in (dict(motion={"contact":32,"release":31}),dict(referenceAssetIds=ids[:3]),dict(profileId=video.BASE),dict(clipMode="pair")):
-        with pytest.raises(ValidationError):TextVideoRequest.model_validate({**req,**bad})
+        with pytest.raises(ValidationError):
+            TextVideoRequest.model_validate({**req, **bad})
 def test_pose_configuration_survives_session_restart(tmp_path, monkeypatch):
     import json
     from app.generation.motion_review import MODEL_KEYS, _local_models
