@@ -508,6 +508,10 @@ No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quan
 - A criação e a atualização de personagem aceitam `sceneLook` com `sceneId`, `wardrobe` e de uma a três `referenceAssetIds` do projeto. Uma atualização com `expectedRevision` preserva os figurinos das outras cenas. `GET /v1/projects/{projectId}/cinema/scenes/{sceneId}/characters/{characterId}` devolve a ficha para abrir o Cinema com as imagens na ordem salva.
 - `GET /v1/loras?profileId=…&clipMode=…` qualifica os arquivos para o modo solicitado. Uma vinculação Pika Flex exige o SHA-256 da versão qualificada. O catálogo de câmera envia a direção textual ao motor. A disponibilidade do zoom guiado vem de `/v1/cinema/options`.
 
+## Inventário de licenças
+
+`GET /v1/engines` devolve `licenseInventory` junto a `items`. O inventário versionado relaciona motores, artefatos e textos dos titulares. `GET /v1/loras`, com ou sem o filtro de perfil e modo, devolve `licenseEvidence.status`. A evidência de um arquivo só é associada quando o SHA-256 atual coincide com o registro. `unverified` indica documentação a confirmar, inclusive quando a fonte do arquivo foi encontrada e o publicador não declarou termos para ele.
+
 ## Projeto portátil e sessão web
 
 - `GET /v1/projects/{projectId}/package` baixa um ZIP com o catálogo, as revisões e os arquivos do projeto. `POST /v1/projects/package/restore` recebe `application/zip` e retorna `201` com `projectId` e `assetCount`. A API prepara a cópia em armazenamento temporário antes de publicar o projeto, verifica SHA-256, vínculos do catálogo e assinatura das mídias. Um projeto já existente retorna `409`.
@@ -1078,6 +1082,14 @@ A API usa a distribuição OpenTimelineIO 0.18.1 (Apache-2.0) para exportar a re
 - Clonagem de voz: exigir consentimento/documentação de autorização, opção de revogar e proteção de dados.
 - A presença de código no GitHub **não comprova** licença permissiva: revisar `LICENSE`, notices e dependências.
 
+### Inventário dos motores do ARTIFEX
+
+[Inventário de licenças](references/model_licenses.json) reúne as fontes, as revisões disponíveis, os SHA-256 e os termos declarados para os componentes dos 14 motores do catálogo. No ARTIFEX, abra **Modelos → Origem e licenças**. Para uma LoRA, o catálogo compara nome e SHA-256 com o registro antes de exibir termos associados ao arquivo. Um cartão sem licença ou uma instalação sem origem rastreável recebe status **a confirmar**.
+
+Os acordos do MiniMax H3 de vídeo e de imagem têm condições próprias para território, usuários e serviço hospedado. Os termos do Qwen-Image 2.1, do YuE2 e do codec local do Drama 3 têm condições de uso não comercial ou licenciamento separado. A lista preserva a distinção entre os termos dos pesos e os do software. [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) · [MiniMax H3 Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE) · [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE) · [YuE2](https://huggingface.co/Comfy-Org/YuE2) · [Aviso do Drama 3 Windows](https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md)
+
+Os registros informam a evidência encontrada. A validação de finalidade e distribuição usa os termos dos titulares e, quando exigida, a autorização correspondente. A LoRA Qwen Detail Fix e o derivado textual instalado no Ollama ainda têm documentação de licença pendente.
+
 ## Auditoria pré-release
 
 - SBOM, lockfiles, atualização de dependências com CVE scan, assinatura de instalador (quando disponível), verificação de plugins, testes de upload/SSRF/path, documento de licenças, políticas de privacidade e backup/recovery.
@@ -1204,6 +1216,8 @@ O Imago permite [editar uma seleção](evidence/imago_edicao_mascara.md) e [expa
 Qualificar por motor os perfis físicos de câmera, referências múltiplas e LoRAs herdadas. Na publicação web, verificar acesso no domínio, restauro de backup e recuperação após interrupção. Cada item entra na interface após testar a ação no runtime dedicado.
 
 A [Fase 09](evidence/fase_09.md) entregou a conferência de entradas dinâmicas de referência no seletor, na API e no worker. Ela aprofunda a verificação do zoom guiado e dos adaptadores Pika por modo e registra quais combinações têm vídeo comprovado.
+
+A [Fase 10](evidence/fase_10.md) fecha a primeira implantação técnica. O catálogo expõe a origem e os termos dos motores e LoRAs, com status para evidências pendentes. Os SBOMs e as verificações de restauro completam os itens A-008 e A-018 no escopo de engenharia.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

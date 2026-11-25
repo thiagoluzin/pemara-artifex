@@ -14,7 +14,7 @@ from app.generation.cinema_profile import (
 )
 from app.generation.contracts import SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
-from app.generation import quick_video
+from app.generation import model_licenses, quick_video
 from app.generation.music import ACE, ACE_PROFILE, GENRES, ENGINE as MUSIC_ENGINE, PROFILE as MUSIC_PROFILE
 from app.generation.registry import ENGINE_ID, PROFILES
 from app.generation.sonus_profile import PROFILE as SONUS_PROFILE
@@ -69,7 +69,7 @@ def list_engines(
         items.extend(quick_video.manifest(service.cinema, profile) for profile in quick_video.VARIANTS)
     if mediaType in (None, "audio"):
         items.extend((service.sonus.check(), service.seedvc.check(), service.music.check(), service.music.check(ACE)))
-    return {"items": items}
+    return {"items": items, "licenseInventory": model_licenses.inventory()}
 
 
 @router.get("/engines/{engine_id}")
@@ -134,10 +134,10 @@ def list_loras(request: Request, engineId: str | None = None, profileId: str | N
         if not variant or clipMode not in variant[2] or engineId not in (None, variant[0]):
             raise WorkspaceError(422, "LORA_PROFILE_INVALID", "Escolha um perfil e um modo do Cinema.")
         required = next((name for folder, name, *_ in quick_video.files_for(profileId, clipMode) if folder == "loras"), None)
-        return {"items": [{**item, "compatibility": binding(item, required)}
+        return {"items": [model_licenses.describe_lora({**item, "compatibility": binding(item, required)})
                           for item in request.app.state.generation.cinema.loras.list()]}
     return {
-        "items": request.app.state.generation.loras.list()
+        "items": [model_licenses.describe_lora(item) for item in request.app.state.generation.loras.list()]
         if engineId in (None, ENGINE_ID)
         else []
     }

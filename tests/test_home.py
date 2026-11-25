@@ -93,6 +93,23 @@ def test_cinema_exposes_only_reference_slots_verified_by_the_runtime(page):
     expect(add).to_be_visible()
 
 
+def test_models_show_exact_license_evidence_and_unresolved_adapter(page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#modelos")
+    section = page.locator("section.workspace-panel").filter(
+        has=page.get_by_role("heading", name="Pika Flex", exact=True)
+    )
+    section.get_by_text("Origem e licenças", exact=True).click()
+    expect(section.get_by_text("pika_h3_flex_ref2va_v1_bf16.safetensors", exact=True)).to_be_visible()
+    expect(section.get_by_role("link", name="MiniMax H3 Community License").first).to_be_visible()
+    assert section.evaluate("section => section.scrollWidth <= section.clientWidth")
+    fix = page.locator("section.workspace-panel").filter(
+        has=page.get_by_role("heading", name=re.compile(r"^Qwen-Image 2.1 \+"))
+    )
+    fix.get_by_text("Origem e licenças", exact=True).click()
+    expect(fix.get_by_text("Licença ou origem a confirmar", exact=False)).to_be_visible()
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900), (1280, 720), (390, 844)])
 def test_layout_and_real_capability_response(page, width, height):
     use_demo_projects(page)

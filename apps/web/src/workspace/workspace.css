@@ -233,3 +233,4 @@
 .camera-guides figure { margin: 0; }
 .camera-guides figure > div { overflow: hidden; }
 .camera-guides img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.model-licenses { overflow-wrap: anywhere; }

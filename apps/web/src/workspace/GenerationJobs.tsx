@@ -4,6 +4,8 @@ import type { CinemaQuality, FrameSpan, GenerationJob, ImageProfile } from './ge
 import { STAGE_MESSAGES, STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
 import { CopyToProject } from './ProductionActions'
 import { Feedback } from './Shared'
+import { LoRALicense, ModelLicenses } from './ModelLicenses'
+import type { LoraLicenseEvidence, ModelLicenseInventory } from './ModelLicenses'
 import type { Asset } from './types'
 
 const NOTE_LABELS = {
@@ -295,6 +297,7 @@ interface Lora {
   filename: string
   baseFamily: string | null
   compatibility: 'unknown' | 'unsupported_profile' | 'incompatible'
+  licenseEvidence?: LoraLicenseEvidence
 }
 
 const ENGINE_STATES: Record<string, string> = {
@@ -307,7 +310,7 @@ const LORA_STATES = {
 }
 
 export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean }) {
-  const engines = useWorkspaceResource<{ items: Engine[] }>('/v1/engines')
+  const engines = useWorkspaceResource<{ items: Engine[]; licenseInventory?: ModelLicenseInventory }>('/v1/engines')
   const profiles = useWorkspaceResource<{ items: Pick<ImageProfile, 'id' | 'engineId' | 'name'>[] }>('/v1/profiles')
   const [showLoras, setShowLoras] = useState(false)
   const loras = useWorkspaceResource<{ items: Lora[] }>(showLoras ? '/v1/loras' : null)
@@ -330,12 +333,13 @@ export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean })
         : <p className="item-meta">{engine.modes.map(mode => modeNames[mode] ?? mode).join(' · ')} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
       {profiles.data?.items.filter((profile) => profile.engineId === engine.id).map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
       {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
+      {engines.data?.licenseInventory && <ModelLicenses engine={engine.id} inventory={engines.data.licenseInventory} />}
     </section>)}
     <details className="workspace-panel" onToggle={(event) => setShowLoras(event.currentTarget.open)}>
       <summary>LoRAs locais</summary>
       <Feedback loading={loras.loading} error={loras.error} onRetry={loras.reload} />
       {loras.data?.items.length === 0 && <p className="workspace-empty">Nenhuma LoRA no catálogo dedicado.</p>}
-      {loras.data?.items.map((lora) => <p className="item-meta" key={lora.filename}>{lora.filename} · {LORA_STATES[lora.compatibility]}</p>)}
+      {loras.data?.items.map((lora) => <p className="item-meta" key={lora.filename}>{lora.filename} · {LORA_STATES[lora.compatibility]}<LoRALicense evidence={lora.licenseEvidence} /></p>)}
     </details>
   </>
 }

@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "checkedOn": "2026-11-25",
+  "engines": {
+    "minimax_h3_image": [
+      "minimax_h3_image_pruned_w4a8.safetensors",
+      "minimax_h3_image_vae_fp16.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+    ],
+    "qwen_image_21": [
+      "qwen_image_2.1_int8_convrot.safetensors",
+      "qwen3vl_8b_int8_convrot.safetensors",
+      "qwen_image_2.1_vae_bf16.safetensors"
+    ],
+    "qwen_image_21_fix": [
+      "qwen_image_2.1_int8_convrot.safetensors",
+      "qwen3vl_8b_int8_convrot.safetensors",
+      "qwen_image_2.1_vae_bf16.safetensors",
+      "qwen2.1-detail-fix-2.0.safetensors"
+    ],
+    "hidream_o1": [
+      "hidream_o1_image_bf16.safetensors"
+    ],
+    "minimax_h3_video": [
+      "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "H3-Icy-real-v1_000004200.safetensors"
+    ],
+    "fasth3_text_video": [
+      "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors"
+    ],
+    "h3_base_native": [
+      "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors"
+    ],
+    "fasth3_omni": [
+      "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors"
+    ],
+    "pika_flex": [
+      "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors",
+      "pika_h3_flex_fl2va_v1_bf16.safetensors",
+      "pika_h3_flex_ref2va_v1_bf16.safetensors"
+    ],
+    "h3_choreography": [
+      "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors"
+    ],
+    "drama3_local": [
+      "Drama 3 · checkpoint do pacote Windows",
+      "Drama 3 · codec.gguf"
+    ],
+    "seed_vc_local": [
+      "seed-vc-mlx-f16.gguf",
+      "htdemucs-f16.gguf"
+    ],
+    "yue2_local": [
+      "yue2_3b_int8_convrot.safetensors",
+      "Compositor textual local (Ollama)"
+    ],
+    "ace_step_local": [
+      "acestep-v15-turbo e VAE",
+      "Qwen3-Embedding-0.6B",
+      "Compositor textual local (Ollama)"
+    ]
+  },
+  "artifacts": {
+    "minimax_h3_fl2va_pruned_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "e889202c41dafb67b10d67b97f0d8541508036a6090af23425a5c2615d03c47a"
+    },
+    "minimax_h3_ref2va_pruned_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779"
+    },
+    "minimax_h3_video_vae_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
+    },
+    "minimax_h3_audio_vae_fp32.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_audio_vae_fp32.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+    },
+    "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "terms": [
+        "qwen-vl"
+      ],
+      "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
+    },
+    "minimax_h3_image_pruned_w4a8.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/a70325ac34ca5c0c83df578bb5e02237460c1d8d/diffusion_models/minimax_h3_image_pruned_w4a8.safetensors",
+      "terms": [
+        "h3-image"
+      ],
+      "sha256": "517cc19b85348386f4df7c806dce80d839d0899e7cdaa3e1dbb09de964381dbb"
+    },
+    "minimax_h3_image_vae_fp16.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/a70325ac34ca5c0c83df578bb5e02237460c1d8d/vae/minimax_h3_image_vae_fp16.safetensors",
+      "terms": [
+        "h3-image"
+      ],
+      "sha256": "d80e9c2e5cfc9844869961ff5a58c9a9e52182df6bfb30b26018dd7f348721af"
+    },
+    "qwen_image_2.1_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/aacf31a6d48e707f352ecba714cee0680da3479b/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "terms": [
+        "qwen-image"
+      ],
+      "sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d"
+    },
+    "qwen3vl_8b_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/aacf31a6d48e707f352ecba714cee0680da3479b/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "terms": [
+        "qwen-image"
+      ],
+      "note": "O registro se refere ao pacote Comfy-Org, que declara Qwen Research. O cartão do Qwen3-VL-8B original declara Apache-2.0.",
+      "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f"
+    },
+    "qwen_image_2.1_vae_bf16.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "terms": [
+        "qwen-image"
+      ],
+      "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+    },
+    "qwen2.1-detail-fix-2.0.safetensors": {
+      "status": "unverified",
+      "sourceUrl": "https://huggingface.co/e-n-v-y/Qwen-Image-2.1-Fix-v2.0/blob/045f682888e1f32977d1d7358e5022228fbac4f8/qwen2.1-detail-fix-2.0.safetensors",
+      "terms": [],
+      "note": "O hash coincide com o publicador. A página consultada não declara um termo próprio para a LoRA. O perfil usa o Qwen-Image 2.1, que tem seus próprios termos.",
+      "sha256": "3f00361145703a64c7b9812d7797079820a1f7b0dbb5768b9d3df1f3c7750dfa"
+    },
+    "hidream_o1_image_bf16.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/blob/7b75f4cd7e757d55d9bd1d30fb40375fb446f38c/checkpoints/hidream_o1_image_bf16.safetensors",
+      "terms": [
+        "hidream"
+      ],
+      "sha256": "0520134a47e5b2bacea25804b2a6021413eb95945344b5a953aa14170edff1aa"
+    },
+    "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/FastVideo/FastVideo-FastH3-Comfy/blob/ec1e3aa374a91c57b0b94a1623b7e657c0498cf2/diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "0922785978dc9bfe1adf27d8b291b0ca763f9f165f882e6cb297c72fbb6deda8"
+    },
+    "fasth3_omniref_8step_pruned_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/FastVideo/FastH3-Omni-Comfy/blob/82eff2a6eee6c962846879f4bab52610a4df24d3/diffusion_models/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "sha256": "851b2dc9670ed864b7f1e951ac9da047d83b1c04ded9bfcc1a9e5bba0ee33f80"
+    },
+    "pika_h3_flex_fl2va_v1_bf16.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_fl2va_v1_bf16.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "note": "Adaptador Pika e Mellis, convertido para ComfyUI e distribuído como derivado do MiniMax H3.",
+      "sha256": "cc5453aeecd6189468409003fe4cf1b57e52ff3a830a0a154b87decbe07358b7"
+    },
+    "pika_h3_flex_ref2va_v1_bf16.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/MiniMax-H3/blob/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "note": "Adaptador Pika e Mellis, convertido para ComfyUI e distribuído como derivado do MiniMax H3.",
+      "sha256": "de3745ceb7d8d5c20898dd8fa3a05f1c0b00089ccd55297b2a8bab95c766b0e0"
+    },
+    "H3-Icy-real-v1_000004200.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://civitai.com/api/v1/model-versions/3308945",
+      "terms": [
+        "h3-video",
+        "icy"
+      ],
+      "note": "ICY Realism H3 v1.0, identificado pelo hash publicado no Civitai.",
+      "sha256": "c61dc1f0554f238d6303a552bc5d799d29d4a3efd58b230b6c894853d3bba0d1"
+    },
+    "yue2_3b_int8_convrot.safetensors": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/Comfy-Org/YuE2/blob/2f76ca75e6ee094169de899cc7fc99d6887e2196/checkpoints/yue2_3b_int8_convrot.safetensors",
+      "terms": [
+        "yue2"
+      ],
+      "sha256": "96fe199377309001ed8cd26a944baeee8cc31a20ba7c36d1d3c0a7e1f4149db6"
+    },
+    "seed-vc-mlx-f16.gguf": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/fd2fe4c3195bc410f8b817bf7c7519fd822686fb/SeedVC-MLX-GGUF/seed-vc-mlx-f16.gguf",
+      "terms": [
+        "seed"
+      ],
+      "note": "SHA-256 conferido contra o recibo de instalação e o publicador.",
+      "sha256": "39b79042fd5560a1c642ac96cef451dbc81c08880f85e9c4b92b685add60f500"
+    },
+    "htdemucs-f16.gguf": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/fd2fe4c3195bc410f8b817bf7c7519fd822686fb/HTDemucs-GGUF/htdemucs-f16.gguf",
+      "terms": [
+        "demucs"
+      ],
+      "note": "SHA-256 conferido contra o recibo de instalação e o publicador.",
+      "sha256": "f8c54ba35df95aafea7881eac214b58ec18a73cbcb6ff5a90f4b762631a286b6"
+    },
+    "Drama 3 · checkpoint do pacote Windows": {
+      "status": "declared",
+      "sourceUrl": "https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md",
+      "terms": [
+        "fish-community"
+      ],
+      "note": "O aviso do pacote Windows identifica a revisão do checkpoint."
+    },
+    "Drama 3 · codec.gguf": {
+      "status": "declared",
+      "sourceUrl": "https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md",
+      "terms": [
+        "fish-codec"
+      ]
+    },
+    "acestep-v15-turbo e VAE": {
+      "status": "declared",
+      "sourceUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/tree/19671f406d603126926c1b7e2adc169acbcade22",
+      "terms": [
+        "ace"
+      ],
+      "note": "O runtime usa um conjunto de pesos. O catálogo apresenta os termos publicados para o conjunto de referência."
+    },
+    "Qwen3-Embedding-0.6B": {
+      "status": "declared",
+      "sourceUrl": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B",
+      "terms": [
+        "ace-embed"
+      ]
+    },
+    "Compositor textual local (Ollama)": {
+      "status": "unverified",
+      "terms": [],
+      "note": "A instalação identifica a tag do derivado. A revisão e os termos dos pesos do derivado aguardam comprovação."
+    }
+  },
+  "terms": {
+    "h3-video": {
+      "name": "MiniMax H3 Community License",
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/12253298adb81e36757eabebb81d2ba1c0cc70cc/LICENSE",
+      "note": "Consulte as condições territoriais, a política de uso e as obrigações para oferecer o serviço a terceiros nas seções II a V."
+    },
+    "h3-image": {
+      "name": "MiniMax H3 Image Community License",
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/8ced60068623def5b74b4d10558117cb61d6482d/LICENSE",
+      "note": "O acordo da versão Image tem condições territoriais, de hospedagem e de uso aceitável."
+    },
+    "qwen-image": {
+      "name": "Qwen Research License Agreement",
+      "url": "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/d26bb61231c349cf6b7896fa83353113880e1ba3/LICENSE",
+      "note": "O termo concede pesquisa e avaliação não comerciais. Uso comercial dos materiais exige licença separada do Qwen."
+    },
+    "qwen-vl": {
+      "name": "Apache-2.0 do Qwen3-VL",
+      "url": "https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct/tree/0cfaf48183f594c314753d30a4c4974bc75f3ccb",
+      "note": "O acordo H3 identifica a base do encoder Qwen3-VL-32B como componente Apache-2.0."
+    },
+    "hidream": {
+      "name": "MIT do HiDream-O1-Image",
+      "url": "https://huggingface.co/HiDream-ai/HiDream-O1-Image/tree/0b0901d99f200389e138c61946af1185f5f49a13",
+      "note": "MIT conforme o cartão do autor e a distribuição ComfyUI."
+    },
+    "yue2": {
+      "name": "CC BY-NC 4.0",
+      "url": "https://creativecommons.org/licenses/by-nc/4.0/legalcode.en",
+      "note": "A distribuição dos pesos pelo Comfy declara uso não comercial e atribuição."
+    },
+    "ace": {
+      "name": "MIT do ACE-Step 1.5",
+      "url": "https://huggingface.co/ACE-Step/Ace-Step1.5/tree/19671f406d603126926c1b7e2adc169acbcade22",
+      "note": "MIT declarado para o pacote de pesos de referência."
+    },
+    "ace-embed": {
+      "name": "Apache-2.0 do Qwen3-Embedding-0.6B",
+      "url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B",
+      "note": "Termos do encoder de referência usado pelo ACE-Step."
+    },
+    "fish-community": {
+      "name": "Fish Audio Community License v1.0",
+      "url": "https://huggingface.co/fishaudio/drama-3/blob/dd64a85cd82e9521f7202610ede97b367fc83946/LICENSE",
+      "note": "Revisão dos pesos declarada no aviso do pacote Windows. O cartão da revisão atual pode indicar outros termos."
+    },
+    "fish-codec": {
+      "name": "Fish Audio Research License",
+      "url": "https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md",
+      "note": "O aviso do codec derivado de s2.cpp exige licença escrita separada para uso comercial."
+    },
+    "seed": {
+      "name": "GPL-3.0 do Seed-VC",
+      "url": "https://huggingface.co/Plachta/Seed-VC/tree/257283f9f41585055e8f858fba4fd044e5caed6e",
+      "note": "GPL-3.0 declarada na publicação original e pelo distribuidor da versão GGUF."
+    },
+    "demucs": {
+      "name": "MIT do HTDemucs",
+      "url": "https://github.com/facebookresearch/demucs/blob/main/LICENSE",
+      "note": "O distribuidor GGUF declara MIT para sua conversão HTDemucs."
+    },
+    "icy": {
+      "name": "Permissões de ICY Realism H3 no Civitai",
+      "url": "https://civitai.com/api/v1/models/2924293",
+      "note": "Permissões declaradas pelo autor dessa LoRA. Os termos da base MiniMax H3 continuam pertinentes."
+    }
+  }
+}

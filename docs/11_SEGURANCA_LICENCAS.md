@@ -37,6 +37,14 @@
 - Clonagem de voz: exigir consentimento/documentação de autorização, opção de revogar e proteção de dados.
 - A presença de código no GitHub **não comprova** licença permissiva: revisar `LICENSE`, notices e dependências.
 
+### Inventário dos motores do ARTIFEX
+
+[Inventário de licenças](../references/model_licenses.json) reúne as fontes, as revisões disponíveis, os SHA-256 e os termos declarados para os componentes dos 14 motores do catálogo. No ARTIFEX, abra **Modelos → Origem e licenças**. Para uma LoRA, o catálogo compara nome e SHA-256 com o registro antes de exibir termos associados ao arquivo. Um cartão sem licença ou uma instalação sem origem rastreável recebe status **a confirmar**.
+
+Os acordos do MiniMax H3 de vídeo e de imagem têm condições próprias para território, usuários e serviço hospedado. Os termos do Qwen-Image 2.1, do YuE2 e do codec local do Drama 3 têm condições de uso não comercial ou licenciamento separado. A lista preserva a distinção entre os termos dos pesos e os do software. [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) · [MiniMax H3 Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE) · [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE) · [YuE2](https://huggingface.co/Comfy-Org/YuE2) · [Aviso do Drama 3 Windows](https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md)
+
+Os registros informam a evidência encontrada. A validação de finalidade e distribuição usa os termos dos titulares e, quando exigida, a autorização correspondente. A LoRA Qwen Detail Fix e o derivado textual instalado no Ollama ainda têm documentação de licença pendente.
+
 ## Auditoria pré-release
 
 - SBOM, lockfiles, atualização de dependências com CVE scan, assinatura de instalador (quando disponível), verificação de plugins, testes de upload/SSRF/path, documento de licenças, políticas de privacidade e backup/recovery.

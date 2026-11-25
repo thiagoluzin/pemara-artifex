@@ -1,4 +1,6 @@
 import { MotionStudio } from '../workspace/MotionStudio'
+import { LoRALicense } from '../workspace/ModelLicenses'
+import type { LoraLicenseEvidence } from '../workspace/ModelLicenses'
 import { defaultMotion, emptyAnchors } from '../workspace/generation'
 import { ReferencePicker } from './ReferencePicker'
 import { useState } from 'react'
@@ -38,7 +40,7 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
   const modeState = engine?.modes[draft.mode]
   const referenceCounts = modeState?.referenceCounts ?? []
   const [showAdapters, setShowAdapters] = useState(false)
-  const adapters = useWorkspaceResource<{items:{filename:string;sha256:string;compatibility:keyof typeof adapterState}[]}>(
+  const adapters = useWorkspaceResource<{items:{filename:string;sha256:string;compatibility:keyof typeof adapterState;licenseEvidence?:LoraLicenseEvidence}[]}>(
     showAdapters && !fixed ? apiUrl('/v1/loras',{profileId:draft.profileId,clipMode:draft.mode}) : null)
   const modes: Partial<Record<Mode, ModeOption>> = {...engine?.modes, ...(engine?.profileId === 'h3_base_native_v1' ? {fixed:{available: fixedReady, reasons:[]}} : {})}
   function initialRefs(mode: Mode, state?: ModeOption) {
@@ -104,7 +106,8 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
       {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
       {adapters.error && <button type="button" onClick={adapters.reload}>Consultar LoRAs novamente</button>}
       {adapters.data?.items.map(item=><p key={item.filename}>{item.filename} · {adapterState[item.compatibility]}
-        {item.compatibility === 'bound' && item.sha256 && <> · SHA-256 <code title={item.sha256}>{item.sha256.slice(0, 12)}</code></>}</p>)}
+        {item.compatibility === 'bound' && item.sha256 && <> · SHA-256 <code title={item.sha256}>{item.sha256.slice(0, 12)}</code></>}
+        <LoRALicense evidence={item.licenseEvidence} /></p>)}
       {adapters.data?.items.length === 0 && <p>Nenhuma LoRA indexada.</p>}
     </details>}
     {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · sem áudio</p>}

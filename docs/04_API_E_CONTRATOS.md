@@ -180,6 +180,10 @@ No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quan
 - A criação e a atualização de personagem aceitam `sceneLook` com `sceneId`, `wardrobe` e de uma a três `referenceAssetIds` do projeto. Uma atualização com `expectedRevision` preserva os figurinos das outras cenas. `GET /v1/projects/{projectId}/cinema/scenes/{sceneId}/characters/{characterId}` devolve a ficha para abrir o Cinema com as imagens na ordem salva.
 - `GET /v1/loras?profileId=…&clipMode=…` qualifica os arquivos para o modo solicitado. Uma vinculação Pika Flex exige o SHA-256 da versão qualificada. O catálogo de câmera envia a direção textual ao motor. A disponibilidade do zoom guiado vem de `/v1/cinema/options`.
 
+## Inventário de licenças
+
+`GET /v1/engines` devolve `licenseInventory` junto a `items`. O inventário versionado relaciona motores, artefatos e textos dos titulares. `GET /v1/loras`, com ou sem o filtro de perfil e modo, devolve `licenseEvidence.status`. A evidência de um arquivo só é associada quando o SHA-256 atual coincide com o registro. `unverified` indica documentação a confirmar, inclusive quando a fonte do arquivo foi encontrada e o publicador não declarou termos para ele.
+
 ## Projeto portátil e sessão web
 
 - `GET /v1/projects/{projectId}/package` baixa um ZIP com o catálogo, as revisões e os arquivos do projeto. `POST /v1/projects/package/restore` recebe `application/zip` e retorna `201` com `projectId` e `assetCount`. A API prepara a cópia em armazenamento temporário antes de publicar o projeto, verifica SHA-256, vínculos do catálogo e assinatura das mídias. Um projeto já existente retorna `409`.
