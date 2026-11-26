@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { observeSessionResponse, onSessionRestored } from '../remoteSession'
+import type { Asset } from './types'
 
 export class WorkspaceApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly details?: {assetId?: string}) {
@@ -29,6 +30,22 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   }
   if (body === null) throw new Error('Resposta vazia da API local')
   return body as T
+}
+
+export async function extractVideoFrame(videoId: string, frame: number, requestId: string, projectId: string | null) {
+  let asset: Asset
+  try {
+    asset = await apiRequest<Asset>(`/v1/assets/${videoId}/frames`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ frame, requestId }),
+    })
+  } catch (error) {
+    if (!(error instanceof WorkspaceApiError) || error.code !== 'ASSET_DUPLICATE' || !error.details?.assetId) throw error
+    asset = await apiRequest<Asset>(`/v1/assets/${error.details.assetId}`)
+  }
+  if (asset.projectId !== projectId || asset.kind !== 'image') {
+    throw new WorkspaceApiError(409, 'FRAME_SCOPE_MISMATCH', 'O quadro não está disponível na biblioteca deste projeto.')
+  }
+  return asset
 }
 
 export function useWorkspaceResource<T>(url: string | null) {

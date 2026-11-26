@@ -91,6 +91,7 @@ def test_camera_plan_preview_save_and_reopen():
             "error": {"code": "GENERATION_UNAVAILABLE", "message": "Execução isolada de teste."},
         }))
         open_plan.press("Enter")
+        page.get_by_text(re.compile(r"^Opções de vídeo")).press("Enter")
         camera = page.get_by_role("combobox", name="Direção textual de câmera")
         saved = camera.get_by_role("option", name="Plano salvo na cena")
         expect(camera).to_have_value(re.compile(r"Abertura.*lente 35 mm.*Encerramento.*lente 51 mm"))

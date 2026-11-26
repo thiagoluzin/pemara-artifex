@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import { apiRequest, apiUrl, extractVideoFrame, useWorkspaceAction, useWorkspaceResource } from './api'
 import { Feedback } from './Shared'
 import type { Asset, Page, ProjectCard } from './types'
 
@@ -42,7 +42,7 @@ export function ContinueFrame({ video, displayedFrame }: { video: Asset; display
     <label className="field">Quadro de partida (a partir de 0)<input type="number" min="0" step="1" value={frame}
       onChange={e => { setFrame(e.target.value); setAnchor(undefined) }} /></label>
     <button type="button" className="workspace-button" disabled={!/^\d+$/.test(frame)} onClick={async () => {
-      setAnchor(await action.run(video.id + '/' + frame, id => derive('/v1/assets/' + video.id + '/frames', {frame: Number(frame)}, id)))
+      setAnchor(await action.run(video.id + '/' + frame, id => extractVideoFrame(video.id, Number(frame), id, video.projectId)))
     }}>Preparar âncora</button>
     <Feedback error={action.error?.message} />
     {anchor && <><img width="160" src={anchor.thumbnailUrl ?? undefined} alt={'Quadro de partida ' + frame} />

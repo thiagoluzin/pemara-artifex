@@ -180,6 +180,9 @@ export interface GenerationJob {
     seed: number | null
     width?: number
     height?: number
+    frames?: number
+    fps?: number
+    contentKind?: TextVideoConsent['contentKind']
     durationSeconds?: number
     audio?: {
       sampleRate: number; sampleCount: number; channels: number; codec: string; waveform: number[]

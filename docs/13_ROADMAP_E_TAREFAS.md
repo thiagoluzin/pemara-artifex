@@ -28,6 +28,8 @@ A [Fase 11](../evidence/fase_11.md) inicia a segunda implantação com **Câmera
 
 A [Fase 12](../evidence/fase_12.md) leva o plano da cena ao Cinema como direção textual. Antes de gerar, o criador pode conferir os dois enquadramentos e escolher a direção que acompanha o pedido ao Codex.
 
+A [Fase 13](../evidence/fase_13_cinema.md) reúne pedido, fila, reprodução e continuação dentro de **Cinema**. O criador escolhe um quadro do resultado para abrir o próximo take na mesma página.
+
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](../evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
 As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](../prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.

@@ -32,7 +32,7 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 
 ## Caminho iniciante: vídeo
 
-**Cinema → motor e modo → referências → Gerar vídeo.** O Codex usa as referências escolhidas e consulta a capacidade do motor.
+**Cinema → pedido, modo e tipo de produção → Gerar vídeo.** Referências aparecem nos modos que as usam. **Opções de vídeo** reúne o motor e os ajustes de direção e saída. Na mesma tela, assista aos vídeos em **Resultados** e prepare o próximo take com **Continuar do último quadro** ou **Usar quadro exibido**.
 
 Campos: `styleProfileId`, `durationSeconds`, `aspectRatio`, `qualityTier`, `engineId`, `referenceAssetIds`, `projectId`. Mostrar duração máxima por take, diferença entre duração total da sequência e capacidade nativa; 30/60 s pode exigir múltiplos takes. Não oferecer opção impossível sem explicação.
 

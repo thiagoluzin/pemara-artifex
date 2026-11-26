@@ -2,6 +2,7 @@
 
 import os
 import re
+import subprocess
 from uuid import uuid4
 from pathlib import Path
 
@@ -282,6 +283,118 @@ def conversation(page):
 
     page.route(re.compile(r"/v1/codex/turns(?:/|$)"), handle_turn)
     return expected_requests, state
+
+
+def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversation, tmp_path):
+    requests, state = conversation
+    collection, job_id, video_id, anchor_id = (str(uuid4()) for _ in range(4))
+    page.route("**/v1/quick", lambda route: route.fulfill(json={"collectionId": collection, "videoReady": True}))
+    modes = {name: {"available": True, "reasons": []} for name in ("text", "first")}
+    fast = "fasth3_text_video_v1"
+    base = "h3_base_native_v1"
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+        "workerReady": True, "engines": [
+            {"profileId": base, "name": "MiniMax H3 Base", "modes": modes},
+            {"profileId": fast, "name": "FastH3 V2", "modes": {"text": modes["text"]}},
+        ], "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
+    }))
+    poster = "/fixture-cinema-poster.webp"
+    source = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/atlas-boreal.webp"
+    page.route(f"**{poster}", lambda route: route.fulfill(path=source, content_type="image/webp"))
+    media = tmp_path / "cinema.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=144x256:rate=24",
+        "-frames:v", "124", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", str(media),
+    ], check=True, timeout=20)
+    media_bytes = media.read_bytes()
+
+    def serve_video(route):
+        bounds = re.fullmatch(r"bytes=(\d+)-(\d*)", route.request.headers.get("range", ""))
+        if bounds:
+            start = int(bounds[1])
+            end = min(int(bounds[2]) if bounds[2] else len(media_bytes) - 1, len(media_bytes) - 1)
+            route.fulfill(status=206, content_type="video/mp4", body=media_bytes[start:end + 1], headers={
+                "Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{len(media_bytes)}",
+            })
+        else:
+            route.fulfill(body=media_bytes, content_type="video/mp4", headers={"Accept-Ranges": "bytes"})
+
+    page.route("**/fixture-cinema.mp4", serve_video)
+    job = {"jobId": job_id, "projectId": collection, "mediaType": "video", "status": "QUEUED",
+           "stage": None, "progress": 0, "engineId": "fasth3_text_video", "receipt": None}
+    page.route(f"**/v1/generations?projectId={collection}&mediaType=video", lambda route: route.fulfill(json={
+        "items": [job] if requests else [],
+    }))
+    anchor = {"id": anchor_id, "projectId": collection, "kind": "image", "filename": "quadro-final.png", "thumbnailUrl": poster}
+    page.route("**/v1/assets?*", lambda route: route.fulfill(json={"items": [], "nextCursor": None}))
+    page.route(f"**/v1/assets/{anchor_id}", lambda route: route.fulfill(json=anchor))
+    page.route(f"**/v1/assets/{video_id}/frames", lambda route: route.fulfill(status=409, json={
+        "error": {"code": "ASSET_DUPLICATE", "message": "Quadro já registrado.", "details": {"assetId": anchor_id}},
+    }))
+    open_home(page)
+    for label in ("Cinema", "Imago", "Sonus", "Musica"):
+        expect(page.locator(".module-card").filter(has_text=label)).to_be_visible()
+    page.get_by_role("button", name=re.compile(r"^Cinema")).click()
+    url = page.url
+    results = page.get_by_role("region", name="Resultados", exact=True)
+    expect(results.get_by_text("Os vídeos da fila e os resultados aparecem aqui.")).to_be_visible()
+    expect(page.get_by_role("combobox", name="Motor de vídeo")).to_be_hidden()
+    page.get_by_text(re.compile(r"^Opções de vídeo")).press("Enter")
+    page.get_by_role("combobox", name="Motor de vídeo").select_option(fast)
+    page.get_by_text(re.compile(r"^Opções de vídeo")).press("Enter")
+    draft = page.get_by_role("textbox", name="O que você quer pedir ao Codex?")
+    draft.fill("Um farol se acende ao anoitecer.")
+    page.get_by_role("combobox", name="Tipo de produção").select_option("animation")
+    state.update(status="completed", jobId=job_id)
+    page.get_by_role("button", name="Gerar vídeo").press("Enter")
+    expect(results.get_by_role("status", name="Estado da geração")).to_have_text("Na fila")
+    expect(draft).to_have_value("")
+    job.update(status="COMPLETED", receipt={
+        "artifactId": video_id, "previewUrl": "/fixture-cinema.mp4", "thumbnailUrl": poster,
+        "fps": 24, "durationSeconds": 124 / 24, "width": 144, "height": 256, "contentKind": "animation",
+    })
+    player = results.get_by_label("Prévia do vídeo gerado")
+    expect(player).to_be_visible()
+    player.evaluate("element => element.play()")
+    page.wait_for_function("document.querySelector('.cinema-result video').currentTime > 0")
+    player.evaluate("element => { element.pause(); element.currentTime = 1.02 }")
+    expect(results.get_by_role("button", name="Usar quadro exibido")).to_be_visible()
+    extend = results.get_by_role("button", name="Continuar do último quadro")
+    expect(extend).to_be_disabled()
+    results.get_by_label("Motor para continuar").select_option(base)
+    if capture := os.environ.get("PEMARA_CINEMA_CAPTURE"):
+        page.screenshot(path=Path(capture) / "cinema-desktop.png", animations="disabled")
+    with page.expect_request(f"**/v1/assets/{video_id}/frames") as extraction:
+        extend.click()
+    assert extraction.value.post_data_json["frame"] == 123
+    expect(draft).to_be_focused()
+    expect(page.get_by_text("Quadro 124 como âncora inicial.", exact=False)).to_be_visible()
+    expect(page.get_by_role("combobox", name="Âncora inicial")).to_have_value(anchor_id)
+    expect(page.get_by_role("combobox", name="Tipo de produção")).to_have_value("animation")
+    expect(page).to_have_url(url)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+    page.get_by_role("button", name="Ver resultados").press("Enter")
+    expect(results.get_by_role("heading", name="Resultados")).to_be_focused()
+    page.wait_for_function("""() => {
+        const video = document.querySelector('.cinema-result video')
+        return Math.abs(video.currentTime - 1.02) < 0.01 && !video.seeking
+    }""", timeout=5000)
+    with page.expect_request(f"**/v1/assets/{video_id}/frames") as displayed:
+        results.get_by_role("button", name="Usar quadro exibido").click()
+    assert displayed.value.post_data_json["frame"] == 24
+    expect(page.get_by_text("Quadro 25 como âncora inicial.", exact=False)).to_be_visible()
+    if capture:
+        page.screenshot(path=Path(capture) / "cinema-mobile.png", animations="disabled", full_page=True)
+    draft.fill("A câmera se aproxima lentamente do farol.")
+    with page.expect_request("**/v1/codex/turns") as continuation:
+        page.get_by_role("button", name="Gerar vídeo").press("Enter")
+    payload = continuation.value.post_data_json["videoGeneration"]
+    assert (payload["projectId"], payload["profileId"], payload["clipMode"]) == (collection, base, "first")
+    assert payload["referenceAssetIds"] == [anchor_id]
+    assert payload["orientation"] == "portrait"
+    assert len(requests) == 2
+    expect(page).to_have_url(url)
 
 
 def test_musica_generates_without_any_projects(page, conversation):

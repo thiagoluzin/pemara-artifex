@@ -288,7 +288,7 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 
 ## Caminho iniciante: vídeo
 
-**Cinema → motor e modo → referências → Gerar vídeo.** O Codex usa as referências escolhidas e consulta a capacidade do motor.
+**Cinema → pedido, modo e tipo de produção → Gerar vídeo.** Referências aparecem nos modos que as usam. **Opções de vídeo** reúne o motor e os ajustes de direção e saída. Na mesma tela, assista aos vídeos em **Resultados** e prepare o próximo take com **Continuar do último quadro** ou **Usar quadro exibido**.
 
 Campos: `styleProfileId`, `durationSeconds`, `aspectRatio`, `qualityTier`, `engineId`, `referenceAssetIds`, `projectId`. Mostrar duração máxima por take, diferença entre duração total da sequência e capacidade nativa; 30/60 s pode exigir múltiplos takes. Não oferecer opção impossível sem explicação.
 
@@ -701,6 +701,11 @@ Cinema e Imago abrem em telas próprias. No Cinema, modos e perfis vêm de `/v1/
 
 Os pedidos passam pelo Codex App Server com o perfil autorizado. Para preservar as chaves de mídia e a fila existentes, o backend mantém uma coleção interna de criações avulsas fora da lista de projetos. A primeira geração cria a coleção de forma idempotente. As âncoras também estão disponíveis diretamente no Cinema avulso.
 
+## Gerar, assistir e continuar no Cinema
+
+Escreva o pedido, confira o destino em **Salvar em**, declare o tipo de produção e clique em **Gerar vídeo**. **Resultados** acompanha a fila e mostra os vídeos do destino escolhido. Em telas estreitas, **Ver resultados** leva até a lista na mesma página. Motor, direção da câmera, qualidade e orientação ficam em **Opções de vídeo**.
+
+Em um vídeo concluído, use **Continuar do último quadro**. Para outro ponto, pause ou avance o player e use **Usar quadro exibido**. O quadro entra como **Âncora inicial** no pedido do próximo take. O Cinema mantém o motor selecionado quando ele aceita a âncora. Quando a entrada é incompatível, o seletor **Motor para continuar** mostra as opções disponíveis. O próximo render começa quando você confirma **Gerar vídeo**. [Referência de fluxo do Google Flow](https://support.google.com/flow/answer/16935718)
 
 ## Jornada
 
@@ -733,7 +738,7 @@ Uma correção verificada entra automaticamente em uma nova revisão recuperáve
 
 ## Direção de câmera e estilo
 
-Em **Estrutura → Câmera 3D**, salve os enquadramentos e clique em **Abrir plano no Cinema**. O Cinema preenche o projeto, o pedido com a direção da cena e a orientação inicial. Em **Direção textual de câmera**, o plano salvo vem selecionado e você pode conferir os valores de abertura e encerramento que acompanharão o pedido ao Codex. Escolha **Livre** para retirar a direção ou outro movimento do catálogo. O plano fica disponível quando o destino é o projeto de origem e o modo usa direção textual.
+Em **Estrutura → Câmera 3D**, salve os enquadramentos e clique em **Abrir plano no Cinema**. O Cinema preenche o projeto, o pedido com a direção da cena e a orientação inicial. Em **Opções de vídeo → Direção textual de câmera**, o plano salvo vem selecionado e você pode conferir os valores de abertura e encerramento que acompanharão o pedido ao Codex. Escolha **Livre** para retirar a direção ou outro movimento do catálogo. O plano fica disponível quando o destino é o projeto de origem e o modo usa direção textual.
 
 No Cinema, selecione **MiniMax H3 Base → Animar uma âncora → Enquadramento final → Zoom central de 1,25×**. As duas prévias mostram a abertura e o recorte solicitado para o encerramento. O worker adapta a imagem ao quadro de saída com `ImageScale`, calcula um recorte central com `ImageCropV2` e liga as duas imagens às entradas `first_frame` e `last_frame` do H3. O modelo gera a transição. Este perfil controla o enquadramento pelas extremidades. Trajetórias 3D, paralaxe e distância focal em milímetros continuam fora do escopo qualificado. [Teste de geração e medição](evidence/cinema_zoom_central.md)
 
@@ -1226,6 +1231,8 @@ A [Fase 10](evidence/fase_10.md) fecha a primeira implantação técnica. O cat�
 A [Fase 11](evidence/fase_11.md) inicia a segunda implantação com **Câmera 3D** na estrutura da cena. O criador salva os enquadramentos de abertura e encerramento e percorre a trajetória em um cenário de referência. O uso de trajetórias físicas na geração será qualificado por motor.
 
 A [Fase 12](evidence/fase_12.md) leva o plano da cena ao Cinema como direção textual. Antes de gerar, o criador pode conferir os dois enquadramentos e escolher a direção que acompanha o pedido ao Codex.
+
+A [Fase 13](evidence/fase_13_cinema.md) reúne pedido, fila, reprodução e continuação dentro de **Cinema**. O criador escolhe um quadro do resultado para abrir o próximo take na mesma página.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

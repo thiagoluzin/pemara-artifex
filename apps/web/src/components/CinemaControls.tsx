@@ -4,6 +4,7 @@ import type { LoraLicenseEvidence } from '../workspace/ModelLicenses'
 import { defaultMotion, emptyAnchors } from '../workspace/generation'
 import { ReferencePicker } from './ReferencePicker'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { apiUrl, useWorkspaceResource } from '../workspace/api'
 import type { TextVideoConsent } from '../workspace/generation'
 
@@ -30,8 +31,8 @@ const modeLabels: Record<Mode,string> = {
 const tierLabels: Record<Tier,string> = { draft: 'Draft', production: 'Production', hero: 'Hero', master: 'Master' }
 const adapterState = {bound:'Vinculada ao workflow deste modo', other_profile:'Reservada a outro perfil ou modo',
   hash_mismatch:'Arquivo diferente da versão qualificada', incompatible:'Família incompatível', unqualified:'Família H3 sem perfil qualificado', unknown:'Família sem confirmação'}
-export function CinemaControls({ options, draft, change, destination, fixedReady }: {
-  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; fixedReady: boolean
+export function CinemaControls({ options, draft, change, destination, fixedReady, direction }: {
+  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; fixedReady: boolean; direction: ReactNode
 }) {
   const engine = options.engines.find(e => e.profileId === draft.profileId)
   const tier = options.tiers[draft.tier]
@@ -49,8 +50,7 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
   function switchMode(mode: Mode) {
     change({...draft, mode, cameraProfile: undefined, refs: initialRefs(mode, modes[mode]), guide: ''})
   }
-  return <>
-    <label className="field">Motor de vídeo<select aria-label="Motor de vídeo" value={draft.profileId} onChange={e => {
+  const engineSelect = <label className="field">Motor de vídeo<select aria-label="Motor de vídeo" value={draft.profileId} onChange={e => {
       const next = options.engines.find(item => item.profileId === e.target.value)
       if (!next) return
       const choreo = next.profileId === 'h3_choreography_v1'
@@ -60,14 +60,41 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
     }}>{options.engines.map(e => <option key={e.profileId} value={e.profileId} disabled={!Object.values(e.modes).some(m => m.available)}>
       {e.name}{Object.values(e.modes).some(m => m.available) ? '' : ' · indisponível'}
     </option>)}</select></label>
+  return <>
+    <div className="cinema-basic-controls">
     <label className="field">Modo de vídeo<select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
       {Object.entries(modes).map(([id, row]) => <option key={id} value={id} disabled={!row.available}>{directed ? 'Quatro poses na timeline' : modeLabels[id as Mode]}{row.available ? '' : ' · indisponível'}</option>)}
     </select></label>
-    {draft.refs.map((id,i) => <ReferencePicker key={draft.mode+i} projectId={destination}
+    <label className="field">Tipo de produção<select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => change({...draft,contentKind:e.target.value as ShotDraft['contentKind']})}>
+      <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
+    </select></label>
+    </div>
+    {(!options.workerReady || (fixed ? !fixedReady : !modeState?.available)) && <p className="panel-note" role="status">
+      {options.workerReady ? 'Confira o motor e o modo de vídeo disponíveis.' : 'A geração de vídeo está temporariamente indisponível.'}
+    </p>}
+    {draft.refs.map((id,i) => <ReferencePicker key={`${destination}/${draft.mode}/${i}`} projectId={destination}
       label={directed ? ['Preparação','Contato','Separação','Recuperação'][i] : draft.mode === 'reference' ? 'Referência '+(i+1) : i === 0 ? 'Âncora inicial' : 'Âncora final'} value={id}
       exclude={draft.refs.filter((_,n) => n !== i).concat(draft.guide)} onChange={id => change({...draft,refs:draft.refs.map((old,n)=> n === i ? id : old)})} />)}
     {directed && draft.motion && <MotionStudio key={draft.refs.join('/')} refs={draft.refs} motion={draft.motion} change={motion=>change({...draft,motion})} />}
-    {draft.profileId === 'h3_base_native_v1' && draft.mode === 'first' && <label className="field">Enquadramento final
+    {draft.mode === 'reference' && !directed && <>
+      {referenceCounts.length > 0 && <p className="panel-note">{referenceCounts.length === 1
+        ? `Este modo aceita ${referenceCounts[0]} ${referenceCounts[0] === 1 ? 'referência' : 'referências'}.`
+        : `Este modo aceita ${referenceCounts[0]} a ${referenceCounts.at(-1)} referências.`}</p>}
+      {modeState?.reasons.includes('VIDEO_REFERENCE_INPUTS_UNVERIFIED') && <p className="panel-note">As entradas de referência do motor não puderam ser confirmadas.</p>}
+      {modeState?.reasons.some(reason => ['PIKA_LORA_HASH_MISMATCH', 'OMNI_WILLIAN_LORA_HASH_MISMATCH'].includes(reason)) && <p className="panel-note">O arquivo LoRA deste modo diverge da versão conferida.</p>}
+      <div className="workspace-actions">
+        {draft.refs.length < (referenceCounts.at(-1) ?? 0) && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
+        {draft.refs.length > (referenceCounts[0] ?? 1) && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
+      </div>
+    </>}
+    {fixed && <><p className="panel-note">Use três quadros 16:9 alinhados do mesmo plano. O guia entra no meio do take.</p>
+      <ReferencePicker key={destination} projectId={destination} label="Quadro-guia" value={draft.guide} exclude={draft.refs} onChange={guide => change({...draft,guide})} /></>}
+    <details className="cinema-options">
+      <summary>Opções de vídeo {engine && <span>· {engine.name}</span>}</summary>
+      <div className="cinema-options-fields">
+      {engineSelect}
+      {direction}
+      {draft.profileId === 'h3_base_native_v1' && draft.mode === 'first' && <label className="field">Enquadramento final
       <select aria-label="Enquadramento final" value={draft.cameraProfile ?? ''} onChange={e => change({...draft, cameraProfile: e.target.value === 'center_zoom_125' ? 'center_zoom_125' : undefined})}>
         <option value="">Livre</option>
         <option value="center_zoom_125" disabled={!engine?.cameraProfiles?.center_zoom_125?.available}>Zoom central de 1,25×</option>
@@ -81,27 +108,11 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         </div><figcaption>{label}</figcaption>
       </figure>)}
     </div>}
-    {draft.mode === 'reference' && !directed && <>
-      {referenceCounts.length > 0 && <p className="panel-note">{referenceCounts.length === 1
-        ? `Este modo aceita ${referenceCounts[0]} ${referenceCounts[0] === 1 ? 'referência' : 'referências'}.`
-        : `Este modo aceita ${referenceCounts[0]} a ${referenceCounts.at(-1)} referências.`}</p>}
-      {modeState?.reasons.includes('VIDEO_REFERENCE_INPUTS_UNVERIFIED') && <p className="panel-note">As entradas de referência do motor não puderam ser confirmadas.</p>}
-      {modeState?.reasons.some(reason => ['PIKA_LORA_HASH_MISMATCH', 'OMNI_WILLIAN_LORA_HASH_MISMATCH'].includes(reason)) && <p className="panel-note">O arquivo LoRA deste modo diverge da versão conferida.</p>}
-      <div className="workspace-actions">
-        {draft.refs.length < (referenceCounts.at(-1) ?? 0) && <button type="button" onClick={() => change({...draft, refs:[...draft.refs,'']})}>Adicionar referência</button>}
-        {draft.refs.length > (referenceCounts[0] ?? 1) && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
-      </div>
-    </>}
-    {fixed ? <><p className="panel-note">Use três quadros 16:9 alinhados do mesmo plano. O guia entra no meio do take.</p>
-      <ReferencePicker projectId={destination} label="Quadro-guia" value={draft.guide} exclude={draft.refs} onChange={guide => change({...draft,guide})} /></>
-      : <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => change({...draft,tier:e.target.value as Tier})}>
+      {!fixed && <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => change({...draft,tier:e.target.value as Tier})}>
       {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
       </select></label>
       <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => change({...draft,orientation:e.target.value as ShotDraft['orientation']})}>
         <option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label></>}
-    <label className="field">Tipo de produção<select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => change({...draft,contentKind:e.target.value as ShotDraft['contentKind']})}>
-      <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
-    </select></label>
     {!fixed && <details onToggle={e=>setShowAdapters(e.currentTarget.open)}><summary>Compatibilidade de LoRAs deste modo</summary>
       {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
       {adapters.error && <button type="button" onClick={adapters.reload}>Consultar LoRAs novamente</button>}
@@ -110,6 +121,8 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         <LoRALicense evidence={item.licenseEvidence} /></p>)}
       {adapters.data?.items.length === 0 && <p>Nenhuma LoRA indexada.</p>}
     </details>}
+      </div>
+    </details>
     {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · {draft.profileId === 'h3_omni_willian_v1' ? 'LoRA 1,0 · áudio nativo' : 'sem áudio'}</p>}
   </>
 }

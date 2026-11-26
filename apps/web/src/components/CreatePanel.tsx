@@ -5,9 +5,11 @@ import { useCapabilities } from '../useCapabilities'
 import { useCodexConversation } from '../useCodexConversation'
 import type { ConversationTurn, Preferences } from '../useCodexConversation'
 import { AdvancedPreferences } from './AdvancedPreferences'
-import { useWorkspaceResource } from '../workspace/api'
+import { extractVideoFrame, useWorkspaceAction, useWorkspaceResource } from '../workspace/api'
 import type { CameraPlan, CameraPose, Page, ProjectCard } from '../workspace/types'
 import { ActiveGeneration } from '../workspace/GenerationJobs'
+import { CinemaResults } from '../workspace/CinemaResults'
+import type { VideoContinuation } from '../workspace/CinemaResults'
 import { emptyAnchors } from '../workspace/generation'
 import { CameraDirection } from './CameraDirection'
 import { CinemaControls, type CinemaOptions, type ShotDraft } from './CinemaControls'
@@ -127,6 +129,11 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
+  const [continued, setContinued] = useState<{ anchor: string; frame: number }>()
+  const continuation = useWorkspaceAction()
+  const continuationScope = useRef<{ destination: string }>()
+  const promptField = useRef<HTMLTextAreaElement>(null)
+  const resultsHeading = useRef<HTMLHeadingElement>(null)
   const [projectId, setProjectId] = useState('')
   const { state, retry, markUnavailable } = useCapabilities()
   const submitted = useRef<{ prompt: string; draft: string } | null>(null)
@@ -189,6 +196,25 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     && shot.refs.every(Boolean) && new Set(shot.refs).size === shot.refs.length && !!shot.contentKind
   const refSupport = (engines.find(e => e.id === chosenEngine)?.maxReferences ?? 0) > 0
   const standalone = direct && module !== 'sonus'
+  const standaloneCinema = standalone && module === 'cinema'
+  useLayoutEffect(() => {
+    continuationScope.current = standaloneCinema ? { destination } : undefined
+    return () => { continuationScope.current = undefined }
+  }, [standaloneCinema, destination])
+
+  async function continueVideo({ video, frame, profileId }: VideoContinuation) {
+    const scope = continuationScope.current
+    if (!scope || chat.active) return
+    const anchor = await continuation.run(`${video.artifactId}/${frame}`, id => extractVideoFrame(video.artifactId, frame, id, scope.destination))
+    if (!anchor || scope !== continuationScope.current) return
+    setShot(current => ({
+      ...current, profileId, mode: 'first', refs: [anchor.id], guide: '', motion: undefined, cameraProfile: undefined,
+      contentKind: video.contentKind ?? '',
+      orientation: video.width && video.height ? (video.height > video.width ? 'portrait' : 'landscape') : current.orientation,
+    }))
+    setContinued({ anchor: anchor.id, frame })
+    promptField.current?.focus()
+  }
   const look = standalone ? module === 'imago' ? imageLook : cinemaLook : ''
   const prompt = [draft.trim(), look, standalone && module === 'cinema' && !fixed && !shot.cameraProfile ? direction : ''].filter(Boolean).join('\n')
   const wantsVideo = module === 'cinema' && videoApproved
@@ -199,6 +225,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const projectChoices = useWorkspaceResource<Page<ProjectCard>>(approveImage ? '/v1/projects?limit=100' : null)
   const canGenerate = approveImage && projectChoices.data?.items.some(({ project }) => project.id === projectId)
   const canSend = state.status === 'available' && !chat.active && !!draft.trim() && prompt.length <= REQUEST_LIMIT && latest?.status !== 'unconfirmed'
+    && (!standaloneCinema || !continuation.busy)
     && (!expanding || validExpansion)
     && (standalone ? !!destination && (module === 'imago' ? !!profile && (imageMode === 'text' || (refSupport && !!reference && (imageMode !== 'mask' || !!maskId))) : shotReady)
       : (!wantsImage || !!canGenerate) && (!wantsVideo || !!canGenerateVideo))
@@ -210,16 +237,23 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     busyHere && latest.status === 'unconfirmed' ? 'Consultando o pedido…'
       : latest.error ? MESSAGES[latest.error] ?? TURN_MESSAGES.failed : TURN_MESSAGES[latest.status]
   )
+  const destinationField = <label className="field">Salvar em<select aria-label="Salvar em" disabled={standaloneCinema && continuation.busy} value={destinationProject === quick.data?.collectionId ? '' : destinationProject} onChange={e => {
+    setDestinationProject(e.target.value); setReference(''); setMaskId(''); setShot({...shot,refs:shot.refs.map(()=>''),guide:''})
+  }}><option value="">Galeria avulsa · sem projeto</option>
+    {sources.data?.items.map(({project}) => <option key={project.id} value={project.id}>{project.name}</option>)}
+  </select></label>
 
   return (
-    <aside className="panel" id="create-panel" aria-labelledby="panel-title">
+    <aside className={`panel${standaloneCinema ? ' cinema-flow' : ''}`} id="create-panel" aria-labelledby="panel-title">
       <h2 id="panel-title" ref={headingRef} tabIndex={-1}>{standalone ? (module === 'imago' ? 'Imago' : 'Cinema') : 'Conversa com o Codex'}</h2>
 
       {module !== 'sonus' && <div className="workspace-actions">
-        <button type="button" className="text-button" onClick={() => setDirect(!standalone)}>{standalone ? 'Conversar ou usar um projeto' : 'Criar sem projeto'}</button>
-        <a className="text-button" href="#avulsos">Galeria avulsa</a>
+        <button type="button" className="text-button" onClick={() => setDirect(!standalone)}>{standaloneCinema ? 'Conversar com o Codex' : standalone ? 'Conversar ou usar um projeto' : 'Criar sem projeto'}</button>
+        {standaloneCinema && destination && <button type="button" className="workspace-button cinema-results-jump"
+          onClick={() => resultsHeading.current?.focus()}>Ver resultados</button>}
+        {!standaloneCinema && <a className="text-button" href="#avulsos">Galeria avulsa</a>}
       </div>}
-      <Transcript key={module} entries={chat.turns[module]} module={module} />
+      {!standaloneCinema && <Transcript key={module} entries={chat.turns[module]} module={module} />}
       {module === 'sonus' && <a className="text-button" href="#sonus">Abrir estúdio Sonus</a>}
       <form className="creation-form" onSubmit={(event) => {
         event.preventDefault()
@@ -245,14 +279,11 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           setVideoApproved(false)
         }
       }}>
-        {standalone && <label className="field">Salvar em<select aria-label="Salvar em" value={destinationProject === quick.data?.collectionId ? '' : destinationProject} onChange={e => {
-          setDestinationProject(e.target.value); setReference(''); setMaskId(''); setShot({...shot,refs:shot.refs.map(()=>''),guide:''})
-        }}><option value="">Galeria avulsa · sem projeto</option>
-          {sources.data?.items.map(({project}) => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </select></label>}
+        {standalone && !standaloneCinema && destinationField}
         <div className="field">
           <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
           <textarea
+            ref={promptField}
             id="creation-request"
             value={draft}
             onChange={(event) => setDrafts((current) => ({ ...current, [module]: event.target.value }))}
@@ -266,8 +297,10 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
               }
             }}
           />
+          {standaloneCinema && continued && shot.refs[0] === continued.anchor && <p className="panel-note" role="status">Quadro {continued.frame + 1} como âncora inicial. Descreva o que acontece a seguir.</p>}
           {prompt.length > REQUEST_LIMIT && <p className="panel-note" role="status">Encurte o pedido para incluir as opções de direção.</p>}
         </div>
+        {standaloneCinema && destinationField}
 
         {module === 'imago' && <fieldset className="generation-options" disabled={!!chat.active}>
           <legend>Configuração da imagem</legend>
@@ -327,8 +360,10 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           </>}
         </fieldset>}
         {wantsImage && !profile && <button type="button" className="text-button" onClick={() => setImageApproved(false)}>Retirar autorização de imagem</button>}
-        {standalone && module === 'cinema' && <fieldset className="generation-options" disabled={!!chat.active}>
+        {standaloneCinema && <fieldset className="generation-options" disabled={!!chat.active || continuation.busy}>
           <legend>Configuração do vídeo</legend>
+          {savedDirection && !fixed && !shot.cameraProfile && direction === savedDirection && <p className="panel-note">O plano de câmera da cena está selecionado.</p>}
+          {catalog.data && destination && <CinemaControls options={catalog.data} draft={shot} change={setShot} destination={destination} fixedReady={guideReady} direction={<>
           <label className="field">Estilo do take<select aria-label="Estilo do take" value={cinemaLook} onChange={e => setCinemaLook(e.target.value)}>
             <option value="">Livre</option>
             <option value="Tratamento fotorrealista, materiais e iluminação naturais.">Realismo</option>
@@ -339,11 +374,11 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             onChange={value => setCamera(value === savedDirection ? undefined : value)} savedDirection={savedDirection}
             guidedZoom={shot.mode === 'first' && !!catalog.data?.engines.find(e=>e.profileId === shot.profileId)?.cameraProfiles?.center_zoom_125?.available} />}
           {(fixed || !!shot.cameraProfile) && savedDirection && <p className="panel-note">Este modo usa os quadros de referência para o enquadramento.</p>}
-          {catalog.data && destination && <CinemaControls key={destination} options={catalog.data} draft={shot} change={setShot} destination={destination} fixedReady={guideReady} />}
+          </>} />}
           {catalog.loading && <p role="status">Consultando os motores de vídeo…</p>}
           {catalog.error && <button type="button" onClick={catalog.reload}>Recarregar motores de vídeo</button>}
         </fieldset>}
-        {standalone && <p className="panel-note">A geração usa a GPU local e salva o resultado {destinationProject && destinationProject !== quick.data?.collectionId ? 'no projeto selecionado' : 'na Galeria avulsa'}.</p>}
+        {standalone && !standaloneCinema && <p className="panel-note">A geração usa a GPU local e salva o resultado {destinationProject && destinationProject !== quick.data?.collectionId ? 'no projeto selecionado' : 'na Galeria avulsa'}.</p>}
         {standalone && quick.error && <button type="button" className="text-button" onClick={quick.reload}>Reconectar gerador</button>}
         {!standalone && cinemaProfile && <fieldset className="generation-options" disabled={!!chat.active}>
           <label className="archive-filter"><input type="checkbox" checked={videoApproved} onChange={(event) => setVideoApproved(event.target.checked)} /> Autorizar vídeo e até uma nova tentativa local</label>
@@ -388,8 +423,14 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
 
         {!standalone && !wantsVideo && <AdvancedPreferences module={module} value={preferences[module]}
           onChange={(value) => setPreferences((current) => ({ ...current, [module]: value }))} />}
+        {standaloneCinema && chat.turns.cinema.length > 0 && <details className="cinema-options"><summary>Conversa do pedido</summary>
+          <Transcript entries={chat.turns.cinema} module="cinema" />
+        </details>}
       </form>
-      {latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />}
+      {standaloneCinema && destination ? <CinemaResults key={destination} projectId={destination} latestJobId={latest?.jobId}
+        catalog={catalog.data} profileId={shot.profileId} working={continuation.busy} pending={!!chat.active}
+        error={continuation.error?.message} headingRef={resultsHeading} onContinue={draft => void continueVideo(draft)} />
+        : latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />}
     </aside>
   )
 }
