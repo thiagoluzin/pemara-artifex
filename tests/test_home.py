@@ -397,6 +397,55 @@ def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversat
     expect(page).to_have_url(url)
 
 
+def test_cinema_previews_ordered_clips_and_keeps_the_sequence_per_destination(page, tmp_path):
+    collection, project, first, second = (str(uuid4()) for _ in range(4))
+    page.route("**/v1/quick", lambda route: route.fulfill(json={"collectionId": collection, "videoReady": True}))
+    page.route("**/v1/projects?limit=100", lambda route: route.fulfill(json={"items": [
+        {"project": {"id": project, "name": "Outro projeto"}},
+    ]}))
+    jobs = [{"jobId": str(uuid4()), "projectId": collection, "mediaType": "video", "status": "COMPLETED",
+             "receipt": {"artifactId": identifier, "previewUrl": f"/v1/assets/{identifier}/preview"}}
+            for identifier in (first, second)]
+    page.route("**/v1/generations?*", lambda route: route.fulfill(json={
+        "items": jobs if f"projectId={collection}" in route.request.url else [],
+    }))
+    media = tmp_path / "sequence.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24",
+        "-frames:v", "24", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", str(media),
+    ], check=True, timeout=20)
+    page.route("**/v1/assets/*/preview", lambda route: route.fulfill(path=media, content_type="video/mp4"))
+    poster = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/atlas-boreal.webp"
+    page.route("**/v1/assets/*/thumbnail", lambda route: route.fulfill(path=poster, content_type="image/webp"))
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    cinema_url = page.url
+    cards = page.get_by_role("article", name="Vídeo gerado")
+    cards.nth(0).get_by_role("button", name="Adicionar à sequência").click()
+    cards.nth(1).get_by_role("button", name="Adicionar à sequência").click()
+    sequence = page.get_by_role("region", name="Prévia da sequência")
+    video = sequence.get_by_label("Player da sequência")
+    expect(video).to_have_attribute("src", f"/v1/assets/{first}/preview")
+    sequence.get_by_role("button", name="Mover clipe 2 para cima").click()
+    expect(video).to_have_attribute("src", f"/v1/assets/{second}/preview")
+    sequence.get_by_role("button", name="Reproduzir sequência").click()
+    expect(video).to_have_attribute("src", f"/v1/assets/{first}/preview")
+    expect(sequence.get_by_role("status")).to_have_text("Clipe 2 de 2 · Fim da sequência.")
+    expect(page).to_have_url(cinema_url)
+    page.reload()
+    expect(video).to_have_attribute("src", f"/v1/assets/{second}/preview")
+    destination = page.get_by_role("combobox", name="Salvar em")
+    destination.select_option(project)
+    expect(sequence).to_have_count(0)
+    destination.select_option("")
+    expect(video).to_have_attribute("src", f"/v1/assets/{second}/preview")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+    if capture := os.environ.get("PEMARA_SEQUENCE_CAPTURE"):
+        sequence.screenshot(path=Path(capture) / "sequencia.png", animations="disabled")
+    sequence.get_by_role("button", name="Remover clipe 1 da sequência").click()
+    expect(video).to_have_attribute("src", f"/v1/assets/{first}/preview")
+
+
 def test_musica_generates_without_any_projects(page, conversation):
     requests, state = conversation
     collection_id = str(uuid4())

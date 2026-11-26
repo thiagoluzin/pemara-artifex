@@ -707,6 +707,8 @@ Escreva o pedido, confira o destino em **Salvar em**, declare o tipo de produç�
 
 Em um vídeo concluído, use **Continuar do último quadro**. Para outro ponto, pause ou avance o player e use **Usar quadro exibido**. O quadro entra como **Âncora inicial** no pedido do próximo take. O Cinema mantém o motor selecionado quando ele aceita a âncora. Quando a entrada é incompatível, o seletor **Motor para continuar** mostra as opções disponíveis. O próximo render começa quando você confirma **Gerar vídeo**. [Referência de fluxo do Google Flow](https://support.google.com/flow/answer/16935718)
 
+Para conferir a passagem entre takes, use **Adicionar à sequência** nos resultados que quer assistir. Em **Prévia da sequência**, as setas mudam a ordem e **Reproduzir sequência** toca os clipes em ordem no mesmo player. O rascunho é mantido na aba ao recarregar, com uma ordem por destino. A prévia usa os arquivos existentes. Para salvar e exportar uma montagem do projeto, use **Continuação e edição**.
+
 ## Jornada
 
 `Projeto → Episódio → Roteiro → Personagens/Cenários → Cenas → Storyboard → Takes → Revisões → Montagem → Exportação`.
@@ -1233,6 +1235,8 @@ A [Fase 11](evidence/fase_11.md) inicia a segunda implantação com **Câmera 3D
 A [Fase 12](evidence/fase_12.md) leva o plano da cena ao Cinema como direção textual. Antes de gerar, o criador pode conferir os dois enquadramentos e escolher a direção que acompanha o pedido ao Codex.
 
 A [Fase 13](evidence/fase_13_cinema.md) reúne pedido, fila, reprodução e continuação dentro de **Cinema**. O criador escolhe um quadro do resultado para abrir o próximo take na mesma página.
+
+A [Fase 14](evidence/fase_14_cinema.md) permite ordenar e reproduzir uma prévia com vários resultados no Cinema. A ordem fica no rascunho da aba por destino.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

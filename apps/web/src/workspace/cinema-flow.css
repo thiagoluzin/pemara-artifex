@@ -57,6 +57,29 @@
 .cinema-result-actions .workspace-button { white-space: normal; }
 .cinema-result-actions > .text-button { font-size: 13px; }
 
+.cinema-sequence {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--artifex-border);
+  border-radius: 10px;
+  background: var(--artifex-depth);
+}
+.cinema-sequence-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.cinema-sequence-header h4 { margin: 0; }
+.cinema-sequence > video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #0b1624;
+}
+.cinema-sequence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cinema-sequence-list li, .cinema-sequence-list li > button:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cinema-sequence-list img { width: 48px; height: 28px; object-fit: cover; border-radius: 3px; }
+.cinema-sequence-list button[aria-current] { border-color: var(--artifex-orange); }
+
 @media (min-width: 1240px) {
   .visual-studio .cinema-flow {
     display: grid;

@@ -16,6 +16,8 @@ Escreva o pedido, confira o destino em **Salvar em**, declare o tipo de produç�
 
 Em um vídeo concluído, use **Continuar do último quadro**. Para outro ponto, pause ou avance o player e use **Usar quadro exibido**. O quadro entra como **Âncora inicial** no pedido do próximo take. O Cinema mantém o motor selecionado quando ele aceita a âncora. Quando a entrada é incompatível, o seletor **Motor para continuar** mostra as opções disponíveis. O próximo render começa quando você confirma **Gerar vídeo**. [Referência de fluxo do Google Flow](https://support.google.com/flow/answer/16935718)
 
+Para conferir a passagem entre takes, use **Adicionar à sequência** nos resultados que quer assistir. Em **Prévia da sequência**, as setas mudam a ordem e **Reproduzir sequência** toca os clipes em ordem no mesmo player. O rascunho é mantido na aba ao recarregar, com uma ordem por destino. A prévia usa os arquivos existentes. Para salvar e exportar uma montagem do projeto, use **Continuação e edição**.
+
 ## Jornada
 
 `Projeto → Episódio → Roteiro → Personagens/Cenários → Cenas → Storyboard → Takes → Revisões → Montagem → Exportação`.
