@@ -197,7 +197,40 @@ export function SonusWorkspace({ projectId }: { projectId?: string }) {
     </div>
     <Feedback loading={projects.loading || selected.loading || capability.loading} error={selected.error ?? projects.error ?? capability.error}
       onRetry={() => { selected.reload(); projects.reload(); capability.reload() }} />
-    {project ? <SonusProject key={project.id} project={project} capability={capability.data} /> :
-      <p className="workspace-empty">Escolha o projeto onde deseja salvar vozes, narrações e conversões.</p>}
+    {project ? <SonusProject key={project.id} project={project} capability={capability.data} /> : (
+      <>
+        <p className="workspace-empty">Escolha o projeto onde deseja salvar vozes, narrações e conversões.</p>
+        <section className="flow-sonus-overview" aria-label="Recursos do estúdio Sonus">
+          <div className="flow-bento-grid">
+            <article className="workspace-panel flow-engine-card">
+              <div className="flow-engine-head"><h2>Texto para voz · Drama 3</h2><span className="flow-engine-tag">Narração</span></div>
+              <p className="item-meta">Interpretação em português do Brasil com marcações de sussurro, alegria, tristeza e riso.</p>
+            </article>
+            <article className="workspace-panel flow-engine-card">
+              <div className="flow-engine-head"><h2>Trocar voz de vídeo · Seed-VC</h2><span className="flow-engine-tag">Conversão</span></div>
+              <p className="item-meta">Preserva cadência e ambiente ao aplicar uma nova voz com comparação sincronizada.</p>
+            </article>
+            <article className="workspace-panel flow-engine-card">
+              <div className="flow-engine-head"><h2>Minhas vozes · Clonagem autorizada</h2><span className="flow-engine-tag">Consentimento</span></div>
+              <p className="item-meta">Biblioteca local por projeto com registro explícito de autorização para cada referência.</p>
+            </article>
+            <article className="workspace-panel flow-engine-card">
+              <div className="flow-engine-head"><h2>Sonorizar vídeo · Mixagem por quadro</h2><span className="flow-engine-tag">Timeline</span></div>
+              <p className="item-meta">Posiciona falas, trilha e efeitos na montagem de 24 fps com exportação integrada.</p>
+            </article>
+          </div>
+          {!!projects.data?.items.some(item => !item.project.archivedAt) && (
+            <div className="workspace-panel flow-sonus-shortcuts">
+              <strong>Atalhos rápidos de projeto</strong>
+              <div className="workspace-actions">
+                {projects.data.items.filter(item => !item.project.archivedAt).slice(0, 4).map(({ project: item }) => (
+                  <a key={item.id} className="workspace-button" href={`#sonus/${item.id}`}>{item.name} →</a>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </>
+    )}
   </>
 }

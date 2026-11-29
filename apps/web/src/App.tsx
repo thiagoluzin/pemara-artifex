@@ -25,14 +25,14 @@ import { DEMO_PROJECTS, MODULES } from './data/demo'
 import type { ModuleId } from './types'
 import { useWorkspaceResource } from './workspace/api'
 import { ProjectLinks, ProjectsView } from './workspace/ProjectsView'
-import { ProjectWorkspace } from './workspace/ProjectWorkspace'
-import { LibraryView } from './workspace/LibraryView'
 import { ModelsView, ProjectGenerations } from './workspace/GenerationJobs'
 import type { Page, ProjectCard, ProjectDetail } from './workspace/types'
 import { PROJECT_KINDS } from './workspace/types'
 import './workspace/workspace.css'
 import './workspace/studio-flow.css'
 
+const ProjectWorkspace = lazy(() => import('./workspace/ProjectWorkspace').then(m => ({ default: m.ProjectWorkspace })))
+const LibraryView = lazy(() => import('./workspace/LibraryView').then(m => ({ default: m.LibraryView })))
 const MusicWorkspace = lazy(() => import('./workspace/MusicWorkspace').then(m => ({ default: m.MusicWorkspace })))
 const SonusWorkspace = lazy(() => import('./workspace/SonusWorkspace').then(m => ({ default: m.SonusWorkspace })))
 const FlowWorkspace = lazy(() => import('./workspace/FlowWorkspace').then(m => ({ default: m.FlowWorkspace })))
@@ -71,6 +71,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 export function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('cinema')
   const [searchValue, setSearchValue] = useState('')
+  const [homeKind, setHomeKind] = useState<'' | 'film' | 'photo' | 'series'>('')
   const [homeChat, setHomeChat] = useState(false)
   const [chatRoute, setChatRoute] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -104,7 +105,10 @@ export function App() {
   const recent = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=6')
   const query = searchKey(searchValue)
   const filteredProjects = DEMO_PROJECTS.filter((project) => searchKey(`${project.name} ${project.kind}`).includes(query))
-  const savedProjects = recent.data?.items.filter(({ project }) => searchKey(`${project.name} ${project.summary} ${PROJECT_KINDS[project.kind]}`).includes(query)) ?? []
+  const savedProjects = recent.data?.items.filter(({ project }) =>
+    (!homeKind || project.kind === homeKind) &&
+    searchKey(`${project.name} ${project.summary} ${PROJECT_KINDS[project.kind]}`).includes(query),
+  ) ?? []
 
   useLayoutEffect(() => {
     if (previousHash.current !== hash) {
@@ -188,7 +192,30 @@ export function App() {
             </section>
             {!visual && (recent.data?.items.length ? (
               <section id="projetos" className="recent-projects" tabIndex={-1} aria-labelledby="recent-title">
-                <div className="recent-heading"><h2 id="recent-title">Projetos recentes</h2><a href="#projetos">Ver todos os projetos</a></div>
+                <div className="recent-heading">
+                  <div className="flow-home-heading-left">
+                    <h2 id="recent-title">Projetos recentes</h2>
+                    <div className="flow-home-filters" role="group" aria-label="Filtrar projetos por categoria">
+                      {([
+                        ['', 'Todos'],
+                        ['film', 'Filmes'],
+                        ['photo', 'Fotografia'],
+                        ['series', 'Séries'],
+                      ] as const).map(([key, label]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className={`flow-home-filter${homeKind === key ? ' active' : ''}`}
+                          aria-pressed={homeKind === key}
+                          onClick={() => setHomeKind(key)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <a href="#projetos">Ver todos os projetos</a>
+                </div>
                 {savedProjects.length ? <ProjectLinks gallery items={savedProjects} /> : <p className="item-meta" role="status">Nenhum projeto encontrado para esta busca.</p>}
               </section>
             ) : <RecentProjects projects={filteredProjects} />)}

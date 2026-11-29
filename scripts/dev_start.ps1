@@ -165,9 +165,20 @@ try {
         $argsCinema = @('main.py', '--listen', '127.0.0.1', '--port', "$ComfyVideoPort", '--base-directory', "`"$artifexComfyPath`"",
             '--offline', '--disable-auto-launch', '--disable-all-custom-nodes', '--disable-dynamic-vram', '--disable-async-offload',
             '--disable-cuda-graphs', '--reserve-vram', '4', '--whitelist-custom-nodes') + $packs
-        $cinema = Start-Process -FilePath $cinemaPython -ArgumentList $argsCinema -Environment $cinemaEnvironment `
-            -WorkingDirectory (Join-Path $artifexComfyPath 'engine') -RedirectStandardOutput (Join-Path $artifexSessionDir 'cinema.log') `
-            -RedirectStandardError (Join-Path $artifexSessionDir 'cinema.err.log') -PassThru -WindowStyle Hidden
+        $previousCinemaEnv = @{}
+        foreach ($item in $cinemaEnvironment.GetEnumerator()) {
+            $previousCinemaEnv[$item.Key] = [Environment]::GetEnvironmentVariable($item.Key, 'Process')
+            [Environment]::SetEnvironmentVariable($item.Key, $item.Value, 'Process')
+        }
+        try {
+            $cinema = Start-Process -FilePath $cinemaPython -ArgumentList $argsCinema `
+                -WorkingDirectory (Join-Path $artifexComfyPath 'engine') -RedirectStandardOutput (Join-Path $artifexSessionDir 'cinema.log') `
+                -RedirectStandardError (Join-Path $artifexSessionDir 'cinema.err.log') -PassThru -WindowStyle Hidden
+        } finally {
+            foreach ($item in $previousCinemaEnv.GetEnumerator()) {
+                [Environment]::SetEnvironmentVariable($item.Key, $item.Value, 'Process')
+            }
+        }
         $processes += $cinema
         $deadline = [DateTime]::UtcNow.AddSeconds(30)
         do {

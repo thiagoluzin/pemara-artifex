@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { IconAudio, IconImage, IconLayers } from '../components/icons'
+import { MediaLightbox } from '../components/MediaLightbox'
+import type { LightboxItem } from '../components/MediaLightbox'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
 import { Feedback, PageControls } from './Shared'
 import { ASSET_KINDS } from './types'
@@ -17,7 +19,21 @@ function sizeLabel(bytes: number) {
 
 function AssetPreview({ asset }: { asset: Asset }) {
   const [unavailable, setUnavailable] = useState(false)
+  const [inspect, setInspect] = useState<LightboxItem | null>(null)
   const failed = () => setUnavailable(true)
+  const lightboxItem: LightboxItem | null = !unavailable && asset.previewUrl && (asset.kind === 'image' || asset.kind === 'video') ? {
+    kind: asset.kind,
+    title: asset.filename,
+    previewUrl: asset.previewUrl,
+    posterUrl: asset.thumbnailUrl ?? undefined,
+    width: asset.width ?? undefined,
+    height: asset.height ?? undefined,
+    durationSeconds: asset.durationSeconds ?? undefined,
+    sha256: asset.sha256,
+    downloadName: asset.filename,
+    animateHref: asset.kind === 'image' ? `#cinema/${asset.projectId}/${asset.id}` : undefined,
+    referenceHref: asset.kind === 'image' ? `#imago/${asset.projectId}/${asset.id}` : undefined,
+  } : null
   return (
     <section className="workspace-panel asset-preview" aria-label="Arquivo selecionado">
       <h2>{asset.filename}</h2>
@@ -26,9 +42,12 @@ function AssetPreview({ asset }: { asset: Asset }) {
         poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'audio' && <audio aria-label={asset.filename} src={asset.previewUrl} controls preload="metadata" onError={failed} />}
       {(unavailable || !asset.previewUrl) && <p className="workspace-empty">Prévia indisponível para este arquivo.</p>}
-      {asset.kind === 'image' && <div className="workspace-actions">
-        <a className="workspace-button" href={`#cinema/${asset.projectId}/${asset.id}`}>Animar no Cinema</a>
-        <a className="workspace-button" href={`#imago/${asset.projectId}/${asset.id}`}>Usar como referência</a>
+      {(asset.kind === 'image' || lightboxItem) && <div className="workspace-actions">
+        {lightboxItem && <button type="button" className="workspace-button" onClick={() => setInspect(lightboxItem)}>Ampliar</button>}
+        {asset.kind === 'image' && <>
+          <a className="workspace-button" href={`#cinema/${asset.projectId}/${asset.id}`}>Animar no Cinema</a>
+          <a className="workspace-button" href={`#imago/${asset.projectId}/${asset.id}`}>Usar como referência</a>
+        </>}
       </div>}
       <dl className="asset-metadata">
         <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}</dd>
@@ -37,6 +56,7 @@ function AssetPreview({ asset }: { asset: Asset }) {
         {asset.durationSeconds !== null && <><dt>Duração</dt><dd>{BYTE_FORMAT.format(asset.durationSeconds)} s</dd></>}
         <dt>SHA-256</dt><dd><code>{asset.sha256}</code></dd>
       </dl>
+      <MediaLightbox item={inspect} onClose={() => setInspect(null)} />
     </section>
   )
 }
@@ -89,13 +109,15 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
         <div>
           {projectId && <a className="workspace-back" href={`#projetos/${projectId}`}>Voltar ao projeto</a>}
           <h1>Biblioteca</h1>
-          {!projectId && <a className="workspace-back" href="#avulsos">Galeria avulsa</a>}
           {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
         </div>
-        {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}
-          onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
+        <div className="workspace-actions">
+          {!projectId && <a className="workspace-button" href="#avulsos">Galeria avulsa</a>}
+          {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}
+            onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
+        </div>
       </header>
-      <div className="workspace-panel workspace-filters">
+      <div className="workspace-panel workspace-filters flow-library-toolbar">
         <label className="field">Projeto<select value={projectId ?? ''} onChange={(event) => {
           window.location.hash = event.target.value ? `#biblioteca/${event.target.value}` : '#biblioteca'
         }}>
@@ -107,6 +129,17 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
           <option value="">Todos os tipos</option>
           {Object.entries(ASSET_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
+        <div className="flow-home-filters" aria-hidden="true">
+          {([
+            ['', 'Todos'],
+            ['image', 'Imagens'],
+            ['video', 'Vídeos'],
+            ['audio', 'Áudio'],
+          ] as const).map(([value, label]) => (
+            <button key={label} type="button" tabIndex={-1} className={`flow-home-filter${kind === value ? ' active' : ''}`}
+              onClick={() => { setKind(value); setCursor(undefined); setSelection(undefined) }}>{label}</button>
+          ))}
+        </div>
       </div>
       <Feedback loading={projects.loading || opened.loading} error={projects.error ?? opened.error} onRetry={() => { projects.reload(); opened.reload() }} />
       {showImport && currentProject && !currentProject.archivedAt && (

@@ -33,8 +33,8 @@ const modeLabels: Record<Mode,string> = {
 const tierLabels: Record<Tier,string> = { draft: 'Draft', production: 'Production', hero: 'Hero', master: 'Master' }
 const adapterState = {bound:'Vinculada ao workflow deste modo', other_profile:'Reservada a outro perfil ou modo',
   hash_mismatch:'Arquivo diferente da versão qualificada', incompatible:'Família incompatível', unqualified:'Família H3 sem perfil qualificado', unknown:'Família sem confirmação'}
-export function CinemaControls({ options, draft, change, destination, destinationField, fixedReady, direction, savedZoom }: {
-  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; destinationField?: ReactNode; fixedReady: boolean; direction: ReactNode
+export function CinemaControls({ options, draft, change, destination, destinationField, capsuleExtras, fixedReady, direction, savedZoom }: {
+  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; destinationField?: ReactNode; capsuleExtras?: ReactNode; fixedReady: boolean; direction: ReactNode
   savedZoom?: {ready: boolean}
 }) {
   const engine = options.engines.find(e => e.profileId === draft.profileId)
@@ -75,6 +75,7 @@ export function CinemaControls({ options, draft, change, destination, destinatio
       <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
     </select></label>
     {destinationField && <div className="flow-pill-slot">{destinationField}</div>}
+    {capsuleExtras}
     {tier && <span className="flow-spec-badge">124q · 24fps · 5s{draft.profileId === 'h3_omni_willian_v1' ? ' · áudio' : ''}</span>}
     </div>
     {(!options.workerReady || (fixed ? !fixedReady : !modeState?.available)) && <p className="panel-note" role="status">

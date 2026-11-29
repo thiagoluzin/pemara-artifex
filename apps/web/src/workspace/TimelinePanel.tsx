@@ -231,9 +231,62 @@ function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; a
   </figure>
 }
 
-function TimelineTracks({ timeline, selected, select, move, writable, playheadFrame, cut }: {
+function TimelineSetup({ initialWidth, initialHeight, busy, error, archived, onCreate }: {
+  initialWidth: number; initialHeight: number; busy: boolean; error?: string; archived: boolean
+  onCreate: (event: FormEvent<HTMLFormElement>) => void
+}) {
+  const [width, setWidth] = useState(initialWidth)
+  const [height, setHeight] = useState(initialHeight)
+  const presets = [
+    { label: '16:9 · Full HD', w: 1920, h: 1080 },
+    { label: '16:9 · H3 Nativo', w: 1088, h: 608 },
+    { label: '9:16 · Vertical', w: 1080, h: 1920 },
+  ] as const
+
+  return (
+    <section className="workspace-panel flow-empty-timeline">
+      <div className="flow-empty-theater" aria-hidden="true">
+        <div className="flow-empty-theater-screen" style={{ aspectRatio: `${width} / ${height}` }}>
+          <span className="flow-timecode">{width} × {height} · 24 fps</span>
+        </div>
+      </div>
+      <div className="flow-empty-setup-bar">
+        <div>
+          <h2>Montagem</h2>
+          <p className="item-meta">Crie a timeline de 24 fps e adicione as mídias da Biblioteca.</p>
+        </div>
+        <div className="flow-ratio-presets" role="group" aria-label="Formatos sugeridos">
+          {presets.map(preset => {
+            const active = width === preset.w && height === preset.h
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                className={`workspace-tab${active ? ' active' : ''}`}
+                aria-pressed={active}
+                onClick={() => { setWidth(preset.w); setHeight(preset.h) }}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {!archived && (
+        <form className="cinema-form" onSubmit={onCreate}>
+          <label className="field">Largura<input name="width" type="number" min="2" max="3840" step="2" value={width} onChange={e => setWidth(Number(e.target.value) || 2)} required /></label>
+          <label className="field">Altura<input name="height" type="number" min="2" max="3840" step="2" value={height} onChange={e => setHeight(Number(e.target.value) || 2)} required /></label>
+          <button type="submit" className="btn-primary" disabled={busy}>Criar montagem</button>
+        </form>
+      )}
+      <Feedback error={error} />
+    </section>
+  )
+}
+
+function TimelineTracks({ timeline, selected, select, move, writable, playheadFrame, cut, addClipHref }: {
   timeline: Timeline; selected?: string; select: (id: string) => void; writable: boolean
-  move: (clipId: string, track: Track, frame: number) => void; playheadFrame: number; cut?: CutMarker
+  move: (clipId: string, track: Track, frame: number) => void; playheadFrame: number; cut?: CutMarker; addClipHref: string
 }) {
   const extent = Math.max(timeline.fps * 8, timeline.durationFrames)
   const [dragOffset, setDragOffset] = useState(0)
@@ -263,6 +316,7 @@ function TimelineTracks({ timeline, selected, select, move, writable, playheadFr
               {factor}×
             </button>
           ))}
+          <a className="flow-track-plus" href={addClipHref} title="Gerar próximo clipe no Cinema">+</a>
         </div>
       </div>
 
@@ -434,16 +488,17 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   }
 
   if (!resource.data) return <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
-  if (!timeline) return <section className="workspace-panel flow-empty-timeline">
-    <h2>Montagem</h2>
-    <p className="item-meta">Crie a timeline de 24 fps e adicione as mídias da Biblioteca.</p>
-    {!project.archivedAt && <form className="cinema-form" onSubmit={(event) => void create(event)} key={firstVideo?.id ?? 'default'}>
-      <label className="field">Largura<input name="width" type="number" min="2" max="3840" step="2" defaultValue={firstVideo?.width ?? 1920} required /></label>
-      <label className="field">Altura<input name="height" type="number" min="2" max="3840" step="2" defaultValue={firstVideo?.height ?? 1080} required /></label>
-      <button type="submit" className="btn-primary" disabled={action.busy}>Criar montagem</button>
-    </form>}
-    <Feedback error={action.error?.message} />
-  </section>
+  if (!timeline) return (
+    <TimelineSetup
+      key={firstVideo?.id ?? 'default'}
+      initialWidth={firstVideo?.width ?? 1920}
+      initialHeight={firstVideo?.height ?? 1080}
+      busy={action.busy}
+      error={action.error?.message}
+      archived={!!project.archivedAt}
+      onCreate={(event) => void create(event)}
+    />
+  )
 
   return <>
     <div className="flow-scenebuilder-bar">
@@ -493,7 +548,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
         if (clip) setPlayheadFrame(clip.startFrame)
       }} writable={writable && !action.busy}
         move={(clipId, track, startFrame) => { void edit([{ op: 'move', clipId, trackId: track.id, startFrame }]) }}
-        playheadFrame={playheadFrame} cut={cut} />
+        playheadFrame={playheadFrame} cut={cut} addClipHref={`#cinema/${project.id}`} />
       {writable && <form className="cinema-form" onSubmit={add}>
         <label className="field">Faixa
           <select value={chosenTrack?.id} onChange={(event) => { setTrack(event.target.value); setAsset('') }}>

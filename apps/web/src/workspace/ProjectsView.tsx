@@ -24,6 +24,56 @@ export function ProjectFields({ project }: { project?: Project }) {
   )
 }
 
+function ProjectTileArt({ kind }: { kind: Project['kind'] }) {
+  if (kind === 'series' || kind === 'mixed') {
+    return (
+      <svg viewBox="0 0 400 225" className="flow-tile-svg" aria-hidden="true">
+        <rect width="400" height="225" fill="#0d0b1a" />
+        <rect x="28" y="42" width="46" height="128" fill="#14172b" />
+        <rect x="92" y="24" width="62" height="146" fill="#181b33" />
+        <rect x="180" y="54" width="54" height="116" fill="#121629" />
+        <rect x="262" y="34" width="70" height="136" fill="#191b31" />
+        <circle cx="305" cy="68" r="28" fill="#ff6a00" fillOpacity="0.22" />
+        <rect x="106" y="60" width="32" height="6" rx="3" fill="#ff6a00" fillOpacity="0.85" />
+        <rect x="276" y="84" width="42" height="5" rx="2.5" fill="#4fd1c5" fillOpacity="0.72" />
+        <rect x="0" y="168" width="400" height="57" fill="#07080d" />
+      </svg>
+    )
+  }
+  if (kind === 'photo') {
+    return (
+      <svg viewBox="0 0 400 225" className="flow-tile-svg" aria-hidden="true">
+        <rect width="400" height="225" fill="#0c0e14" />
+        <circle cx="200" cy="92" r="56" fill="#ff6a00" fillOpacity="0.16" />
+        <polygon points="182,46 218,46 226,174 174,174" fill="#232934" />
+        <polygon points="182,46 200,46 200,174 174,174" fill="#2e3645" />
+        <path d="M0 170 L130 144 L260 166 L400 140 L400 225 L0 225 Z" fill="#090b10" />
+      </svg>
+    )
+  }
+  if (kind === 'commercial' || kind === 'audio') {
+    return (
+      <svg viewBox="0 0 400 225" className="flow-tile-svg" aria-hidden="true">
+        <rect width="400" height="225" fill="#0b0c10" />
+        <circle cx="255" cy="74" r="44" fill="#ff6a00" fillOpacity="0.14" />
+        <circle cx="200" cy="88" r="34" fill="#c79b7e" fillOpacity="0.6" />
+        <path d="M130 225 C138 156 165 138 200 138 C235 138 262 156 270 225 Z" fill="#171a23" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 400 225" className="flow-tile-svg" aria-hidden="true">
+      <rect width="400" height="225" fill="#0b1320" />
+      <circle cx="310" cy="56" r="24" fill="#ffd9b3" fillOpacity="0.16" />
+      <polygon points="168,74 396,28 396,104" fill="#ff7d29" fillOpacity="0.24" />
+      <path d="M0 162 Q100 144 205 158 T400 150 L400 225 L0 225 Z" fill="#0d1826" />
+      <polygon points="158,78 173,78 180,168 150,168" fill="#d9e2ec" />
+      <rect x="156" y="66" width="18" height="12" rx="2" fill="#182230" />
+      <circle cx="165" cy="72" r="4" fill="#ff9e44" />
+    </svg>
+  )
+}
+
 export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   items: ProjectCard[]; gallery?: boolean; onFinish?: (operation: ProjectStorageOperation) => void; onRefresh?: () => void
 }) {
@@ -39,6 +89,7 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
           {items.map(({ project, sceneCount }) => (
             <li key={project.id} className="flow-project-tile">
               <a className="flow-project-tile-link" href={`#projetos/${project.id}`}>
+                <ProjectTileArt kind={project.kind} />
                 <div className="flow-tile-stage" aria-hidden="true">
                   <span className="flow-tile-badge">{project.aspectRatio}</span>
                 </div>
@@ -54,16 +105,44 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
       </div>
     )
   }
+  if (onFinish && onRefresh) {
+    return (
+      <ul className="flow-projects-manage-grid">
+        {items.map(({ project, sceneCount }) => (
+          <li key={project.id} className="flow-project-manage-card">
+            <a className="flow-project-tile-link" href={`#projetos/${project.id}`}>
+              <ProjectTileArt kind={project.kind} />
+              <div className="flow-tile-stage">
+                <span className="flow-tile-badge">{project.aspectRatio}</span>
+                <span className="flow-tile-status">
+                  {project.archivedOnDisk ? 'No G:' : project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}
+                </span>
+              </div>
+              <div className="flow-tile-scrim">
+                <strong>{project.name}</strong>
+                <span>{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'}</span>
+              </div>
+            </a>
+            <div className="flow-project-manage-footer">
+              {!project.archivedAt && !project.archivedOnDisk && (
+                <a className="workspace-button flow-project-flow-btn" href={`#flow/${project.id}`}>Flow →</a>
+              )}
+              <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
   return (
     <ul className="workspace-list">
       {items.map(({ project, sceneCount }) => (
-        <li key={project.id} className={onFinish ? 'project-row' : undefined}>
+        <li key={project.id}>
           <a className="workspace-item-link" href={`#projetos/${project.id}`}>
             <strong>{project.name}</strong>
             <span className="item-meta">{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'}</span>
             <span className="item-date">{project.archivedOnDisk ? 'No G:' : project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
           </a>
-          {onFinish && onRefresh && <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />}
         </li>
       ))}
     </ul>

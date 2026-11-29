@@ -12,7 +12,15 @@ body {
 }
 
 main[tabindex='-1']:focus,
-main[tabindex='-1']:focus-visible {
+main[tabindex='-1']:focus-visible,
+h1[tabindex='-1']:focus,
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus,
+h2[tabindex='-1']:focus-visible,
+h3[tabindex='-1']:focus,
+h3[tabindex='-1']:focus-visible,
+section[tabindex='-1']:focus,
+section[tabindex='-1']:focus-visible {
   outline: none;
 }
 
@@ -800,6 +808,92 @@ main[tabindex='-1']:focus-visible {
   align-items: stretch;
 }
 
+.flow-tile-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 240ms ease;
+}
+
+.flow-project-tile-link:hover .flow-tile-svg {
+  transform: scale(1.03);
+}
+
+.flow-home-heading-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.flow-home-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-home-filter {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: #15161b;
+  color: var(--artifex-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.flow-home-filter:hover {
+  border-color: rgb(255 255 255 / 25%);
+  color: var(--artifex-white);
+}
+
+.flow-home-filter.active {
+  background: var(--artifex-white);
+  border-color: var(--artifex-white);
+  color: #0a0a0c;
+  font-weight: 700;
+}
+
+/* Compact Studio Top Row + Capsule Camera Trigger + Floating Popover */
+.hf-studio-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.hf-studio-titleblock {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.hf-studio-titleblock h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.hf-studio-titleblock .item-meta {
+  margin: 0;
+  font-size: 12px;
+}
+
+.hf-studio-topbar .flow-studio-bar {
+  flex: 1 1 auto;
+}
+
+.hf-studio-topbar .workspace-actions {
+  margin-left: auto;
+}
+
 .hf-studio-header {
   display: flex;
   align-items: baseline;
@@ -827,6 +921,7 @@ main[tabindex='-1']:focus-visible {
 }
 
 .visual-studio .panel.hf-studio-shell > .flow-prompt-capsule {
+  position: relative;
   width: min(100%, 860px);
   margin-inline: auto;
   background: rgb(21 22 27 / 96%);
@@ -840,9 +935,126 @@ main[tabindex='-1']:focus-visible {
 
 .flow-capsule-controls,
 .flow-capsule-composer {
+  position: relative;
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+.flow-camera-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: #20222b;
+  color: var(--artifex-white);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.flow-camera-trigger:hover,
+.flow-camera-trigger.active {
+  border-color: var(--artifex-orange);
+  background: #28231f;
+}
+
+.flow-camera-dot {
+  color: var(--artifex-orange);
+  font-weight: 700;
+}
+
+.flow-camera-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  right: 0;
+  z-index: 35;
+  padding: 14px;
+  border-radius: 22px;
+  background: #17181e;
+  border: 1px solid rgb(255 255 255 / 13%);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 86%);
+  display: grid;
+  gap: 12px;
+}
+
+.flow-camera-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.flow-camera-popover-head strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.flow-camera-popover-head span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--artifex-muted);
+}
+
+.flow-camera-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .flow-camera-popover-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.flow-camera-popover-card {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: #111216;
+  color: var(--artifex-white);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.flow-camera-popover-card:hover {
+  border-color: rgb(255 255 255 / 30%);
+}
+
+.flow-camera-popover-card.active {
+  border-color: var(--artifex-orange);
+  background: #221a14;
+}
+
+.flow-camera-popover-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #050507;
+}
+
+.flow-camera-popover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.flow-camera-popover-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding-inline: 3px;
 }
 
 .flow-capsule-controls .hf-control-deck {
@@ -1113,8 +1325,7 @@ main[tabindex='-1']:focus-visible {
   .visual-studio .panel.hf-studio-shell > .hf-bottom-dock.flow-prompt-capsule {
     order: 2;
     flex: none;
-    max-height: 46dvh;
-    overflow-y: auto;
+    overflow: visible;
   }
 
   .visual-studio .panel.hf-studio-shell .cinema-results-jump {
@@ -1632,9 +1843,82 @@ main[tabindex='-1']:focus-visible {
 
 .flow-empty-timeline {
   background: #0d0e13;
-  border: 1px dashed rgb(255 255 255 / 15%);
-  border-radius: 20px;
-  padding: 24px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 22px;
+  padding: clamp(14px, 2.5vw, 20px);
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flow-empty-theater {
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2.2vw, 18px);
+  border-radius: 16px;
+  background: #050507;
+  border: 1px solid rgb(255 255 255 / 8%);
+  min-height: 140px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.flow-empty-theater-screen {
+  width: min(100%, 320px);
+  max-height: 190px;
+  min-height: 100px;
+  border-radius: 12px;
+  border: 1px dashed rgb(255 255 255 / 20%);
+  background: radial-gradient(circle at 50% 40%, rgb(255 106 0 / 10%), transparent 70%), #0a0b0f;
+  display: grid;
+  place-items: center;
+  padding: 12px 16px;
+}
+
+.flow-empty-setup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.flow-empty-setup-bar h2 {
+  margin: 0;
+}
+
+.flow-ratio-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-ratio-presets .workspace-tab.active {
+  background: var(--artifex-orange);
+  border-color: var(--artifex-orange);
+  color: #0a0a0c;
+  font-weight: 700;
+}
+
+.flow-track-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px dashed rgb(255 255 255 / 26%);
+  background: #181a22;
+  color: var(--artifex-white);
+  font-size: 16px;
+  text-decoration: none;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.flow-track-plus:hover {
+  background: var(--artifex-orange);
+  border-color: var(--artifex-orange);
+  color: #0a0a0c;
 }
 
 .flow-scenebuilder-bar {
@@ -1815,4 +2099,217 @@ main[tabindex='-1']:focus-visible {
   .hf-showcase-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Fase E — Estúdios Secundários Obsidian (Imago, Projetos, Modelos, Perfis, Biblioteca, Sonus) */
+.hf-studio-topbar .workspace-actions .text-button {
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: #14151b;
+  color: var(--artifex-white);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.hf-studio-topbar .workspace-actions .text-button:hover {
+  border-color: var(--artifex-orange);
+  background: #1a1c24;
+}
+
+.flow-look-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.flow-projects-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flow-project-manage-card {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-width: 0;
+  max-width: 100%;
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.flow-project-manage-card:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.flow-project-manage-card .flow-project-tile-link {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0;
+  transform: none;
+}
+
+.flow-tile-status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 62%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--artifex-white);
+}
+
+.flow-project-manage-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.flow-project-manage-footer .project-storage-actions {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.flow-project-flow-btn {
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.flow-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.flow-engine-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+}
+
+.flow-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.flow-engine-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.flow-status-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #1b1d24;
+  border: 1px solid rgb(255 255 255 / 12%);
+  color: var(--artifex-muted);
+}
+
+.flow-status-badge.status-available {
+  background: rgb(34 197 94 / 14%);
+  border-color: rgb(34 197 94 / 38%);
+  color: #86efac;
+}
+
+.flow-engine-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-engine-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #171920;
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: var(--artifex-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.flow-engine-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flow-engine-profiles li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #15171e;
+  border: 1px solid rgb(255 255 255 / 10%);
+  font-size: 12px;
+}
+
+.flow-library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.asset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.asset-card {
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+  padding: 10px;
+  gap: 8px;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.asset-card:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.asset-cover {
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0b0f;
+}
+
+.flow-sonus-overview {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.flow-sonus-shortcuts {
+  display: grid;
+  gap: 10px;
 }

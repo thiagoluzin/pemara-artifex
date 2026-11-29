@@ -288,7 +288,119 @@ export function ActiveGeneration({ jobId }: { jobId: string }) {
   return data ? <GenerationJobCard job={data} /> : <Feedback loading={loading} error={error} onRetry={reload} />
 }
 
-export function ImagoResults({ projectId, latestJobId }: { projectId: string; latestJobId?: string | null }) {
+const IMAGO_LOOK_CARDS = [
+  {
+    id: 'realismo',
+    tag: 'REALISMO',
+    label: 'Realismo',
+    value: 'Tratamento fotorrealista, materiais e iluminação naturais.',
+    kind: 'realism',
+  },
+  {
+    id: 'cinema',
+    tag: 'CINEMA',
+    label: 'Cinema',
+    value: 'Plano cinematográfico, iluminação motivada e profundidade de campo seletiva.',
+    kind: 'cinema',
+  },
+  {
+    id: 'estudio',
+    tag: 'ESTÚDIO',
+    label: 'Fotografia de estúdio',
+    value: 'Luz suave de estúdio, fundo neutro e textura fotográfica.',
+    kind: 'studio',
+  },
+  {
+    id: 'editorial',
+    tag: 'EDITORIAL',
+    label: 'Retrato editorial',
+    value: 'Retrato editorial, luz lateral natural, textura de pele preservada.',
+    kind: 'editorial',
+  },
+  {
+    id: 'game3d',
+    tag: '3D GAME',
+    label: 'Videogame 3D',
+    value: 'Visual de videogame 3D, personagens e cenários estilizados em tempo real.',
+    kind: 'game3d',
+  },
+  {
+    id: 'ilustracao',
+    tag: 'ILUSTRAÇÃO',
+    label: 'Ilustração',
+    value: 'Ilustração com contornos definidos e cores chapadas.',
+    kind: 'illustration',
+  },
+] as const
+
+function ImagoLookArt({ kind }: { kind: (typeof IMAGO_LOOK_CARDS)[number]['kind'] }) {
+  if (kind === 'cinema') {
+    return (
+      <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+        <rect width="320" height="180" fill="#090c14" />
+        <polygon points="74,40 320,12 320,96" fill="#ff6a00" fillOpacity="0.24" />
+        <rect x="64" y="42" width="18" height="106" fill="#d8e1eb" />
+        <rect x="0" y="136" width="320" height="44" fill="#06080e" />
+      </svg>
+    )
+  }
+  if (kind === 'studio') {
+    return (
+      <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+        <rect width="320" height="180" fill="#0d0f15" />
+        <circle cx="160" cy="76" r="64" fill="#ffffff" fillOpacity="0.09" />
+        <rect x="136" y="48" width="48" height="90" rx="14" fill="#232938" />
+        <rect x="92" y="138" width="136" height="42" rx="6" fill="#141822" />
+      </svg>
+    )
+  }
+  if (kind === 'editorial') {
+    return (
+      <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+        <rect width="320" height="180" fill="#100d10" />
+        <circle cx="210" cy="64" r="46" fill="#ff6a00" fillOpacity="0.2" />
+        <circle cx="160" cy="72" r="28" fill="#c79b7e" fillOpacity="0.68" />
+        <path d="M104 180 C112 126 134 114 160 114 C186 114 208 126 216 180 Z" fill="#1c1f29" />
+      </svg>
+    )
+  }
+  if (kind === 'game3d') {
+    return (
+      <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+        <rect width="320" height="180" fill="#0b0d1b" />
+        <polygon points="160,26 230,72 160,118 90,72" fill="#1d2547" />
+        <polygon points="160,118 230,72 230,138 160,164" fill="#151b36" />
+        <polygon points="160,118 90,72 90,138 160,164" fill="#27315e" />
+        <circle cx="160" cy="72" r="18" fill="#4fd1c5" fillOpacity="0.62" />
+      </svg>
+    )
+  }
+  if (kind === 'illustration') {
+    return (
+      <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+        <rect width="320" height="180" fill="#101218" />
+        <circle cx="232" cy="54" r="26" fill="#ff6a00" fillOpacity="0.82" />
+        <path d="M0 132 L90 88 L175 124 L250 96 L320 130 L320 180 L0 180 Z" fill="#1f2738" />
+        <path d="M0 150 L120 118 L215 148 L320 128 L320 180 L0 180 Z" fill="#12355b" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 320 180" className="flow-look-svg" aria-hidden="true">
+      <rect width="320" height="180" fill="#0b0f16" />
+      <circle cx="160" cy="82" r="54" fill="#ff6a00" fillOpacity="0.16" />
+      <path d="M0 138 Q84 106 160 126 T320 114 L320 180 L0 180 Z" fill="#18202c" />
+      <path d="M0 156 Q104 140 212 152 T320 144 L320 180 L0 180 Z" fill="#0d121a" />
+    </svg>
+  )
+}
+
+export function ImagoResults({ projectId, latestJobId, activeLook, onPickLook }: {
+  projectId: string
+  latestJobId?: string | null
+  activeLook?: string
+  onPickLook?: (value: string) => void
+}) {
   const history = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType: 'image' }))
   const { data, reloading, reload } = history
   useEffect(() => { if (latestJobId) reload() }, [latestJobId, reload])
@@ -298,7 +410,39 @@ export function ImagoResults({ projectId, latestJobId }: { projectId: string; la
     <section className="cinema-results imago-results" aria-labelledby="imago-results-heading">
       <h3 id="imago-results-heading" tabIndex={-1}>Galeria Imago</h3>
       <Feedback loading={history.loading} error={history.error} onRetry={reload} />
-      {data?.items.length === 0 && <p className="cinema-results-empty">Os quadros e edições gerados em Imago aparecem aqui prontos para animar no Cinema.</p>}
+      {data?.items.length === 0 && (
+        <>
+          <p className="cinema-results-empty">Os quadros e edições gerados em Imago aparecem aqui prontos para animar no Cinema.</p>
+          {onPickLook && (
+            <section className="hf-camera-showcase" aria-label="Estilos Visuais · Imago">
+              <div className="hf-showcase-head">
+                <strong>Estilos Visuais · Imago</strong>
+                <span className="item-meta">Clique em um perfil para aplicar ao próximo still</span>
+              </div>
+              <div className="hf-showcase-grid">
+                {IMAGO_LOOK_CARDS.map(item => {
+                  const selected = activeLook === item.value
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`hf-showcase-card${selected ? ' active' : ''}`}
+                      aria-pressed={selected}
+                      onClick={() => onPickLook(selected ? '' : item.value)}
+                    >
+                      <div className="hf-showcase-thumb">
+                        <ImagoLookArt kind={item.kind} />
+                        <span className="hf-showcase-tag">{item.tag}</span>
+                      </div>
+                      <span className="hf-showcase-label">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+        </>
+      )}
       <div className="cinema-results-grid">
         {data?.items.map(job => <GenerationJobCard key={job.jobId} job={job} />)}
       </div>
@@ -354,32 +498,94 @@ const LORA_STATES = {
   unknown: 'Compatibilidade sem confirmação', unsupported_profile: 'Perfil sem suporte a LoRA', incompatible: 'Família ou revisão incompatível',
 }
 
+const MEDIA_TYPE_BADGES: Record<Engine['mediaTypes'][number], string> = {
+  video: 'Vídeo',
+  image: 'Imagem',
+  audio: 'Áudio',
+}
+
 export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean }) {
   const engines = useWorkspaceResource<{ items: Engine[]; licenseInventory?: ModelLicenseInventory }>('/v1/engines')
   const profiles = useWorkspaceResource<{ items: Pick<ImageProfile, 'id' | 'engineId' | 'name'>[] }>('/v1/profiles')
   const [showLoras, setShowLoras] = useState(false)
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'image' | 'audio'>('all')
   const loras = useWorkspaceResource<{ items: Lora[] }>(showLoras ? '/v1/loras' : null)
+  const filteredEngines = (engines.data?.items ?? []).filter(
+    engine => mediaFilter === 'all' || engine.mediaTypes.includes(mediaFilter),
+  )
+
   if (profilesOnly) return <>
     <header className="workspace-header"><h1>Perfis dos motores</h1></header>
     <Feedback loading={profiles.loading || engines.loading} error={profiles.error ?? engines.error} onRetry={() => { profiles.reload(); engines.reload() }} />
-    {engines.data?.items.map(engine => <section className="workspace-panel" key={engine.id}>
-      <h2>{engine.displayName}</h2>
-      <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
-      <ul>{profiles.data?.items.filter(profile => profile.engineId === engine.id).map(profile => <li key={profile.id}>{profile.name}</li>)}</ul>
-    </section>)}
+    <div className="flow-bento-grid">
+      {engines.data?.items.map(engine => {
+        const engineProfiles = profiles.data?.items.filter(profile => profile.engineId === engine.id) ?? []
+        return (
+          <section className="workspace-panel flow-engine-card" key={engine.id}>
+            <div className="flow-engine-head">
+              <h2>{engine.displayName}</h2>
+              <span className={`flow-status-badge status-${engine.status}`}>{ENGINE_STATES[engine.status] ?? engine.status}</span>
+            </div>
+            <div className="flow-engine-tags">
+              {engine.mediaTypes.map(type => <span key={type} className="flow-engine-tag">{MEDIA_TYPE_BADGES[type]}</span>)}
+            </div>
+            {engineProfiles.length > 0 ? (
+              <ul className="flow-engine-profiles">{engineProfiles.map(profile => <li key={profile.id}>{profile.name}</li>)}</ul>
+            ) : (
+              <p className="item-meta">Perfil padrão gerenciado pelo runtime do motor.</p>
+            )}
+          </section>
+        )
+      })}
+    </div>
   </>
   return <>
-    <header className="workspace-header"><h1>Modelos</h1><button type="button" className="workspace-button" onClick={engines.reload}>Verificar disponibilidade</button></header>
+    <header className="workspace-header">
+      <div>
+        <h1>Modelos</h1>
+        <div className="flow-home-filters" role="group" aria-label="Filtrar modelos por mídia">
+          {([
+            ['all', 'Todos'],
+            ['video', 'Vídeo'],
+            ['image', 'Imagem'],
+            ['audio', 'Áudio'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`flow-home-filter${mediaFilter === key ? ' active' : ''}`}
+              aria-pressed={mediaFilter === key}
+              onClick={() => setMediaFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="workspace-button" onClick={engines.reload}>Verificar disponibilidade</button>
+    </header>
     <Feedback loading={engines.loading} error={engines.error} onRetry={engines.reload} />
-    {engines.data?.items.map((engine) => <section className="workspace-panel" key={engine.id}>
-      <h2>{engine.displayName}</h2>
-      <p className="item-meta">{ENGINE_STATES[engine.status] ?? engine.status}</p>
-      {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['yue2_local', 'ace_step_local'].includes(engine.id) ? 'Música instrumental e com letra' : engine.id === 'seed_vc_local' ? 'Troca de voz de gravações' : ['Narração e clonagem', ...(engine.capabilities.modesInfo?.narration?.presets.map(item => item.label) ?? [])].join(' · ')}</p>
-        : <p className="item-meta">{engine.modes.map(mode => modeNames[mode] ?? mode).join(' · ')} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
-      {profiles.data?.items.filter((profile) => profile.engineId === engine.id).map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
-      {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
-      {engines.data?.licenseInventory && <ModelLicenses engine={engine.id} inventory={engines.data.licenseInventory} />}
-    </section>)}
+    <div className="flow-bento-grid">
+      {filteredEngines.map((engine) => {
+        const engineProfiles = profiles.data?.items.filter((profile) => profile.engineId === engine.id) ?? []
+        return (
+          <section className="workspace-panel flow-engine-card" key={engine.id}>
+            <div className="flow-engine-head">
+              <h2>{engine.displayName}</h2>
+              <span className={`flow-status-badge status-${engine.status}`}>{ENGINE_STATES[engine.status] ?? engine.status}</span>
+            </div>
+            <div className="flow-engine-tags">
+              {engine.mediaTypes.map(type => <span key={type} className="flow-engine-tag">{MEDIA_TYPE_BADGES[type]}</span>)}
+            </div>
+            {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['yue2_local', 'ace_step_local'].includes(engine.id) ? 'Música instrumental e com letra' : engine.id === 'seed_vc_local' ? 'Troca de voz de gravações' : ['Narração e clonagem', ...(engine.capabilities.modesInfo?.narration?.presets.map(item => item.label) ?? [])].join(' · ')}</p>
+              : <p className="item-meta">{engine.modes.map(mode => modeNames[mode] ?? mode).join(' · ')} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
+            {engineProfiles.map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
+            {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
+            {engines.data?.licenseInventory && <ModelLicenses engine={engine.id} inventory={engines.data.licenseInventory} />}
+          </section>
+        )
+      })}
+    </div>
     <details className="workspace-panel" onToggle={(event) => setShowLoras(event.currentTarget.open)}>
       <summary>LoRAs locais</summary>
       <Feedback loading={loras.loading} error={loras.error} onRetry={loras.reload} />

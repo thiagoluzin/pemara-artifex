@@ -43,7 +43,7 @@ export function MusicWorkspace({ projectId }: { projectId?: string }) {
       {projectId ? <a className="workspace-button" href={'#biblioteca/' + projectId + '/audio'}>Biblioteca de áudio</a>
         : <a className="workspace-button" href="#avulsos">Galeria avulsa</a>}
     </header>
-    <label className="workspace-panel field">Salvar em<select value={projectId ?? ''} onChange={e => {
+    <label className="workspace-panel field sonus-project">Salvar em<select value={projectId ?? ''} onChange={e => {
       window.location.hash = e.target.value ? '#musica/' + e.target.value : '#musica'
     }}><option value="">Galeria avulsa · sem projeto</option>
       {project && !projects.data?.items.some(item => item.project.id === project.id) && <option value={project.id}>{project.name}</option>}

@@ -18,22 +18,25 @@ import { ReferencePicker } from './ReferencePicker'
 import { CinemaGenerationFields } from './CinemaGenerationFields'
 import { StudioModeBar } from './StudioModeBar'
 import { FlowIngredientsDrawer } from './FlowIngredientsDrawer'
+import atlasThumb from '../assets/demo/atlas-boreal.webp'
+import cidadeThumb from '../assets/demo/frequencia-da-cidade.webp'
+import pedraThumb from '../assets/demo/jardim-de-pedra.webp'
+
+const CAPSULE_CAMERA_PRESETS = [
+  { id: 'free', label: 'Livre', badge: 'AUTO', motion: '', thumb: atlasThumb, prompt: '' },
+  { id: 'push', label: 'Push-in', badge: 'IN', motion: 'push', thumb: atlasThumb, prompt: 'A câmera se aproxima lentamente do sujeito em uma trajetória contínua.' },
+  { id: 'pull', label: 'Pull-out', badge: 'OUT', motion: 'pull', thumb: pedraThumb, prompt: 'Recue a câmera gradualmente para revelar o ambiente ao redor do sujeito.' },
+  { id: 'orbit-r', label: 'Órbita D', badge: '↻', motion: 'orbit-right', thumb: cidadeThumb, prompt: 'Contorne o sujeito pela direita mantendo-o no centro do quadro.' },
+  { id: 'orbit-l', label: 'Órbita E', badge: '↺', motion: 'orbit-left', thumb: atlasThumb, prompt: 'Contorne o sujeito pela esquerda mantendo-o no centro do quadro.' },
+  { id: 'crane', label: 'Grua ↑', badge: 'CRN', motion: 'crane', thumb: pedraThumb, prompt: 'Eleve a câmera e incline-a para baixo para acompanhar o sujeito.' },
+  { id: 'handheld', label: 'Handheld', badge: 'HND', motion: 'handheld', thumb: cidadeThumb, prompt: 'Filme com câmera na mão, com oscilações discretas de um operador.' },
+  { id: 'focus', label: 'Rack focus', badge: 'DOF', motion: 'focus', thumb: atlasThumb, prompt: 'Transfira o foco do primeiro plano para o sujeito ao fundo.' },
+] as const
 
 const ImageMaskEditor = lazy(() => import('./ImageMaskEditor').then(module => ({ default: module.ImageMaskEditor })))
 const sides = { left: 'Esquerda', right: 'Direita', top: 'Superior', bottom: 'Inferior' } as const
 const REQUEST_LIMIT = 24000
 const CAMERA_NUMBER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
-
-const IMAGE_LOOK_PRESETS = [
-  { label: 'Livre', value: '' },
-  { label: 'Realismo', value: 'Tratamento fotorrealista, materiais e iluminação naturais.' },
-  { label: 'Cinema', value: 'Plano cinematográfico, iluminação motivada e profundidade de campo seletiva.' },
-  { label: 'Estúdio', value: 'Luz suave de estúdio, fundo neutro e textura fotográfica.' },
-  { label: 'Editorial', value: 'Retrato editorial, luz lateral natural, textura de pele preservada.' },
-  { label: 'Desenho 2D', value: 'Desenho animado em 2D, contornos definidos e cor plana.' },
-  { label: '3D Game', value: 'Visual de videogame 3D, personagens e cenários estilizados em tempo real.' },
-  { label: 'Ilustração', value: 'Ilustração com contornos definidos e cores chapadas.' },
-] as const
 
 const CINEMA_LOOK_PRESETS = [
   { label: 'Livre', value: '' },
@@ -150,6 +153,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
   const [ingredientsOpen, setIngredientsOpen] = useState(false)
+  const [cameraMenuOpen, setCameraMenuOpen] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
   const [continued, setContinued] = useState<{ anchor: string; frame: number }>()
   const continuation = useWorkspaceAction()
@@ -301,6 +305,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const engineReady = standaloneCinema
     ? !!catalog.data?.workerReady
     : state.status === 'available' || state.status === 'unavailable' ? state.generationReady : false
+  const activeCapsuleCamera = CAPSULE_CAMERA_PRESETS.find(item => item.prompt === direction) ?? CAPSULE_CAMERA_PRESETS[0]
 
   const destinationField = (
     <label className="field hf-compact-field">Salvar em
@@ -324,31 +329,30 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
 
   return (
     <aside className={`panel${standalone ? ' cinema-flow hf-studio-shell' : ''}`} id="create-panel" aria-labelledby="panel-title">
-      {standalone && (
-        <StudioModeBar
-          activeStudio={module === 'imago' ? 'imago' : 'cinema'}
-          projectId={destination}
-          isQuickCollection={isQuickDestination}
-          ingredientsOpen={ingredientsOpen}
-          onToggleIngredients={() => setIngredientsOpen(open => !open)}
-          codexReady={state.status === 'available'}
-          engineReady={engineReady}
-        />
-      )}
-
-      <div className="hf-studio-header">
-        <div>
+      <div className={standalone ? 'hf-studio-topbar' : 'hf-studio-header'}>
+        <div className="hf-studio-titleblock">
           <h2 id="panel-title" ref={headingRef} tabIndex={-1}>
             {standalone ? (module === 'imago' ? 'Imago' : 'Cinema') : 'Conversa com o Codex'}
           </h2>
           {standalone && (
             <p className="item-meta">
               {module === 'imago'
-                ? 'Stills em alta resolução, ângulos e máscara local'
-                : 'Direção cinematográfica, câmera e continuidade de shots'}
+                ? 'Stills 2K/4K, máscara e referência'
+                : 'Direção física de shots em 16:9'}
             </p>
           )}
         </div>
+        {standalone && (
+          <StudioModeBar
+            activeStudio={module === 'imago' ? 'imago' : 'cinema'}
+            projectId={destination}
+            isQuickCollection={isQuickDestination}
+            ingredientsOpen={ingredientsOpen}
+            onToggleIngredients={() => setIngredientsOpen(open => !open)}
+            codexReady={state.status === 'available'}
+            engineReady={engineReady}
+          />
+        )}
         {module !== 'sonus' && (
           <div className="workspace-actions">
             <button type="button" className="text-button" onClick={() => setDirect(!standalone)}>
@@ -402,6 +406,42 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
         }
       }}>
         <div className="hf-dock-controls-col flow-capsule-controls">
+          {standaloneCinema && cameraMenuOpen && (
+            <div className="flow-camera-popover" role="dialog" aria-label="Direção de câmera Higgsfield">
+              <div className="flow-camera-popover-head">
+                <div>
+                  <strong>Direção de Câmera · Higgsfield Motion</strong>
+                  <span>Passe o mouse para pré-visualizar o movimento físico da câmera</span>
+                </div>
+                <button type="button" className="sidebar-drawer-close" aria-label="Fechar movimentos de câmera" onClick={() => setCameraMenuOpen(false)}>✕</button>
+              </div>
+              <div className="flow-camera-popover-grid">
+                {CAPSULE_CAMERA_PRESETS.map(preset => {
+                  const active = activeCapsuleCamera.id === preset.id
+                  const src = shot.refs[0] ? `/v1/assets/${shot.refs[0]}/thumbnail` : preset.thumb
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`flow-camera-popover-card${active ? ' active' : ''}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setCamera(preset.prompt === savedDirection ? undefined : preset.prompt)
+                        setCameraMenuOpen(false)
+                        promptField.current?.focus()
+                      }}
+                    >
+                      <div className="flow-camera-popover-thumb">
+                        <img src={src} alt="" className={preset.motion ? `camera-${preset.motion}` : undefined} loading="lazy" />
+                        <span className="hf-showcase-tag">{preset.badge}</span>
+                      </div>
+                      <span className="flow-camera-popover-label">{preset.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           {module === 'imago' && <fieldset className="generation-options hf-control-deck" disabled={!!chat.active}>
             <legend>Configuração da imagem</legend>
             <div className="hf-control-grid flow-capsule-pills">
@@ -423,6 +463,20 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                 })}
               </select></label>
               {standalone && destinationField}
+              {standalone && (
+                <label className="field flow-pill-field"><span>Perfil visual</span>
+                  <select aria-label="Perfil visual" value={imageLook} onChange={e => setImageLook(e.target.value)}>
+                    <option value="">Livre</option>
+                    <option value="Tratamento fotorrealista, materiais e iluminação naturais.">Realismo</option>
+                    <option value="Desenho animado em 2D, contornos definidos e cor plana.">Desenho</option>
+                    <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
+                    <option value="Luz suave de estúdio, fundo neutro e textura fotográfica.">Fotografia de estúdio</option>
+                    <option value="Retrato editorial, luz lateral natural, textura de pele preservada.">Retrato editorial</option>
+                    <option value="Plano cinematográfico, iluminação motivada e profundidade de campo seletiva.">Cinema</option>
+                    <option value="Ilustração com contornos definidos e cores chapadas.">Ilustração</option>
+                  </select>
+                </label>
+              )}
             </div>
             {standalone && <>
               {imageMode !== 'text' && destination && <ReferencePicker key={destination} projectId={destination} label="Imagem de referência" value={reference} onChange={id => { setMaskId(''); setReference(id) }} />}
@@ -438,28 +492,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
               {imageMode === 'mask' && reference && <Suspense fallback={<p role="status">Abrindo editor de máscara…</p>}><ImageMaskEditor key={destination + reference} sourceId={reference}
                 initialMask={reference === initialAsset ? initialMask : undefined} onSaved={setMaskId} /></Suspense>}
             </>}
-            {standalone && (
-              <div className="hf-look-block">
-                <label className="field flow-pill-field"><span>Perfil visual</span>
-                  <select aria-label="Perfil visual" value={imageLook} onChange={e => setImageLook(e.target.value)}>
-                    <option value="">Livre</option>
-                    <option value="Tratamento fotorrealista, materiais e iluminação naturais.">Realismo</option>
-                    <option value="Desenho animado em 2D, contornos definidos e cor plana.">Desenho</option>
-                    <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
-                    <option value="Luz suave de estúdio, fundo neutro e textura fotográfica.">Fotografia de estúdio</option>
-                    <option value="Retrato editorial, luz lateral natural, textura de pele preservada.">Retrato editorial</option>
-                    <option value="Plano cinematográfico, iluminação motivada e profundidade de campo seletiva.">Cinema</option>
-                    <option value="Ilustração com contornos definidos e cores chapadas.">Ilustração</option>
-                  </select>
-                </label>
-                <div className="hf-look-pills" aria-hidden="true">
-                  {IMAGE_LOOK_PRESETS.map(preset => (
-                    <button key={preset.label} type="button" className={`hf-look-pill${imageLook === preset.value ? ' active' : ''}`}
-                      onClick={() => setImageLook(preset.value)}>{preset.label}</button>
-                  ))}
-                </div>
-              </div>
-            )}
             {imageMode === 'mask' && <p className="panel-note">A resolução do perfil se aplica à região gerada. A versão salva mantém as dimensões do original.</p>}
             {profile && imageMode !== 'mask' && !expanding && <p className="panel-note">{profile.resize === 'lanczos'
               ? `Geração em ${profile.nativeWidth} × ${profile.nativeHeight}. Saída em ${profile.width} × ${profile.height} com Lanczos.`
@@ -482,6 +514,17 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             {savedDirection && !fixed && !shot.cameraProfile && direction === savedDirection && <p className="panel-note hf-anchor-pill">O plano de câmera da cena está selecionado.</p>}
             {catalog.data && destination && <CinemaControls options={catalog.data} draft={shot} change={setShot} destination={destination}
               destinationField={destinationField}
+              capsuleExtras={!fixed && !shot.cameraProfile ? (
+                <button
+                  type="button"
+                  className={`flow-camera-trigger${cameraMenuOpen ? ' active' : ''}`}
+                  aria-expanded={cameraMenuOpen}
+                  onClick={() => setCameraMenuOpen(open => !open)}
+                >
+                  <span className="flow-camera-dot" aria-hidden="true">◎</span>
+                  <span>Câmera: {activeCapsuleCamera.label}</span>
+                </button>
+              ) : undefined}
               savedZoom={compatiblePlan ? { ready: savedZoomReady } : undefined} fixedReady={guideReady} direction={<>
                 <div className="hf-look-block">
                   <label className="field flow-pill-field"><span>Estilo do take</span>
@@ -600,7 +643,16 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           }}
           onContinue={draft => void continueVideo(draft)} />
       ) : standaloneImago && destination ? (
-        <ImagoResults key={destination} projectId={destination} latestJobId={latest?.jobId} />
+        <ImagoResults
+          key={destination}
+          projectId={destination}
+          latestJobId={latest?.jobId}
+          activeLook={imageLook}
+          onPickLook={value => {
+            setImageLook(value)
+            promptField.current?.focus()
+          }}
+        />
       ) : (
         latest?.jobId && <ActiveGeneration key={latest.jobId} jobId={latest.jobId} />
       )}
