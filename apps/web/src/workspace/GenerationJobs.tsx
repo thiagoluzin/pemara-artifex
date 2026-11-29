@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import { MediaLightbox } from '../components/MediaLightbox'
+import type { LightboxItem } from '../components/MediaLightbox'
+import { apiRequest, apiUrl, usePolling, useWorkspaceAction, useWorkspaceResource } from './api'
 import type { CinemaQuality, FrameSpan, GenerationJob, ImageProfile } from './generation'
 import { STAGE_MESSAGES, STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
 import { CopyToProject } from './ProductionActions'
@@ -7,6 +9,7 @@ import { Feedback } from './Shared'
 import { LoRALicense, ModelLicenses } from './ModelLicenses'
 import type { LoraLicenseEvidence, ModelLicenseInventory } from './ModelLicenses'
 import type { Asset } from './types'
+import { useGenerationJob } from './useGenerationJob'
 
 const NOTE_LABELS = {
   slow_motion: 'Movimento lento preservado',
@@ -102,7 +105,7 @@ function CinemaReviewNotes({ review }: { review: CinemaQuality }) {
   return <details className="generation-receipt">
     <summary>Observações da checagem</summary>
     <ul>
-      {review.notes.map((note, index) => <li key={index}>
+      {review.notes.map((note) => <li key={`${note.kind}-${note.frames[0]}-${note.frames[1]}`}>
         {NOTE_LABELS[note.kind]} · {timeSpan(note.frames, review.fps)}
         {note.box && <span> · amostra {note.box.join(', ')} px</span>}
       </li>)}
@@ -110,9 +113,10 @@ function CinemaReviewNotes({ review }: { review: CinemaQuality }) {
   </details>
 }
 
-export function GenerationJobCard({ job, gallery = false }: { job: GenerationJob; gallery?: boolean }) {
+export function GenerationJobCard({ job, gallery = false, onInspect }: { job: GenerationJob; gallery?: boolean; onInspect?: (item: LightboxItem) => void }) {
   const action = useWorkspaceAction()
   const [changed, setChanged] = useState<GenerationJob>()
+  const [localInspect, setLocalInspect] = useState<LightboxItem | null>(null)
   const current = changed && TERMINAL_JOBS.has(changed.status) && !TERMINAL_JOBS.has(job.status) ? changed : job
   const percent = current.status === 'COMPLETED' ? 100 : Math.min(99, Math.round((current.progress ?? 0) * 100))
   const live = current.live
@@ -139,6 +143,7 @@ export function GenerationJobCard({ job, gallery = false }: { job: GenerationJob
     : conversion && current.status === 'COMPLETED' ? 'Áudio sincronizado na biblioteca'
       : (audio ? AUDIO_STATUS[current.status] : undefined) ?? STATUS_MESSAGES[current.status] ?? current.status
   const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || audio || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
+  const inspect = onInspect ?? setLocalInspect
 
   async function cancel() {
     const receipt = await action.run(`cancel ${job.jobId}`, () => apiRequest<GenerationJob>(`/v1/generations/${job.jobId}/cancel`, { method: 'POST' }))
@@ -195,24 +200,53 @@ export function GenerationJobCard({ job, gallery = false }: { job: GenerationJob
           </>
           : thumbnail.expansion ? <div>
             <div className="mask-comparison">
-              <figure><figcaption>Original · {thumbnail.expansion.sourceWidth} × {thumbnail.expansion.sourceHeight}</figcaption><img src={'/v1/assets/' + thumbnail.expansion.sourceAssetId + '/preview'} alt="Imagem antes da expansão" /></figure>
-              <figure><figcaption>Tela expandida · {thumbnail.width} × {thumbnail.height}</figcaption><a href={thumbnail.previewUrl}><img src={thumbnail.previewUrl} alt="Abrir imagem expandida" /></a></figure>
+              <figure><figcaption>Original · {thumbnail.expansion.sourceWidth} × {thumbnail.expansion.sourceHeight}</figcaption><img src={'/v1/assets/' + thumbnail.expansion.sourceAssetId + '/preview'} alt="Imagem antes da expansão" loading="lazy" /></figure>
+              <figure><figcaption>Tela expandida · {thumbnail.width} × {thumbnail.height}</figcaption><a href={thumbnail.previewUrl}><img src={thumbnail.previewUrl} alt="Abrir imagem expandida" loading="lazy" /></a></figure>
             </div>
             <p className="item-meta">{thumbnail.expansion.addedPixels.toLocaleString('pt-BR')} pixels novos nas bordas.</p>
             <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.expansion.sourceAssetId}`}>Reabrir original</a>
           </div> : thumbnail.maskedEdit ? <div>
             <div className="mask-comparison">
-              <figure><figcaption>Original</figcaption><img src={'/v1/assets/' + thumbnail.maskedEdit.sourceAssetId + '/preview'} alt="Imagem original" /></figure>
-              <figure><figcaption>Versão editada</figcaption><img src={thumbnail.previewUrl} alt="Resultado da edição por máscara" /></figure>
+              <figure><figcaption>Original</figcaption><img src={'/v1/assets/' + thumbnail.maskedEdit.sourceAssetId + '/preview'} alt="Imagem original" loading="lazy" /></figure>
+              <figure><figcaption>Versão editada</figcaption><img src={thumbnail.previewUrl} alt="Resultado da edição por máscara" loading="lazy" /></figure>
             </div>
             <p className="item-meta">{thumbnail.maskedEdit.changedPixels.toLocaleString('pt-BR')} pixels alterados na seleção · {thumbnail.maskedEdit.outsideChangedPixels} fora.</p>
             <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.maskedEdit.sourceAssetId}/${thumbnail.maskedEdit.maskAssetId}`}>Reabrir máscara</a>
           </div> : <a href={thumbnail.previewUrl} className="generation-preview" aria-label="Abrir imagem em tamanho completo">
-          <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" />
+          <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" loading="lazy" />
         </a>}
         {!audio && !video && <div className="workspace-actions">
-          <a className="workspace-button" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
+          <a className="workspace-button hf-action-accent" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
           <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.artifactId}`}>Usar como referência</a>
+          <button type="button" className="workspace-button" onClick={() => inspect({
+            kind: 'image',
+            title: current.title || `Imagem ${thumbnail.artifactId.slice(0, 8)}`,
+            previewUrl: thumbnail.previewUrl,
+            engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
+            width: thumbnail.width,
+            height: thumbnail.height,
+            seed: thumbnail.seed,
+            sha256: thumbnail.sha256,
+            downloadName: `imago-${thumbnail.artifactId.slice(0, 8)}.png`,
+            animateHref: `#cinema/${current.projectId}/${thumbnail.artifactId}`,
+            referenceHref: `#imago/${current.projectId}/${thumbnail.artifactId}`,
+          })}>Inspecionar</button>
+        </div>}
+        {video && <div className="workspace-actions">
+          <button type="button" className="workspace-button" onClick={() => inspect({
+            kind: 'video',
+            title: current.title || `Shot ${thumbnail.artifactId.slice(0, 8)}`,
+            previewUrl: thumbnail.previewUrl,
+            posterUrl: thumbnail.thumbnailUrl ?? undefined,
+            engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
+            width: thumbnail.width,
+            height: thumbnail.height,
+            fps: thumbnail.fps,
+            durationSeconds: thumbnail.durationSeconds,
+            seed: thumbnail.seed,
+            sha256: thumbnail.sha256,
+            downloadName: `cinema-${thumbnail.artifactId.slice(0, 8)}.mp4`,
+          })}>Inspecionar</button>
         </div>}
         {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
         {gallery && <CopyToProject assetId={thumbnail.artifactId} />}
@@ -235,23 +269,18 @@ export function GenerationJobCard({ job, gallery = false }: { job: GenerationJob
             {thumbnail.engineVersion && <><dt>{audio ? 'Versão do runtime' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
             <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
             {thumbnail.camera && <><dt>Enquadramento final solicitado</dt><dd>Zoom central de {thumbnail.camera.targetScale.toLocaleString('pt-BR')}×</dd></>}
+            {thumbnail.camera?.savedPlan && <><dt>Plano de câmera da cena</dt><dd>
+              <a href={`#projetos/${job.projectId}/cena/${thumbnail.camera.savedPlan.sceneId}`}>
+                {thumbnail.camera.savedPlan.plan.opening.lensMm} mm → {thumbnail.camera.savedPlan.plan.closing.lensMm} mm
+              </a>
+            </dd></>}
             {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
           </dl>
         </details>
       </>}
+      {!onInspect && <MediaLightbox item={localInspect} onClose={() => setLocalInspect(null)} />}
     </article>
   )
-}
-
-export function useGenerationJob(jobId?: string | null) {
-  const resource = useWorkspaceResource<GenerationJob>(jobId ? `/v1/generations/${jobId}` : null)
-  const { snapshot, reload } = resource
-  useEffect(() => {
-    if (!snapshot || (snapshot.data && TERMINAL_JOBS.has(snapshot.data.status))) return
-    const timer = window.setTimeout(reload, snapshot.error ? 4000 : 1250)
-    return () => window.clearTimeout(timer)
-  }, [snapshot, reload])
-  return resource
 }
 
 export function ActiveGeneration({ jobId }: { jobId: string }) {
@@ -259,17 +288,32 @@ export function ActiveGeneration({ jobId }: { jobId: string }) {
   return data ? <GenerationJobCard job={data} /> : <Feedback loading={loading} error={error} onRetry={reload} />
 }
 
+export function ImagoResults({ projectId, latestJobId }: { projectId: string; latestJobId?: string | null }) {
+  const history = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType: 'image' }))
+  const { data, reloading, reload } = history
+  useEffect(() => { if (latestJobId) reload() }, [latestJobId, reload])
+  const hasActiveJobs = !!data?.items.some(job => !TERMINAL_JOBS.has(job.status))
+  usePolling(hasActiveJobs, reload, history.error ? 3500 : 1500, reloading)
+  return (
+    <section className="cinema-results imago-results" aria-labelledby="imago-results-heading">
+      <h3 id="imago-results-heading" tabIndex={-1}>Galeria Imago</h3>
+      <Feedback loading={history.loading} error={history.error} onRetry={reload} />
+      {data?.items.length === 0 && <p className="cinema-results-empty">Os quadros e edições gerados em Imago aparecem aqui prontos para animar no Cinema.</p>}
+      <div className="cinema-results-grid">
+        {data?.items.map(job => <GenerationJobCard key={job.jobId} job={job} />)}
+      </div>
+    </section>
+  )
+}
+
 export function ProjectGenerations({ projectId, mediaType, musicOnly = false, gallery = false }: { gallery?: boolean; projectId: string; mediaType?: GenerationJob['mediaType']; musicOnly?: boolean }) {
-  const { data, error, loading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType, intent: musicOnly ? "music" : undefined }))
-  useEffect(() => {
-    if (!data?.items.some(({ status }) => !TERMINAL_JOBS.has(status))) return
-    const timer = window.setTimeout(reload, 1500)
-    return () => window.clearTimeout(timer)
-  }, [data, reload])
+  const { data, error, loading, reloading, reload } = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType, intent: musicOnly ? "music" : undefined }))
+  const hasActive = !!data?.items.some(({ status }) => !TERMINAL_JOBS.has(status))
+  usePolling(hasActive, reload, error ? 3500 : 1500, reloading)
   return <section className="workspace-panel" aria-label={mediaType === 'audio' ? 'Histórico de áudio' : 'Gerações do projeto'}>
     {mediaType === 'audio' && <h2>{musicOnly ? 'Histórico de músicas' : 'Histórico de áudio'}</h2>}
     <Feedback loading={loading} error={error} onRetry={reload} />
-    {data && (data.items.length ? data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} gallery={gallery} />)
+    {data && (data.items.length ? <div className={gallery ? 'cinema-results-grid' : 'generations-stack'}>{data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} gallery={gallery} />)}</div>
       : <p className="workspace-empty">{musicOnly ? 'As faixas geradas aqui aparecerão para você ouvir.' : mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
   </section>
 }

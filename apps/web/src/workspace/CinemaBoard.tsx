@@ -26,7 +26,7 @@ function SceneWardrobe({url, projectId, character, sceneId, changed}: {
     })) changed()
   }}>
     <label className="field">Figurino da cena<textarea maxLength={2000} value={wardrobe} onChange={e => setWardrobe(e.target.value)} /></label>
-    {refs.map((id, i) => <ReferencePicker key={i} projectId={projectId} label={'Imagem da cena ' + (i+1)} value={id}
+    {refs.map((id, i) => <ReferencePicker key={`scene-ref-${sceneId}-${i}`} projectId={projectId} label={'Imagem da cena ' + (i+1)} value={id}
       exclude={refs.filter((_, n) => n !== i)} onChange={next => setRefs(refs.map((old,n) => n === i ? next : old))} />)}
     <div className="workspace-actions">
       {refs.length < 3 && <button type="button" onClick={() => setRefs([...refs, ''])}>Adicionar imagem da cena</button>}

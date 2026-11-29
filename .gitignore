@@ -1,4 +1,6 @@
 .env
+.codex-attachments/
+*.tsbuildinfo
 .env.*
 !.env.example
 _references/

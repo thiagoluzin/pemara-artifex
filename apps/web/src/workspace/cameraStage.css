@@ -22,9 +22,9 @@
   width: auto;
   height: auto;
   margin-inline: auto;
-  border: 1px solid #36506b;
+  border: 1px solid var(--artifex-border);
   border-radius: 8px;
-  background: #101b2c;
+  background: var(--artifex-canvas);
 }
 
 .camera-stage-settings fieldset {
@@ -55,7 +55,7 @@
   width: 100%;
   min-height: 28px;
   margin: 0;
-  accent-color: #ff6a00;
+  accent-color: var(--artifex-orange);
 }
 
 @media (max-width: 760px) {

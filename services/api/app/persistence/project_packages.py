@@ -16,7 +16,12 @@ from app.workspace.files import DataFiles
 from app.workspace.media import MEDIA_BY_MIME, verify_media_signature
 
 from .database import Database, utc_now
-from .project_archive import CATALOG, MANIFEST, ProjectArchive
+from .project_archive import (
+    CATALOG,
+    MANIFEST,
+    ProjectArchive,
+    read_bounded_zip_entry,
+)
 from .project_records import (
     PROJECT_ROWS,
     check_project_idle,
@@ -239,13 +244,8 @@ def _catalog(path: Path) -> tuple[str, str, int, dict]:
             or sum(entry.file_size for entry in entries) > MAX_PACKAGE
         ):
             raise invalid_package()
-        if any(
-            bundle.getinfo(name).file_size > MAX_METADATA
-            for name in (CATALOG, MANIFEST)
-        ):
-            raise invalid_package()
-        raw = bundle.read(CATALOG)
-        manifest = json.loads(bundle.read(MANIFEST))
+        raw = read_bounded_zip_entry(bundle, CATALOG, MAX_METADATA)
+        manifest = json.loads(read_bounded_zip_entry(bundle, MANIFEST, MAX_METADATA))
         if (
             manifest["catalogSha256"] != hashlib.sha256(raw).hexdigest()
             or manifest["schemaVersion"] != 1

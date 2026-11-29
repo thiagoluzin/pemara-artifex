@@ -1,5 +1,10 @@
-[CmdletBinding()]
-param([string]$TunnelConfig)
+﻿[CmdletBinding()]
+param(
+    [string]$TunnelConfig,
+    [string]$UpstreamUrl,
+    [string]$BridgeOrigin,
+    [string]$BridgeToken
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -8,6 +13,10 @@ $sessionFile = Join-Path $state 'session.json'
 $entry = Join-Path $root 'services/api/artifex_web.py'
 New-Item -ItemType Directory -Path $state -Force | Out-Null
 $lock = [IO.File]::Open((Join-Path $state 'start.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+
+$previousUpstreamUrl = $env:ARTIFEX_UPSTREAM_URL
+$previousBridgeOrigin = $env:ARTIFEX_BRIDGE_ORIGIN
+$previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
 
 function Get-OwnedProcess($record) {
     if ($null -eq $record) { return }
@@ -20,9 +29,18 @@ try {
         throw 'O bundle do ARTIFEX web precisa ser gerado.'
     }
     if ($TunnelConfig) { $TunnelConfig = (Resolve-Path -LiteralPath $TunnelConfig -ErrorAction Stop).Path }
-    $session = if (Test-Path -LiteralPath $sessionFile) {
-        Get-Content -LiteralPath $sessionFile -Raw | ConvertFrom-Json -AsHashtable
-    } else { @{} }
+    if ($UpstreamUrl) { $env:ARTIFEX_UPSTREAM_URL = $UpstreamUrl }
+    if ($BridgeOrigin) { $env:ARTIFEX_BRIDGE_ORIGIN = $BridgeOrigin }
+    if ($BridgeToken) { $env:ARTIFEX_BRIDGE_TOKEN = $BridgeToken }
+    $session = @{}
+    if (Test-Path -LiteralPath $sessionFile) {
+        $parsed = Get-Content -LiteralPath $sessionFile -Raw | ConvertFrom-Json
+        if ($null -ne $parsed) {
+            foreach ($prop in $parsed.PSObject.Properties) {
+                $session[$prop.Name] = $prop.Value
+            }
+        }
+    }
     $gateway = Get-OwnedProcess $session.gateway
     if (-not $gateway) {
         if (Get-NetTCPConnection -State Listen -LocalPort 5190 -ErrorAction SilentlyContinue) {
@@ -39,9 +57,25 @@ try {
     do {
         if ($gateway.HasExited) { throw 'O gateway do ARTIFEX encerrou durante a abertura.' }
         try {
-            $response = Invoke-WebRequest 'http://127.0.0.1:5190/v1/projects' -Headers @{Host='artifex.pemaratech.com.br';'X-Forwarded-Proto'='https'} -TimeoutSec 3 -SkipHttpErrorCheck
-            $ready = $response.StatusCode -eq 401 -and
-                ($response.Content | ConvertFrom-Json).error.code -eq 'MAESTRO_LOGIN_REQUIRED'
+            $statusCode = 0
+            $bodyText = ''
+            try {
+                $response = Invoke-WebRequest 'http://127.0.0.1:5190/v1/projects' -UseBasicParsing -Headers @{Host='artifex.pemaratech.com.br';'X-Forwarded-Proto'='https'} -TimeoutSec 3
+                $statusCode = [int]$response.StatusCode
+                $bodyText = [string]$response.Content
+            } catch {
+                if ($null -ne $_.Exception.Response) {
+                    $statusCode = [int]$_.Exception.Response.StatusCode
+                    if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
+                        $bodyText = [string]$_.ErrorDetails.Message
+                    } elseif ($_.Exception.Response -is [Net.HttpWebResponse]) {
+                        $reader = [IO.StreamReader]::new($_.Exception.Response.GetResponseStream())
+                        try { $bodyText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                    }
+                }
+            }
+            $ready = $statusCode -eq 401 -and
+                ($bodyText | ConvertFrom-Json).error.code -eq 'MAESTRO_LOGIN_REQUIRED'
         } catch { $ready = $false }
         if (-not $ready) { Start-Sleep -Milliseconds 200 }
     } while (-not $ready -and [DateTime]::UtcNow -lt $deadline)
@@ -54,5 +88,8 @@ try {
     }
     Write-Output 'ARTIFEX web com proteção Maestro em 127.0.0.1:5190.'
 } finally {
+    $env:ARTIFEX_UPSTREAM_URL = $previousUpstreamUrl
+    $env:ARTIFEX_BRIDGE_ORIGIN = $previousBridgeOrigin
+    $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
     $lock.Dispose()
 }

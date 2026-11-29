@@ -1,12 +1,7 @@
 import { apiUrl, useWorkspaceResource } from '../workspace/api'
 import type { Asset, Page, ProjectCard } from '../workspace/types'
-import type { CinemaConsent } from '../workspace/generation'
-
-export type CinemaDraft = Omit<CinemaConsent, 'userApproval' | 'automaticRetakes'>
-
-export const EMPTY_CINEMA: CinemaDraft = {
-  projectId: '', firstFrameAssetId: '', lastFrameAssetId: '', contentKind: 'live_action',
-}
+import { EMPTY_CINEMA } from '../workspace/generation'
+import type { CinemaDraft } from '../workspace/generation'
 
 export function CinemaGenerationFields({ value, onChange, guideReady }: {
   value: CinemaDraft

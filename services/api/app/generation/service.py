@@ -43,7 +43,7 @@ from .contracts import (
     NarrationRequest,
     generation_payload,
 )
-from .jobs import Jobs
+from .jobs import Jobs, require_camera_plan_source
 from . import image_expansion, image_masks, quick_video, visual_refs
 from app.persistence.projects import QUICK_COLLECTION, ensure_quick_collection
 from .registry import FIX, HIDREAM, PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
@@ -189,6 +189,7 @@ class GenerationService:
             )
         with self.database.transaction() as conn:
             require_active(require_project(conn, str(request.projectId)))
+            require_camera_plan_source(conn, request)
             self._check_voice_scope(conn, request)
             if isinstance(request, ConversionRequest):
                 source = conversion_source(conn, Assets(self.database), str(request.projectId), str(request.sourceAssetId))

@@ -53,4 +53,4 @@
   position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit;
   background: transparent; cursor: crosshair; touch-action: none;
 }
-.cinema-repair-box { position: absolute; border: 2px solid #ff6a00; pointer-events: none; }
+.cinema-repair-box { position: absolute; border: 2px solid var(--artifex-orange); pointer-events: none; }

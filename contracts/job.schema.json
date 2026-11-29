@@ -124,7 +124,7 @@
       "required": ["artifactId", "jobId", "kind", "sha256", "bytes", "mime", "engineId", "engineVersion", "workflowHash", "createdAt", "humanReviewStatus"],
       "properties": {
         "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "camera": {"type":"object","required":["profile","targetScale","lastFrameCrop"],"properties":{"profile":{"const":"center_zoom_125"},"targetScale":{"const":1.25},"lastFrameCrop":{"type":"object","required":["x","y","width","height"],"properties":{"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}}}},
+        "camera": {"type":"object","required":["profile","targetScale","lastFrameCrop"],"properties":{"profile":{"const":"center_zoom_125"},"targetScale":{"const":1.25},"lastFrameCrop":{"type":"object","required":["x","y","width","height"],"properties":{"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},"savedPlan":{"type":"object","additionalProperties":false,"required":["sceneId","plan","anchorSha256"],"properties":{"sceneId":{"type":"string","format":"uuid"},"anchorSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"plan":{"type":"object","required":["schemaVersion","opening","closing"],"properties":{"schemaVersion":{"const":"1.0"},"opening":{"type":"object"},"closing":{"type":"object"}}}}}}},
         "expansion": {
           "type":"object","required":["sourceAssetId","margins","sourceWidth","sourceHeight","addedPixels"],
           "properties":{

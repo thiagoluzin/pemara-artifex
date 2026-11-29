@@ -15,6 +15,7 @@ from app.workspace.media import MP4
 
 from .cinema_loras import WILLIAN_OMNI_LORA
 from .cinema_profile import MODEL_FILES, GUIDED_MODEL_FILES
+from .contracts import SAVED_CAMERA_ZOOM
 from .registry import graph_hash
 
 PROFILE = "fasth3_text_video_v1"
@@ -107,7 +108,7 @@ def dimensions(request):
 
 
 def zoom_crop(width, height):
-    cw, ch = round(width / 1.25), round(height / 1.25)
+    cw, ch = round(width / SAVED_CAMERA_ZOOM), round(height / SAVED_CAMERA_ZOOM)
     return {"x": (width-cw)//2, "y": (height-ch)//2, "width": cw, "height": ch}
 
 
@@ -212,7 +213,10 @@ def choices(registry):
         camera = {}
         if profile == BASE:
             status, reasons = registry.native_status(BASE, "first", ZOOM)
-            camera[ZOOM] = {"available": status == "available", "reasons": reasons}
+            camera[ZOOM] = {"available": status == "available", "reasons": reasons, "savedPlan": {
+                "videoTier": "draft", "orientation": "landscape",
+                "contentKind": "animation", "targetScale": SAVED_CAMERA_ZOOM,
+            }}
         items.append({"profileId": profile, "engineId": engine, "name": name, "modes":states, "cameraProfiles":camera,
                       "fixedSteps": None if profile in (BASE, CHOREO) else 6 if profile == PIKA else 8})
     return items
@@ -246,6 +250,12 @@ def finish(worker, job, runtime, history):
         sha = hashlib.sha256(content).hexdigest()
 
         def finalize(conn, asset):
+            camera = None
+            if req.get("cameraProfile"):
+                camera = {"profile": ZOOM, "targetScale": SAVED_CAMERA_ZOOM, "lastFrameCrop": zoom_crop(w, h)}
+                if source := req.get("cameraPlanSource"):
+                    anchor = require_asset(conn, req["referenceAssetIds"][0])
+                    camera["savedPlan"] = {**source, "anchorSha256": anchor["sha256"]}
             receipt = {
                 "jobId": ident,
                 "artifactId": asset["id"],
@@ -267,7 +277,7 @@ def finish(worker, job, runtime, history):
                 "seed": data["seed"],
                 "contentKind": data["request"]["contentKind"],
                 "sourceAssetIds": req.get("referenceAssetIds", []),
-                **({"camera": {"profile": ZOOM, "targetScale": 1.25, "lastFrameCrop": zoom_crop(w, h)}} if req.get("cameraProfile") else {}),
+                **({"camera": camera} if camera else {}),
                 **({"motion": req["motion"]} if req.get("motion") else {}),
                 "createdAt": utc_now(),
                 "humanReviewStatus": "PENDING",

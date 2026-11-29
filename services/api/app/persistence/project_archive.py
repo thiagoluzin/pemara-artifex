@@ -16,6 +16,8 @@ from .database import utc_now
 
 CATALOG = "catalogo.json"
 MANIFEST = "manifesto.json"
+MAX_ARCHIVE_BYTES = 32 * 1024**3
+MAX_METADATA_BYTES = 32 * 1024**2
 
 
 def _invalid_archive() -> WorkspaceError:
@@ -26,12 +28,32 @@ def _invalid_archive() -> WorkspaceError:
     )
 
 
-def _pump(source: BinaryIO, target: BinaryIO | None = None) -> dict:
+def read_bounded_zip_entry(package: ZipFile, name: str, limit: int) -> bytes:
+    info = package.getinfo(name)
+    if info.file_size > limit:
+        raise ValueError("Entrada ZIP excede o limite permitido.")
+    chunks = bytearray()
+    with package.open(info) as source:
+        while chunk := source.read(min(1024 * 1024, limit + 1 - len(chunks))):
+            chunks.extend(chunk)
+            if len(chunks) > limit:
+                raise ValueError("Descompressão ZIP excede o limite permitido.")
+    return bytes(chunks)
+
+
+def _pump(
+    source: BinaryIO,
+    target: BinaryIO | None = None,
+    *,
+    limit: int = MAX_ARCHIVE_BYTES,
+) -> dict:
     digest = hashlib.sha256()
     size = 0
     while chunk := source.read(1024 * 1024):
-        digest.update(chunk)
         size += len(chunk)
+        if size > limit:
+            raise ValueError("Descompressão ZIP excede o limite esperado.")
+        digest.update(chunk)
         if target is not None:
             target.write(chunk)
     return {"sha256": digest.hexdigest(), "bytes": size}
@@ -206,7 +228,9 @@ class ProjectArchive:
     ) -> dict[str, dict]:
         try:
             with ZipFile(path) as package:
-                manifest = json.loads(package.read(MANIFEST))
+                manifest = json.loads(
+                    read_bounded_zip_entry(package, MANIFEST, MAX_METADATA_BYTES)
+                )
                 if not (
                     manifest["schemaVersion"] == 1
                     and manifest["projectId"] == project_id
@@ -226,13 +250,25 @@ class ProjectArchive:
                 ):
                     raise _invalid_archive()
                 with package.open(CATALOG) as catalog:
-                    if _pump(catalog)["sha256"] != manifest["catalogSha256"]:
+                    if (
+                        _pump(catalog, limit=MAX_METADATA_BYTES)["sha256"]
+                        != manifest["catalogSha256"]
+                    ):
                         raise _invalid_archive()
+                total_bytes = 0
                 for name, expected in members.items():
+                    expected_bytes = expected.get("bytes")
+                    if (
+                        type(expected_bytes) is not int
+                        or expected_bytes < 0
+                        or total_bytes + expected_bytes > MAX_ARCHIVE_BYTES
+                    ):
+                        raise _invalid_archive()
+                    total_bytes += expected_bytes
                     self.destination(name, roots)
                     with package.open(name) as source:
                         if type(expected["modifiedAtNs"]) is not int or _pump(
-                            source
+                            source, limit=expected_bytes
                         ) != _contents(expected):
                             raise _invalid_archive()
                 return members
@@ -286,7 +322,9 @@ class ProjectArchive:
                 )
                 staged.parent.mkdir(parents=True, exist_ok=True)
                 with package.open(name) as source, staged.open("wb") as copy:
-                    if _pump(source, copy) != _contents(expected):
+                    if _pump(source, copy, limit=expected["bytes"]) != _contents(
+                        expected
+                    ):
                         raise _invalid_archive()
                     copy.flush()
                     os.fsync(copy.fileno())

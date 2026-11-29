@@ -1,7 +1,7 @@
 .visual-studio .cinema-flow {
   max-width: 82rem;
   margin-inline: auto;
-  background: #14263b;
+  background: var(--artifex-depth);
 }
 
 .cinema-flow .creation-form { align-content: start; }
@@ -49,7 +49,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  background: #0b1624;
+  background: var(--artifex-canvas);
   border-radius: 9px 9px 0 0;
 }
 .cinema-result-actions { display: grid; gap: 10px; justify-items: start; padding: 12px; }
@@ -73,7 +73,7 @@
   aspect-ratio: 16 / 9;
   object-fit: contain;
   border-radius: 6px;
-  background: #0b1624;
+  background: var(--artifex-canvas);
 }
 .cinema-sequence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cinema-sequence-list li, .cinema-sequence-list li > button:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

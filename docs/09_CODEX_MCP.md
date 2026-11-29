@@ -67,6 +67,8 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 
 `dev_start.ps1 -EnableCodex` autoriza o transporte nesta sessão de desenvolvimento. O Vite encaminha as requisições com um token em memória e a API valida token, host e origem do navegador. O App Server é um subprocesso do ARTIFEX com JSONL por stdio. `account/read` verifica a sessão ChatGPT local, sem expor a identidade da conta para o navegador.
 
+No Windows, se o executável sair do PATH da API após uma atualização, a ponte consulta o pacote `OpenAI.Codex` registrado na conta que executa o serviço e localiza o binário da instalação atual.
+
 Cada contexto da Home abre uma conversa temporária no Codex. A ponte abre a conversa em modo somente leitura, desativa as integrações MCP herdadas no subprocesso e usa `turn/start`, eventos de resposta e `turn/interrupt`. O navegador acompanha o estado por consulta à API. O ARTIFEX mantém os rascunhos e o histórico visível na aba aberta. Uma queda do App Server pode exigir nova conversa, indicada no histórico.
 
 A ponte aceita um pedido ativo por vez e limita a taxa de novos pedidos. O clique em **Enviar ao Codex** autoriza o envio do texto pela conta, com uso sujeito à cota do usuário. A Fase 03 conecta o MCP do ARTIFEX e a fila qualificada de geração. [Codex App Server](https://developers.openai.com/codex/app-server)

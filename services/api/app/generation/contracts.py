@@ -15,6 +15,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.workspace.contracts import CameraPlan
+
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{1,99}$")]
 BACKGROUND_ENGINE_ID = "artifex_cinema_compositor"
 BACKGROUND_PROFILE_ID = "cinema_background_repair_v1"
@@ -133,6 +135,24 @@ class MotionTiming(StrictModel):
         return self
 
 
+SAVED_CAMERA_ZOOM = 1.25
+
+
+class SavedCameraPlanSource(StrictModel):
+    sceneId: UUID4
+    plan: CameraPlan
+
+    @model_validator(mode="after")
+    def check_zoom(self):
+        opening, closing = self.plan.opening, self.plan.closing
+        if (
+            opening.lensMm * SAVED_CAMERA_ZOOM != closing.lensMm
+            or opening.model_dump(exclude={"lensMm"}) != closing.model_dump(exclude={"lensMm"})
+        ):
+            raise ValueError("O zoom do plano exige lente final de 1,25× e posição de câmera fixa.")
+        return self
+
+
 class TextVideoConsent(StrictModel):
     projectId: UUID4
     profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_omni_willian_v1", "h3_pika_native_v1", "h3_choreography_v1"]
@@ -142,11 +162,17 @@ class TextVideoConsent(StrictModel):
     referenceAssetIds: list[UUID4] = Field(default_factory=list, max_length=4)
     motion: MotionTiming | None = None
     cameraProfile: Literal["center_zoom_125"] | None = None
+    cameraPlanSource: SavedCameraPlanSource | None = None
 
     @model_validator(mode="after")
     def check_mode(self):
         if self.cameraProfile and (self.profileId != "h3_base_native_v1" or self.clipMode != "first"):
             raise ValueError("O zoom guiado requer o H3 Base com uma âncora inicial.")
+        if self.cameraPlanSource and (
+            not self.cameraProfile or self.orientation != "landscape"
+            or self.videoTier != "draft" or self.contentKind != "animation"
+        ):
+            raise ValueError("O zoom do plano salvo exige animação H3 Base Draft horizontal com uma âncora inicial.")
         if self.profileId == "fasth3_text_video_v1" and self.clipMode != "text":
             raise ValueError("FastH3 V2 aceita texto.")
         if self.profileId in ("h3_omni_native_v1", "h3_omni_willian_v1") and self.clipMode != "reference":
@@ -390,6 +416,8 @@ def generation_payload(request: LocalGeneration) -> dict:
     if isinstance(request, TextVideoRequest):
         if request.cameraProfile is None:
             payload.pop("cameraProfile")
+        if request.cameraPlanSource is None:
+            payload.pop("cameraPlanSource")
         if request.motion is None:
             payload.pop("motion")
         for key, default in (("clipMode", "text"), ("orientation", "landscape"), ("videoTier", "production"), ("referenceAssetIds", [])):

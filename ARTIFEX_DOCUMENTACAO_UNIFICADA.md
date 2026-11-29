@@ -742,6 +742,10 @@ Uma correção verificada entra automaticamente em uma nova revisão recuperáve
 
 Em **Estrutura → Câmera 3D**, salve os enquadramentos e clique em **Abrir plano no Cinema**. O Cinema preenche o projeto, o pedido com a direção da cena e a orientação inicial. Em **Opções de vídeo → Direção textual de câmera**, o plano salvo vem selecionado e você pode conferir os valores de abertura e encerramento que acompanharão o pedido ao Codex. Escolha **Livre** para retirar a direção ou outro movimento do catálogo. O plano fica disponível quando o destino é o projeto de origem e o modo usa direção textual.
 
+Para o **Zoom do plano salvo**, mantenha ângulo, elevação, distância e ponto de mira iguais na abertura e no encerramento. Ajuste a distância focal final para 1,25 vezes a inicial, por exemplo 40 mm e 50 mm. Salve, abra o plano no Cinema e selecione **Animar uma âncora**, **Animação**, **MiniMax H3 Base**, **Draft** e **Horizontal**. Escolha a imagem inicial e abra **Enquadramento final → Zoom do plano salvo** para conferir as guias.
+
+O Cinema usa a âncora para a abertura e um recorte central para o encerramento. O H3 gera o movimento entre as guias. A fila valida o plano salvo da cena e guarda a cópia usada no pedido. O recibo reúne o plano, o SHA-256 da âncora e as coordenadas do recorte final. Se o plano mudar antes da admissão, reabra a cena no Cinema.
+
 No Cinema, selecione **MiniMax H3 Base → Animar uma âncora → Enquadramento final → Zoom central de 1,25×**. As duas prévias mostram a abertura e o recorte solicitado para o encerramento. O worker adapta a imagem ao quadro de saída com `ImageScale`, calcula um recorte central com `ImageCropV2` e liga as duas imagens às entradas `first_frame` e `last_frame` do H3. O modelo gera a transição. Este perfil controla o enquadramento pelas extremidades. Trajetórias 3D, paralaxe e distância focal em milímetros continuam fora do escopo qualificado. [Teste de geração e medição](evidence/cinema_zoom_central.md)
 
 Modelo sem API de câmera 3D controlável? Exibir “Direção textual de câmera” em vez de simular controle mecânico. Quando um node de depth/pose/3D existe e está qualificado, habilitar botão “Controle estrutural”. Assuntos repetidos e física são hipóteses generativas, não garantias do modelo.
@@ -935,6 +939,8 @@ A criação ponta a ponta usa o recorte de contexto, criação de pedido e statu
 ## Transporte disponível na Fase 01
 
 `dev_start.ps1 -EnableCodex` autoriza o transporte nesta sessão de desenvolvimento. O Vite encaminha as requisições com um token em memória e a API valida token, host e origem do navegador. O App Server é um subprocesso do ARTIFEX com JSONL por stdio. `account/read` verifica a sessão ChatGPT local, sem expor a identidade da conta para o navegador.
+
+No Windows, se o executável sair do PATH da API após uma atualização, a ponte consulta o pacote `OpenAI.Codex` registrado na conta que executa o serviço e localiza o binário da instalação atual.
 
 Cada contexto da Home abre uma conversa temporária no Codex. A ponte abre a conversa em modo somente leitura, desativa as integrações MCP herdadas no subprocesso e usa `turn/start`, eventos de resposta e `turn/interrupt`. O navegador acompanha o estado por consulta à API. O ARTIFEX mantém os rascunhos e o histórico visível na aba aberta. Uma queda do App Server pode exigir nova conversa, indicada no histórico.
 
@@ -1237,6 +1243,10 @@ A [Fase 12](evidence/fase_12.md) leva o plano da cena ao Cinema como direção t
 A [Fase 13](evidence/fase_13_cinema.md) reúne pedido, fila, reprodução e continuação dentro de **Cinema**. O criador escolhe um quadro do resultado para abrir o próximo take na mesma página.
 
 A [Fase 14](evidence/fase_14_cinema.md) permite ordenar e reproduzir uma prévia com vários resultados no Cinema. A ordem fica no rascunho da aba por destino.
+
+A [Fase 15](evidence/fase_15_aceite_cinema.md) recuperou a ponte do Codex após atualização no Windows e concluiu o piloto técnico de Nilo na fila real. O Edge conferiu a âncora final, o vídeo renderizado, a reprodução em sequência e a reabertura do take. A sessão real do Maestro no domínio e a aprovação artística seguem pendentes.
+
+A [Fase 16](evidence/fase_16_camera.md) liga o zoom central de 1,25× do H3 Base ao plano salvo em **Câmera 3D**. O pedido e o recibo registram a cena e o plano. A qualificação inicial cobre animação Draft horizontal com posição de câmera fixa. O aceite em vídeo mede a escala e a deriva do centro ao longo dos quadros.
 
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 

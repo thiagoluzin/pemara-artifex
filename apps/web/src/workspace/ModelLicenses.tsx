@@ -21,12 +21,24 @@ export interface LoraLicenseEvidence {
   terms?: Terms[]
 }
 
+function safeExternalUrl(url?: string | null): string | undefined {
+  if (!url) return undefined
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? url : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function LoRALicense({ evidence }: { evidence?: LoraLicenseEvidence }) {
   if (!evidence) return null
   const terms = evidence.terms?.[0]
-  return <span> · {evidence.status === 'matched' && terms
-    ? <a href={terms.url} target="_blank" rel="noopener noreferrer">{terms.name}</a>
-    : <>Licença a confirmar{evidence.sourceUrl && <> · <a href={evidence.sourceUrl} target="_blank" rel="noopener noreferrer">Fonte</a></>}</>}</span>
+  const termsUrl = safeExternalUrl(terms?.url)
+  const sourceUrl = safeExternalUrl(evidence.sourceUrl)
+  return <span> · {evidence.status === 'matched' && terms && termsUrl
+    ? <a href={termsUrl} target="_blank" rel="noopener noreferrer">{terms.name}</a>
+    : <>Licença a confirmar{sourceUrl && <> · <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Fonte</a></>}</>}</span>
 }
 
 export function ModelLicenses({ engine, inventory }: { engine: string; inventory: ModelLicenseInventory }) {
@@ -38,14 +50,16 @@ export function ModelLicenses({ engine, inventory }: { engine: string; inventory
     <ul>
       {files.map(name => {
         const artifact = inventory.artifacts[name]
+        const artifactUrl = safeExternalUrl(artifact.sourceUrl)
         return <li key={name}>
           <strong>{name}</strong>
           <p className="item-meta">{artifact.status === 'matched' ? 'Arquivo conferido por SHA-256'
             : artifact.status === 'declared' ? 'Termos da versão de referência' : 'Licença ou origem a confirmar'}
-          {artifact.sourceUrl && <> · <a href={artifact.sourceUrl} target="_blank" rel="noopener noreferrer">Fonte do artefato</a></>}</p>
+          {artifactUrl && <> · <a href={artifactUrl} target="_blank" rel="noopener noreferrer">Fonte do artefato</a></>}</p>
           {artifact.terms.map(key => {
             const terms = inventory.terms[key]
-            return <p key={key} className="item-meta"><a href={terms.url} target="_blank" rel="noopener noreferrer">{terms.name}</a> · {terms.note}</p>
+            const termsUrl = safeExternalUrl(terms.url)
+            return <p key={key} className="item-meta">{termsUrl ? <a href={termsUrl} target="_blank" rel="noopener noreferrer">{terms.name}</a> : terms.name} · {terms.note}</p>
           })}
           {artifact.note && <p className="item-meta">{artifact.note}</p>}
         </li>

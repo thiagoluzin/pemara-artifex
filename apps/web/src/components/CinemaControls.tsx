@@ -14,7 +14,8 @@ type ModeOption = { available: boolean; reasons: string[]; referenceCounts?: num
 export interface CinemaOptions {
   workerReady: boolean
   engines: { profileId: TextVideoConsent['profileId']; engineId: string; name: string; fixedSteps: number | null;
-    cameraProfiles?: { center_zoom_125?: { available: boolean; reasons: string[] } }
+    cameraProfiles?: { center_zoom_125?: { available: boolean; reasons: string[];
+      savedPlan?: { videoTier: Tier; orientation: ShotDraft['orientation']; contentKind: ShotDraft['contentKind']; targetScale: number } } }
     modes: Partial<Record<Mode, ModeOption>> }[]
   tiers: Record<Tier, { width: number; height: number; steps: number }>
 }
@@ -22,6 +23,7 @@ export interface ShotDraft {
   profileId: TextVideoConsent['profileId']; mode: Mode; tier: Tier; orientation: 'landscape' | 'portrait'
   motion?: TextVideoConsent['motion']
   cameraProfile?: TextVideoConsent['cameraProfile']
+  useSavedCameraPlan?: boolean
   refs: string[]; guide: string; contentKind: TextVideoConsent['contentKind'] | ''
 }
 const modeLabels: Record<Mode,string> = {
@@ -31,8 +33,9 @@ const modeLabels: Record<Mode,string> = {
 const tierLabels: Record<Tier,string> = { draft: 'Draft', production: 'Production', hero: 'Hero', master: 'Master' }
 const adapterState = {bound:'Vinculada ao workflow deste modo', other_profile:'Reservada a outro perfil ou modo',
   hash_mismatch:'Arquivo diferente da versão qualificada', incompatible:'Família incompatível', unqualified:'Família H3 sem perfil qualificado', unknown:'Família sem confirmação'}
-export function CinemaControls({ options, draft, change, destination, fixedReady, direction }: {
-  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; fixedReady: boolean; direction: ReactNode
+export function CinemaControls({ options, draft, change, destination, destinationField, fixedReady, direction, savedZoom }: {
+  options: CinemaOptions; draft: ShotDraft; change: (value: ShotDraft) => void; destination: string; destinationField?: ReactNode; fixedReady: boolean; direction: ReactNode
+  savedZoom?: {ready: boolean}
 }) {
   const engine = options.engines.find(e => e.profileId === draft.profileId)
   const tier = options.tiers[draft.tier]
@@ -48,7 +51,10 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
     return mode === 'reference' ? Array<string>(state?.referenceCounts?.[0] ?? 1).fill('') : emptyAnchors(mode)
   }
   function switchMode(mode: Mode) {
-    change({...draft, mode, cameraProfile: undefined, refs: initialRefs(mode, modes[mode]), guide: ''})
+    change({...draft, mode, cameraProfile: undefined, useSavedCameraPlan: false, refs: initialRefs(mode, modes[mode]), guide: ''})
+  }
+  function changeFormat(values: Partial<Pick<ShotDraft, 'tier' | 'orientation' | 'contentKind'>>) {
+    change({...draft, ...values, ...(draft.useSavedCameraPlan ? {cameraProfile: undefined, useSavedCameraPlan: false} : {})})
   }
   const engineSelect = <label className="field">Motor de vídeo<select aria-label="Motor de vídeo" value={draft.profileId} onChange={e => {
       const next = options.engines.find(item => item.profileId === e.target.value)
@@ -56,18 +62,20 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
       const choreo = next.profileId === 'h3_choreography_v1'
       const keep = !choreo && !directed && draft.mode !== 'fixed' && !!next.modes[draft.mode]?.available
       const mode = keep ? draft.mode : Object.entries(next.modes).find(([,v]) => v.available)?.[0] as Mode
-      change({...draft, profileId: next.profileId, mode, cameraProfile: undefined, refs: keep ? draft.refs : initialRefs(mode, next.modes[mode]), guide: '', motion:choreo ? {...defaultMotion} : undefined})
+      change({...draft, profileId: next.profileId, mode, cameraProfile: undefined, useSavedCameraPlan: false, refs: keep ? draft.refs : initialRefs(mode, next.modes[mode]), guide: '', motion:choreo ? {...defaultMotion} : undefined})
     }}>{options.engines.map(e => <option key={e.profileId} value={e.profileId} disabled={!Object.values(e.modes).some(m => m.available)}>
       {e.name}{Object.values(e.modes).some(m => m.available) ? '' : ' · indisponível'}
     </option>)}</select></label>
   return <>
-    <div className="cinema-basic-controls">
-    <label className="field">Modo de vídeo<select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
+    <div className="cinema-basic-controls flow-capsule-pills">
+    <label className="field flow-pill-field"><span>Modo de vídeo</span><select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
       {Object.entries(modes).map(([id, row]) => <option key={id} value={id} disabled={!row.available}>{directed ? 'Quatro poses na timeline' : modeLabels[id as Mode]}{row.available ? '' : ' · indisponível'}</option>)}
     </select></label>
-    <label className="field">Tipo de produção<select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => change({...draft,contentKind:e.target.value as ShotDraft['contentKind']})}>
+    <label className="field flow-pill-field"><span>Tipo de produção</span><select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => changeFormat({contentKind:e.target.value as ShotDraft['contentKind']})}>
       <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
     </select></label>
+    {destinationField && <div className="flow-pill-slot">{destinationField}</div>}
+    {tier && <span className="flow-spec-badge">124q · 24fps · 5s{draft.profileId === 'h3_omni_willian_v1' ? ' · áudio' : ''}</span>}
     </div>
     {(!options.workerReady || (fixed ? !fixedReady : !modeState?.available)) && <p className="panel-note" role="status">
       {options.workerReady ? 'Confira o motor e o modo de vídeo disponíveis.' : 'A geração de vídeo está temporariamente indisponível.'}
@@ -95,10 +103,13 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
       {engineSelect}
       {direction}
       {draft.profileId === 'h3_base_native_v1' && draft.mode === 'first' && <label className="field">Enquadramento final
-      <select aria-label="Enquadramento final" value={draft.cameraProfile ?? ''} onChange={e => change({...draft, cameraProfile: e.target.value === 'center_zoom_125' ? 'center_zoom_125' : undefined})}>
+      <select aria-label="Enquadramento final" value={draft.useSavedCameraPlan ? 'saved' : draft.cameraProfile ?? ''} onChange={e => change({...draft,
+        cameraProfile: e.target.value ? 'center_zoom_125' : undefined, useSavedCameraPlan: e.target.value === 'saved'})}>
         <option value="">Livre</option>
         <option value="center_zoom_125" disabled={!engine?.cameraProfiles?.center_zoom_125?.available}>Zoom central de 1,25×</option>
+        {(savedZoom || draft.useSavedCameraPlan) && <option value="saved" disabled={!savedZoom?.ready}>Zoom do plano salvo · 1,25×</option>}
       </select>
+      {savedZoom && !savedZoom.ready && <span className="panel-note">O zoom do plano salvo usa Animação, Draft e orientação Horizontal.</span>}
       {draft.cameraProfile && <span className="panel-note">O H3 recebe a imagem inicial e um recorte central para o último quadro. O movimento entre os dois é gerado.</span>}
     </label>}
     {draft.cameraProfile && draft.refs[0] && tier && <div className="camera-guides">
@@ -108,10 +119,10 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
         </div><figcaption>{label}</figcaption>
       </figure>)}
     </div>}
-      {!fixed && <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => change({...draft,tier:e.target.value as Tier})}>
+      {!fixed && <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => changeFormat({tier:e.target.value as Tier})}>
       {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
       </select></label>
-      <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => change({...draft,orientation:e.target.value as ShotDraft['orientation']})}>
+      <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => changeFormat({orientation:e.target.value as ShotDraft['orientation']})}>
         <option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label></>}
     {!fixed && <details onToggle={e=>setShowAdapters(e.currentTarget.open)}><summary>Compatibilidade de LoRAs deste modo</summary>
       {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
@@ -123,6 +134,5 @@ export function CinemaControls({ options, draft, change, destination, fixedReady
     </details>}
       </div>
     </details>
-    {tier && <p className="panel-note">124 quadros · 24 fps · cerca de 5 segundos · {draft.profileId === 'h3_omni_willian_v1' ? 'LoRA 1,0 · áudio nativo' : 'sem áudio'}</p>}
   </>
 }

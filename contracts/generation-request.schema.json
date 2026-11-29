@@ -123,6 +123,7 @@
     },
     "clipMode": {"enum":["text","first","pair","reference"]},
     "cameraProfile": {"enum":["center_zoom_125",null]},
+    "cameraPlanSource": {"anyOf":[{"$ref":"#/$defs/cameraPlanSource"},{"type":"null"}]},
     "videoTier": {"enum":["draft","production","hero","master"]},
     "orientation": {"enum":["landscape","portrait"]},
     "styleProfileId": {
@@ -289,6 +290,7 @@
   },
   "allOf": [
     {"if":{"required":["cameraProfile"],"properties":{"cameraProfile":{"const":"center_zoom_125"}}},"then":{"required":["profileId","clipMode","referenceAssetIds","contentKind"],"properties":{"profileId":{"const":"h3_base_native_v1"},"clipMode":{"const":"first"},"mediaType":{"const":"video"},"intent":{"const":"image_to_video"},"referenceAssetIds":{"minItems":1,"maxItems":1}}}},
+    {"if":{"required":["cameraPlanSource"],"properties":{"cameraPlanSource":{"type":"object"}}},"then":{"required":["cameraProfile","videoTier"],"properties":{"cameraProfile":{"const":"center_zoom_125"},"videoTier":{"const":"draft"},"orientation":{"const":"landscape"},"contentKind":{"const":"animation"}}}},
     {"if":{"required":["imageMode"],"properties":{"imageMode":{"const":"expand"}}},"then":{"required":["expansion","referenceAssetIds"],"properties":{"intent":{"const":"image_edit"},"mediaType":{"const":"image"},"expansion":{"type":"object"},"referenceAssetIds":{"minItems":1,"maxItems":1}}},"else":{"properties":{"expansion":{"type":"null"}}}},
     {"if":{"required":["imageMode"],"properties":{"imageMode":{"const":"mask"}}},"then":{"required":["maskAssetId","referenceAssetIds"],"properties":{"intent":{"const":"image_edit"},"mediaType":{"const":"image"},"maskAssetId":{"type":"string"},"referenceAssetIds":{"minItems":1,"maxItems":1}}},"else":{"properties":{"maskAssetId":{"type":"null"}}}},
     {
@@ -448,5 +450,9 @@
       }
     }
   ],
+  "$defs": {
+    "cameraPlanSource": {"type":"object","additionalProperties":false,"required":["sceneId","plan"],"properties":{"sceneId":{"type":"string","format":"uuid"},"plan":{"type":"object","additionalProperties":false,"required":["schemaVersion","opening","closing"],"properties":{"schemaVersion":{"const":"1.0"},"opening":{"$ref":"#/$defs/cameraPose"},"closing":{"$ref":"#/$defs/cameraPose"}}}}},
+    "cameraPose": {"type":"object","additionalProperties":false,"required":["azimuthDeg","elevationDeg","distanceM","lensMm","targetHeightM"],"properties":{"azimuthDeg":{"type":"number","minimum":-180,"maximum":180},"elevationDeg":{"type":"number","minimum":-20,"maximum":70},"distanceM":{"type":"number","minimum":2,"maximum":25},"lensMm":{"type":"number","minimum":18,"maximum":85},"targetHeightM":{"type":"number","minimum":0.5,"maximum":2}}}
+  },
   "description": "Forma do pedido usuário; elegibilidade real vem do engine registry, não do schema."
 }

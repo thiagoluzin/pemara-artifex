@@ -90,7 +90,7 @@ export function ImageMaskEditor({ sourceId, initialMask, onSaved }: Props) {
       const element = event.evt.target as Element
       element.setPointerCapture(event.evt.pointerId)
     }
-    const last = start ? p : stroke.current!.point
+    const last = start ? p : (stroke.current?.point ?? p)
     const radius = Math.max(0.5, brush * Math.min(canvas.width, canvas.height) / 200)
     ctx.globalCompositeOperation = tool === 'paint' ? 'source-over' : 'destination-out'
     ctx.fillStyle = ctx.strokeStyle = '#ff6a00'

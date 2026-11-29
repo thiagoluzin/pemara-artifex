@@ -3,12 +3,14 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from time import monotonic, sleep
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.assistant.bridge import CodexBridge
+from app.assistant import process
 from app.config import settings
 from app.main import create_app
 
@@ -24,6 +26,22 @@ POST_URL = "/v1/codex/turns"
 
 def uuid() -> str:
     return str(uuid4())
+
+
+def test_windows_resolves_the_installed_codex_when_api_path_is_stale(monkeypatch, tmp_path):
+    package = tmp_path / "OpenAI.Codex"
+    command = package / "app/resources/codex.exe"
+    command.parent.mkdir(parents=True)
+    command.touch()
+    monkeypatch.setattr(process, "os", SimpleNamespace(name="nt", environ={"SystemRoot": str(tmp_path)}))
+    monkeypatch.setattr(process.shutil, "which", lambda name: None)
+    monkeypatch.setattr(process.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+    monkeypatch.setattr(process.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=str(package) + "\n"))
+
+    assert process.executable()[:4] == (str(command), "app-server", "--listen", "stdio://")
+    command.unlink()
+    with pytest.raises(FileNotFoundError):
+        process.executable()
 
 
 def payload(prompt="Produza uma ideia para um farol.", **values):

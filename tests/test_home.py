@@ -671,3 +671,95 @@ def test_sign_in_required_preserves_draft_when_rechecking(page):
     page.get_by_role("button", name="Verificar conexão").click()
     expect(send).to_be_enabled()
     expect(draft).to_have_value("Pedido guardado enquanto verifico a conta.")
+
+
+def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
+    collection = str(uuid4())
+    project_id = str(uuid4())
+    video_id = str(uuid4())
+    page.route("**/v1/quick", lambda route: route.fulfill(json={"collectionId": collection, "videoReady": True}))
+    page.route("**/v1/projects?limit=100", lambda route: route.fulfill(json={
+        "items": [{"project": {"id": project_id, "name": "Curta Flow", "kind": "film", "aspectRatio": "16:9", "summary": "", "revision": 1, "createdAt": "2026-11-28T00:00:00Z", "updatedAt": "2026-11-28T00:00:00Z"}, "sceneCount": 1}],
+        "nextCursor": None,
+    }))
+    page.route(f"**/v1/projects/{project_id}", lambda route: route.fulfill(json={
+        "project": {"id": project_id, "name": "Curta Flow", "kind": "film", "aspectRatio": "16:9", "summary": "", "revision": 1, "createdAt": "2026-11-28T00:00:00Z", "updatedAt": "2026-11-28T00:00:00Z"},
+        "episodes": [],
+        "scenes": [],
+        "takes": [],
+    }))
+    page.route(f"**/v1/projects/{project_id}/timeline", lambda route: route.fulfill(json={
+        "currentRevision": 1,
+        "history": [{"revision": 1, "source": "manual", "createdAt": "2026-11-28T00:00:00Z"}],
+        "backgroundJobs": [],
+        "timeline": {
+            "id": str(uuid4()),
+            "projectId": project_id,
+            "name": "Montagem",
+            "width": 1088,
+            "height": 608,
+            "fps": 24,
+            "revision": 1,
+            "durationFrames": 24,
+            "tracks": [{"id": "t-video", "kind": "video", "name": "Vídeo", "position": 0}],
+            "clips": [{"id": "c-1", "trackId": "t-video", "assetId": video_id, "startFrame": 0, "sourceInFrame": 0, "sourceOutFrame": 24, "volume": 1}],
+            "assets": [{"id": video_id, "projectId": project_id, "kind": "video", "filename": "take-flow.mp4", "sha256": "a" * 64, "sizeBytes": 1024, "mime": "video/mp4", "createdAt": "2026-11-28T00:00:00Z", "width": 1088, "height": 608, "durationSeconds": 1.0, "previewUrl": "/fixture-flow.mp4", "thumbnailUrl": "/fixture-flow.webp"}],
+        },
+    }))
+    page.route(f"**/v1/projects/{project_id}/timeline/exports", lambda route: route.fulfill(json={"items": []}))
+    page.route(f"**/v1/projects/{project_id}/timeline/background-repairs/automatic", lambda route: route.fulfill(json={"queued": False}))
+    page.route(f"**/v1/projects/{project_id}/cinema", lambda route: route.fulfill(json={"characters": [], "versions": []}))
+    page.route("**/v1/codex/projects/*/drafts", lambda route: route.fulfill(json={"items": []}))
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+        "workerReady": True,
+        "engines": [{"profileId": "h3_base_native_v1", "engineId": "h3_base_native", "name": "MiniMax H3 Base", "fixedSteps": None, "modes": {"text": {"available": True, "reasons": []}}}],
+        "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
+    }))
+    media = tmp_path / "flow.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24",
+        "-frames:v", "24", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", str(media),
+    ], check=True, timeout=20)
+    poster = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/atlas-boreal.webp"
+    page.route("**/fixture-flow.mp4", lambda route: route.fulfill(path=media, content_type="video/mp4"))
+    page.route("**/fixture-flow.webp", lambda route: route.fulfill(path=poster, content_type="image/webp"))
+    page.route("**/v1/assets?*", lambda route: route.fulfill(json={"items": [], "nextCursor": None}))
+    page.route("**/v1/generations?*", lambda route: route.fulfill(json={
+        "items": [{
+            "jobId": str(uuid4()), "projectId": collection, "mediaType": "video", "status": "COMPLETED",
+            "stage": "COMPLETED", "progress": 1, "engineId": "h3_base_native", "cancellationRequested": False,
+            "error": None,
+            "receipt": {
+                "artifactId": video_id, "previewUrl": "/fixture-flow.mp4", "thumbnailUrl": "/fixture-flow.webp",
+                "width": 160, "height": 90, "fps": 24, "frames": 24, "durationSeconds": 1.0,
+                "seed": 42, "sha256": "b" * 64, "engineVersion": "0.45.0", "workflowHash": "h" * 12,
+            },
+        }],
+    }))
+
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    ingredients_toggle = page.get_by_role("button", name="@Ingredientes", exact=True)
+    ingredients_toggle.click()
+    expect(page.get_by_role("region", name="Ingredientes da cena")).to_be_visible()
+    ingredients_toggle.click()
+
+    page.get_by_text(re.compile(r"^Opções de vídeo")).click()
+    page.get_by_role("button", name="Push-in", exact=True).click()
+    expect(page.get_by_role("combobox", name="Direção textual de câmera")).to_have_value(
+        "A câmera se aproxima lentamente do sujeito em uma trajetória contínua."
+    )
+
+    page.get_by_role("button", name="Inspecionar", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Inspecionar mídia")
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+
+    page.get_by_role("link", name="Scenebuilder · Flow", exact=True).click()
+    expect(page.get_by_role("heading", name="Flow Scenebuilder", exact=True)).to_be_visible()
+    expect(page.get_by_role("region", name="Monitor de sequência")).to_be_visible()
+    expect(page.get_by_role("button", name="Estender último clipe no Cinema")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")

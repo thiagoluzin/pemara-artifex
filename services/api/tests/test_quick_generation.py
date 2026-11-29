@@ -1,6 +1,11 @@
-from uuid import uuid4
+import hashlib
+import json
+import subprocess
+from types import SimpleNamespace
+from uuid import UUID, uuid4
 
 import pytest
+from PIL import Image
 from pydantic import ValidationError
 
 from app.assistant.contracts import TurnRequest
@@ -8,8 +13,13 @@ from app.generation import quick_video
 from app.generation.cinema_loras import PIKA_HASHES, WILLIAN_OMNI_LORA, WILLIAN_OMNI_SHA256, binding
 from app.generation.cinema_profile import CinemaRegistry, _reference_bounds
 from app.generation.contracts import TextVideoRequest, generation_payload
+from app.generation.jobs import Jobs
+from app.persistence.assets import Assets
 from app.persistence.database import Database
 from app.persistence.projects import QUICK_COLLECTION, Projects, ensure_quick_collection
+from app.workspace.contracts import ProjectCreate, SceneCreate, ScenePatch
+from app.workspace.errors import WorkspaceError
+from app.workspace.media import PNG
 from .test_sonus import _validate_contract
 
 
@@ -77,6 +87,86 @@ def test_cinema_accepts_text_without_frames_and_keeps_render_scope():
     )
     assert quick_video.GRAPH["6"]["inputs"]["length"] == 124
     assert all(n["class_type"] != "LoadImage" for n in quick_video.GRAPH.values())
+
+
+def test_saved_zoom_snapshot_is_project_scoped_and_survives_later_scene_edits(tmp_path):
+    db = Database(tmp_path)
+    db.initialize()
+    projects = Projects(db)
+    project = projects.create(ProjectCreate(requestId=uuid4(), name="Plano de teste", kind="film"))
+    scene = projects.add_scene(project["id"], SceneCreate(requestId=uuid4(), expectedRevision=1, title="Cena"))
+    scene_id = scene["entityId"]
+    pose = {"azimuthDeg": 0, "elevationDeg": 0, "distanceM": 6, "lensMm": 40, "targetHeightM": 1.15}
+    plan = {"schemaVersion": "1.0", "opening": pose, "closing": pose | {"lensMm": 50}}
+    projects.patch_child(project["id"], "scenes", scene_id, ScenePatch(
+        requestId=uuid4(), expectedRevision=2, cameraPlan=plan,
+    ))
+    assets = Assets(db)
+    anchor_stage = assets.stage(project["id"], "Ancoragem.png", PNG, None)
+    Image.new("RGB", (96, 54), "blue").save(anchor_stage.source, "PNG")
+    anchor_data = anchor_stage.source.read_bytes()
+    anchor = assets.register(project["id"], str(uuid4()), anchor_stage,
+                             hashlib.sha256(anchor_data).hexdigest(), len(anchor_data))
+    turn = TurnRequest.model_validate({
+        "requestId": str(uuid4()), "conversationId": str(uuid4()), "module": "cinema", "prompt": "Paisagem",
+        "videoGeneration": {
+            "projectId": project["id"], "profileId": quick_video.BASE, "clipMode": "first",
+            "referenceAssetIds": [anchor["id"]], "cameraProfile": quick_video.ZOOM,
+            "videoTier": "draft", "contentKind": "animation", "userApproval": True,
+            "cameraPlanSource": {"sceneId": scene_id, "plan": plan},
+        },
+    })
+    request = turn.generation_request()
+    data = generation_payload(request)
+    _validate_contract("generation-request.schema.json", data)
+    graph = quick_video.native_graph(data, 11, "job")
+    legacy = {key: value for key, value in data.items() if key != "cameraPlanSource"}
+    assert graph == quick_video.native_graph(legacy, 11, "job")
+    for invalid in ({"videoTier": "production"}, {"orientation": "portrait"}, {"contentKind": "mixed"},
+                    {"cameraPlanSource": {"sceneId": scene_id, "plan": plan | {"closing": pose}}}):
+        with pytest.raises(ValidationError):
+            TextVideoRequest.model_validate(data | invalid)
+    legacy_turn = turn.model_copy(update={"videoGeneration": turn.videoGeneration.model_copy(
+        update={"cameraPlanSource": None},
+    )})
+    assert legacy_turn.fingerprint_json() == legacy_turn.model_dump_json(
+        exclude={"videoGeneration": {"cameraPlanSource"}},
+    )
+    assert "cameraPlanSource" not in legacy_turn.fingerprint_json()
+
+    selection = {"engineId": "h3_base_native", "profileId": quick_video.BASE}
+    jobs = Jobs(db)
+    other = projects.create(ProjectCreate(requestId=uuid4(), name="Outro projeto", kind="film"))
+    with pytest.raises(WorkspaceError, match="SCENE_NOT_FOUND"):
+        jobs.submit(request.model_copy(update={"projectId": UUID(other["id"])}), selection)
+    queued = jobs.submit(request, selection)
+    projects.patch_child(project["id"], "scenes", scene_id, ScenePatch(
+        requestId=uuid4(), expectedRevision=4,
+        cameraPlan=plan | {"closing": plan["closing"] | {"azimuthDeg": 1}},
+    ))
+    assert jobs.submit(request, selection)["jobId"] == queued["jobId"]
+    with pytest.raises(WorkspaceError, match="CAMERA_PLAN_CHANGED"):
+        jobs.submit(request.model_copy(update={"requestId": uuid4()}), selection)
+    video = tmp_path / "fixture.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=1024x576:r=24",
+        "-frames:v", "124", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", str(video),
+    ], check=True, timeout=20)
+    jobs.transition(queued["jobId"], {"QUEUED"}, "VERIFYING", "VERIFYING")
+    with db.transaction() as conn:
+        saved = conn.execute("SELECT * FROM jobs WHERE id=?", (queued["jobId"],)).fetchone()
+    assert json.loads(saved["request_json"])["request"]["cameraPlanSource"] == data["cameraPlanSource"]
+    worker = SimpleNamespace(assets=assets, jobs=jobs, cinema=SimpleNamespace(
+        client=SimpleNamespace(video=lambda *_: video.read_bytes()),
+    ))
+    quick_video.finish(worker, saved, SimpleNamespace(version="fixture"), {})
+    completed = jobs.get(queued["jobId"])
+    _validate_contract("job.schema.json", completed)
+    receipt = completed["receipt"]
+    assert completed["status"] == "COMPLETED"
+    assert receipt["sourceAssetIds"] == [anchor["id"]]
+    assert receipt["camera"]["savedPlan"] == {**data["cameraPlanSource"], "anchorSha256": anchor["sha256"]}
+    assert receipt["camera"]["lastFrameCrop"] == quick_video.zoom_crop(1024, 576)
 
 
 def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adapter(monkeypatch):

@@ -24,9 +24,36 @@ export function ProjectFields({ project }: { project?: Project }) {
   )
 }
 
-export function ProjectLinks({ items, onFinish, onRefresh }: {
-  items: ProjectCard[]; onFinish?: (operation: ProjectStorageOperation) => void; onRefresh?: () => void
+export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
+  items: ProjectCard[]; gallery?: boolean; onFinish?: (operation: ProjectStorageOperation) => void; onRefresh?: () => void
 }) {
+  if (gallery) {
+    return (
+      <div className="flow-projects-gallery">
+        <a className="flow-new-project-card" href="#projetos">
+          <span className="flow-new-plus" aria-hidden="true">+</span>
+          <strong>Novo projeto</strong>
+          <span>Criar timeline 24 fps e cápsula Cinema</span>
+        </a>
+        <ul className="flow-gallery-list">
+          {items.map(({ project, sceneCount }) => (
+            <li key={project.id} className="flow-project-tile">
+              <a className="flow-project-tile-link" href={`#projetos/${project.id}`}>
+                <div className="flow-tile-stage" aria-hidden="true">
+                  <span className="flow-tile-badge">{project.aspectRatio}</span>
+                </div>
+                <div className="flow-tile-scrim">
+                  <strong>{project.name}</strong>
+                  <span>{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'} · {project.archivedOnDisk ? 'No G:' : project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
+                </div>
+              </a>
+              <a className="flow-tile-open" href={`#flow/${project.id}`}>Flow →</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
   return (
     <ul className="workspace-list">
       {items.map(({ project, sceneCount }) => (
@@ -98,7 +125,8 @@ export function ProjectsView({ search, onChange }: { search: string; onChange: (
           ? <ProjectLinks items={resource.data.items} onFinish={stored} onRefresh={resource.reload} />
           : <p className="workspace-empty">{search ? 'Nenhum projeto encontrado para esta busca.' : archived ? 'Nenhum projeto arquivado.' : 'Crie um projeto para organizar suas cenas e mídias.'}</p>)}
         <PageControls back={cursor ? () => setPage(undefined) : undefined} next={resource.data?.nextCursor ? () => {
-          setPage({ search, cursor: resource.data!.nextCursor! })
+          const nextCursor = resource.data?.nextCursor
+          if (nextCursor) setPage({ search, cursor: nextCursor })
         } : undefined} />
       </section>
     </>

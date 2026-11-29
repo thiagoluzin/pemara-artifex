@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import os
 import re
@@ -20,6 +21,7 @@ from fastapi.responses import (
     Response,
     StreamingResponse,
 )
+from starlette.background import BackgroundTask
 from starlette.staticfiles import StaticFiles
 
 from artifex_login import render_login
@@ -102,10 +104,7 @@ def _login_headers(request: Request) -> dict:
     return headers
 
 
-async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
-    token = request.cookies.get("maestro_session", "")
-    if not SESSION.fullmatch(token):
-        return False
+async def _check_maestro_session(token: str, client: httpx.AsyncClient) -> bool:
     # An unknown tool has no effect. The Maestro authenticates before returning this exact result.
     response = await client.get(
         MAESTRO + "/api/maestro/tool-link?tool=artifex-session-check",
@@ -120,6 +119,19 @@ async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
     }:
         raise ValueError("Contrato de sessão do Maestro indisponível.")
     return True
+
+
+async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
+    token = request.cookies.get("maestro_session", "")
+    if not SESSION.fullmatch(token):
+        return False
+    inflight: dict[str, asyncio.Task[bool]] = request.app.state.session_checks
+    task = inflight.get(token)
+    if task is None:
+        task = asyncio.create_task(_check_maestro_session(token, client))
+        inflight[token] = task
+        task.add_done_callback(lambda _: inflight.pop(token, None))
+    return await asyncio.shield(task)
 
 
 def _auth_cookies(response: httpx.Response) -> list[tuple[str, Morsel]]:
@@ -198,15 +210,25 @@ async def _login(request: Request, client: httpx.AsyncClient) -> Response:
     return result
 
 
-async def _proxy(request: Request, client: httpx.AsyncClient) -> Response:
+async def _proxy(
+    request: Request,
+    client: httpx.AsyncClient,
+    upstream: str,
+    bridge_origin: str,
+    bridge_token: str,
+) -> Response:
     if not API.fullmatch(request.url.path):
         return _error(404, "ARTIFEX_ROUTE_UNKNOWN", "Rota do ARTIFEX indisponível.")
     headers = {
         key: request.headers[key] for key in CLIENT_HEADERS if key in request.headers
     }
+    if bridge_token:
+        parsed_origin = httpx.URL(bridge_origin)
+        headers["Host"] = parsed_origin.netloc.decode("ascii")
+        headers["X-Artifex-Bridge-Token"] = bridge_token
     if request.method not in ("GET", "HEAD"):
-        headers.update({"Origin": BRIDGE, "Sec-Fetch-Site": "same-origin"})
-    target = httpx.URL(BRIDGE).copy_with(
+        headers.update({"Origin": bridge_origin, "Sec-Fetch-Site": "same-origin"})
+    target = httpx.URL(upstream).copy_with(
         path=request.url.path,
         query=request.scope["query_string"],
     )
@@ -217,29 +239,57 @@ async def _proxy(request: Request, client: httpx.AsyncClient) -> Response:
         content=request.stream() if request.method not in ("GET", "HEAD") else None,
     )
     received = await client.send(outgoing, stream=True)
-    response_headers = {
-        key: received.headers[key]
-        for key in RESPONSE_HEADERS
-        if key in received.headers
-    }
+    try:
+        response_headers = {
+            key: received.headers[key]
+            for key in RESPONSE_HEADERS
+            if key in received.headers
+        }
 
-    async def stream():
-        try:
-            async for chunk in received.aiter_raw():
-                yield chunk
-        finally:
-            await received.aclose()
+        async def stream():
+            try:
+                if received.is_stream_consumed:
+                    yield received.content
+                else:
+                    async for chunk in received.aiter_raw():
+                        yield chunk
+            finally:
+                await received.aclose()
 
-    return StreamingResponse(
-        stream(), status_code=received.status_code, headers=response_headers
-    )
+        return StreamingResponse(
+            stream(),
+            status_code=received.status_code,
+            headers=response_headers,
+            background=BackgroundTask(received.aclose),
+        )
+    except BaseException:
+        await received.aclose()
+        raise
 
 
 def create_web(
-    directory: Path, *, transport: httpx.AsyncBaseTransport | None = None
+    directory: Path,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    upstream_url: str | None = None,
+    bridge_origin: str | None = None,
+    bridge_token: str | None = None,
 ) -> FastAPI:
+    resolved_upstream = upstream_url or os.environ.get("ARTIFEX_UPSTREAM_URL") or BRIDGE
+    resolved_token = (
+        bridge_token
+        if bridge_token is not None
+        else os.environ.get("ARTIFEX_BRIDGE_TOKEN", "")
+    )
+    resolved_origin = (
+        bridge_origin
+        or os.environ.get("ARTIFEX_BRIDGE_ORIGIN")
+        or resolved_upstream
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        app.state.session_checks = {}
         async with httpx.AsyncClient(
             transport=transport,
             trust_env=False,
@@ -307,7 +357,13 @@ def create_web(
                 )
             else:
                 result = (
-                    await _proxy(request, client)
+                    await _proxy(
+                        request,
+                        client,
+                        resolved_upstream,
+                        resolved_origin,
+                        resolved_token,
+                    )
                     if path.startswith("/v1/")
                     else await call_next(request)
                 )

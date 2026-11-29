@@ -122,6 +122,82 @@ def test_camera_plan_preview_save_and_reopen():
         browser.close()
 
 
+def test_cinema_uses_saved_zoom_only_for_its_project_and_qualified_format():
+    origin = f"http://127.0.0.1:{WEB_PORT}"
+    pose = {"azimuthDeg": 0, "elevationDeg": 0, "distanceM": 6, "lensMm": 40, "targetHeightM": 1.15}
+    plan = {"schemaVersion": "1.0", "opening": pose, "closing": pose | {"lensMm": 50}}
+    anchor = str(uuid4())
+    zoom = {"available": True, "reasons": [], "savedPlan": {
+        "videoTier": "draft", "orientation": "landscape", "contentKind": "animation", "targetScale": 1.25,
+    }}
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        headers = {"Origin": origin}
+        project = page.request.post(origin + "/v1/projects", headers=headers, data={
+            "requestId": str(uuid4()), "name": "Zoom guiado de teste", "kind": "film",
+        })
+        assert project.ok, project.text()
+        project_id = project.json()["id"]
+        project_url = f"{origin}/v1/projects/{project_id}"
+        scene = page.request.post(project_url + "/scenes", headers=headers, data={
+            "requestId": str(uuid4()), "expectedRevision": 1, "title": "Paisagem",
+        })
+        assert scene.ok, scene.text()
+        scene_id = scene.json()["entityId"]
+        saved = page.request.patch(f"{project_url}/scenes/{scene_id}", headers=headers, data={
+            "requestId": str(uuid4()), "expectedRevision": 2, "cameraPlan": plan,
+        })
+        assert saved.ok, saved.text()
+
+        page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+            "workerReady": True, "engines": [{
+                "profileId": "h3_base_native_v1", "engineId": "h3_base_native", "name": "MiniMax H3 Base",
+                "fixedSteps": None, "modes": {mode: {"available": True, "reasons": []} for mode in ("text", "first")},
+                "cameraProfiles": {"center_zoom_125": zoom},
+            }], "tiers": {
+                "draft": {"width": 1024, "height": 576, "steps": 6},
+                "production": {"width": 1088, "height": 608, "steps": 10},
+            },
+        }))
+        page.route(re.compile(r"/v1/assets\?[^\n]*kind=image"), lambda route: route.fulfill(
+            json={"items": [{"id": anchor, "projectId": project_id, "kind": "image", "filename": "Vista.png"}]},
+        ))
+        page.route("**/v1/codex/turns", lambda route: route.fulfill(status=422, json={
+            "error": {"code": "CODEX_INVALID_REQUEST", "message": "Resposta de teste."},
+        }))
+        page.goto(f"{origin}/#cinema/{project_id}/cena/{scene_id}")
+        page.get_by_label("Modo de vídeo", exact=True).select_option("first")
+        page.get_by_text(re.compile(r"^Opções de vídeo")).press("Enter")
+        framing = page.get_by_label("Enquadramento final", exact=True)
+        option = framing.locator('option[value="saved"]')
+        expect(option).to_have_attribute("disabled", "")
+        page.get_by_label("Tipo de produção", exact=True).select_option("animation")
+        page.get_by_label("Perfil do vídeo", exact=True).select_option("draft")
+        page.get_by_label("Âncora inicial", exact=True).select_option(anchor)
+        framing.select_option("saved")
+        expect(page.get_by_text("Guia final · 1,25×", exact=True)).to_be_visible()
+        page.get_by_label("Orientação do vídeo", exact=True).select_option("portrait")
+        expect(framing).to_have_value("")
+        expect(option).to_have_attribute("disabled", "")
+        page.get_by_label("Orientação do vídeo", exact=True).select_option("landscape")
+        framing.select_option("saved")
+        page.get_by_label("Salvar em", exact=True).select_option("")
+        expect(option).to_have_count(0)
+        expect(framing).to_have_value("")
+        page.get_by_label("Salvar em", exact=True).select_option(project_id)
+        page.get_by_label("Âncora inicial", exact=True).select_option(anchor)
+        framing.select_option("saved")
+        with page.expect_request("**/v1/codex/turns") as sent:
+            page.get_by_role("button", name="Gerar vídeo", exact=True).press("Enter")
+        request = sent.value.post_data_json
+        assert request["prompt"] == "Paisagem"
+        assert request["videoGeneration"]["cameraProfile"] == "center_zoom_125"
+        assert request["videoGeneration"]["cameraPlanSource"] == {"sceneId": scene_id, "plan": plan}
+        _no_overflow(page)
+        browser.close()
+
+
 def test_project_outline_import_history_backup_and_reload():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])

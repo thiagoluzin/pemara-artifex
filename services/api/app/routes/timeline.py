@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import UUID4
 
 from app.routes.local_access import WorkspaceJSONRoute
+from app.workspace.errors import WorkspaceError
 from app.timeline.contracts import (
     Command,
     CreateTakeVersion,
@@ -152,11 +154,25 @@ def list_exports(request: Request, project_id: UUID4) -> dict:
 
 
 @router.get("/timeline/interchange", response_class=FileResponse)
-def interchange(request: Request, project_id: UUID4, revision: Annotated[int, Query(ge=1)]):
+async def interchange(
+    request: Request, project_id: UUID4, revision: Annotated[int, Query(ge=1)]
+):
     from app.timeline.interchange import bundle
 
-    state = request.app.state.timelines.get(str(project_id), revision)["timeline"]
-    return bundle(state, request.app.state.assets)
+    slot = request.app.state.backup_slot
+    if slot.locked():
+        raise WorkspaceError(
+            429,
+            "PROJECT_STORAGE_BUSY",
+            "Aguarde a operação de empacotamento em andamento.",
+        )
+    async with slot:
+        state = (
+            await run_in_threadpool(
+                request.app.state.timelines.get, str(project_id), revision
+            )
+        )["timeline"]
+        return await run_in_threadpool(bundle, state, request.app.state.assets)
 
 
 @router.post("/timeline/exports", status_code=202)

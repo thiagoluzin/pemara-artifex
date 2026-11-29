@@ -32,6 +32,10 @@ A [Fase 13](../evidence/fase_13_cinema.md) reúne pedido, fila, reprodução e c
 
 A [Fase 14](../evidence/fase_14_cinema.md) permite ordenar e reproduzir uma prévia com vários resultados no Cinema. A ordem fica no rascunho da aba por destino.
 
+A [Fase 15](../evidence/fase_15_aceite_cinema.md) recuperou a ponte do Codex após atualização no Windows e concluiu o piloto técnico de Nilo na fila real. O Edge conferiu a âncora final, o vídeo renderizado, a reprodução em sequência e a reabertura do take. A sessão real do Maestro no domínio e a aprovação artística seguem pendentes.
+
+A [Fase 16](../evidence/fase_16_camera.md) liga o zoom central de 1,25× do H3 Base ao plano salvo em **Câmera 3D**. O pedido e o recibo registram a cena e o plano. A qualificação inicial cobre animação Draft horizontal com posição de câmera fixa. O aceite em vídeo mede a escala e a deriva do centro ao longo dos quadros.
+
 O primeiro controle de enquadramento do Cinema, [zoom central por duas guias no H3 Base](../evidence/cinema_zoom_central.md), passou pelo worker e pela galeria. A validação em vídeo cobre o perfil Draft horizontal em uma cena ilustrada.
 
 As fases 00 a 05 têm evidências históricas em `evidence/`. A [Fase 06](../evidence/fase_06.md) entrega escopo de projeto, rascunhos e recuperação de resultados na ponte Codex e MCP. Em 25/11, o proprietário direcionou a [Fase 07](../prompts/FASE_07_WEB.md) para o ARTIFEX web no domínio Pemara, com login do Maestro e render na RTX 5090.

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
-import { useGenerationJob } from './GenerationJobs'
+import { useGenerationJob } from './useGenerationJob'
 import { STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
 import type { BackgroundArea, GenerationJob } from './generation'
 import { Feedback } from './Shared'

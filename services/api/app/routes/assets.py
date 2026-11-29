@@ -155,9 +155,18 @@ def save_frame(request: Request, asset_id: UUID4, body: FrameRequest) -> Asset:
 
 
 @derived.post("/{asset_id}/motion-review")
-def motion_review(request: Request, asset_id: UUID4):
+async def motion_review(request: Request, asset_id: UUID4):
     from app.generation.motion_review import review
-    return review(request.app.state.assets, str(asset_id))
+
+    slots = request.app.state.analysis_slots
+    if slots.locked():
+        raise WorkspaceError(
+            429,
+            "UPLOAD_BUSY",
+            "Aguarde a análise de movimento em andamento terminar.",
+        )
+    async with slots:
+        return await run_in_threadpool(review, request.app.state.assets, str(asset_id))
 
 
 @router.get("/{asset_id}/masks")

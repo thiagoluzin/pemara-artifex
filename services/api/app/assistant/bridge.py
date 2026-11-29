@@ -197,7 +197,7 @@ class CodexBridge:
         return self.availability()
 
     async def _connect(self) -> AppServer:
-        argv = self.command()
+        argv = await asyncio.to_thread(self.command)
         if self.cwd is None:
             self.cwd = Path(tempfile.mkdtemp(prefix="artifex-codex-"))
         server = await AppServer.start(argv, self.cwd, self._notification)
@@ -246,7 +246,7 @@ class CodexBridge:
         return enabled
 
     def existing(self, payload: TurnRequest) -> TurnSnapshot | None:
-        fingerprint = hashlib.sha256(payload.model_dump_json().encode()).hexdigest()
+        fingerprint = hashlib.sha256(payload.fingerprint_json().encode()).hexdigest()
         conversation = self.conversations.get(payload.conversationId)
         if conversation:
             old = conversation.turns.get(payload.requestId)
@@ -271,7 +271,7 @@ class CodexBridge:
         if len(self.recent) >= MAX_TURNS_PER_MINUTE:
             raise AssistantError(429, "CODEX_RATE_LIMIT")
 
-        fingerprint = hashlib.sha256(payload.model_dump_json().encode()).hexdigest()
+        fingerprint = hashlib.sha256(payload.fingerprint_json().encode()).hexdigest()
         generation = payload.generation_request()
         if self.receipts and (previous := self.receipts.admit(payload, fingerprint, generation)):
             return previous

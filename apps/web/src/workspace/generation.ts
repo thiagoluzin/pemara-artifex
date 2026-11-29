@@ -1,3 +1,10 @@
+import type { CameraPlan } from './types'
+
+export interface CameraPlanSource {
+  sceneId: string
+  plan: CameraPlan
+}
+
 export interface ImageProfile {
   id: string
   engineId: string
@@ -45,6 +52,7 @@ export interface MotionTiming {
 export const defaultMotion: MotionTiming = {action:'travel', contact:32, release:38}
 export interface TextVideoConsent {
   cameraProfile?: 'center_zoom_125'
+  cameraPlanSource?: CameraPlanSource
   projectId: string
   profileId: 'fasth3_text_video_v1' | 'h3_base_native_v1' | 'h3_pika_native_v1' | 'h3_omni_native_v1' | 'h3_omni_willian_v1' | 'h3_choreography_v1'
   motion?: MotionTiming
@@ -67,6 +75,12 @@ export interface CinemaConsent {
   guide?: { assetId: string; frame: number }
   automaticRetakes: 0 | 1
   userApproval: true
+}
+
+export type CinemaDraft = Omit<CinemaConsent, 'userApproval' | 'automaticRetakes'>
+
+export const EMPTY_CINEMA: CinemaDraft = {
+  projectId: '', firstFrameAssetId: '', lastFrameAssetId: '', contentKind: 'live_action',
 }
 
 export type SonusPreset = 'narrador' | 'locutor' | 'grave' | 'entusiasmado'
@@ -163,7 +177,8 @@ export interface GenerationJob {
   error: { message: string } | null
   receipt: {
     artifactId: string
-    camera?: {profile: 'center_zoom_125'; targetScale: number; lastFrameCrop: {x:number; y:number; width:number; height:number}}
+    camera?: {profile: 'center_zoom_125'; targetScale: number; lastFrameCrop: {x:number; y:number; width:number; height:number}
+      savedPlan?: CameraPlanSource & {anchorSha256: string}}
     maskedEdit?: {sourceAssetId: string; maskAssetId: string; outsideChangedPixels: number; changedPixels: number}
     expansion?: {sourceAssetId: string; margins: Margins; sourceWidth: number; sourceHeight: number; addedPixels: number}
     replacesAssetId?: string

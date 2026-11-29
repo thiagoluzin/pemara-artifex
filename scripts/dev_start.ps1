@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateRange(1024, 65535)][int]$ApiPort = 8000,
     [ValidateRange(1024, 65535)][int]$WebPort = 5173,
@@ -40,8 +40,14 @@ function Wait-ArtifexHealth($process, [int]$port) {
         }
         if ($health.status -eq 'ok' -and $health.service -eq 'artifex-api') {
             $bound = Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort $port `
-                -OwningProcess $process.Id -State Listen -ErrorAction SilentlyContinue
-            if ($bound) { return }
+                -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($bound) {
+                if ($bound.OwningProcess -eq $process.Id) { return $null }
+                $child = Get-CimInstance Win32_Process -Filter "ProcessId = $($bound.OwningProcess)"
+                if ($child -and $child.ParentProcessId -eq $process.Id) {
+                    return (Get-Process -Id $child.ProcessId -ErrorAction Stop)
+                }
+            }
             throw "A porta $port não pertence ao processo iniciado pelo ARTIFEX."
         }
         Start-Sleep -Milliseconds 150
@@ -90,7 +96,14 @@ try {
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
     $env:ARTIFEX_COMFYUI_VIDEO_PORT = "$ComfyVideoPort"
-    $env:ARTIFEX_BRIDGE_TOKEN = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $tokenBytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($tokenBytes)
+    } finally {
+        $rng.Dispose()
+    }
+    $env:ARTIFEX_BRIDGE_TOKEN = ([BitConverter]::ToString($tokenBytes) -replace '-', '')
     if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
     foreach ($item in $sonusPaths.GetEnumerator()) {
         if ($item.Value) {
@@ -122,8 +135,10 @@ try {
         -RedirectStandardError (Join-Path $artifexSessionDir 'web.err.log') -PassThru -WindowStyle Hidden
     $processes += $web
 
-    Wait-ArtifexHealth $api $ApiPort
-    Wait-ArtifexHealth $web $WebPort
+    $apiChild = Wait-ArtifexHealth $api $ApiPort
+    if ($apiChild) { $processes += $apiChild }
+    $webChild = Wait-ArtifexHealth $web $WebPort
+    if ($webChild) { $processes += $webChild }
     $exports = Start-Process -FilePath $python -ArgumentList 'services/worker/run_timeline.py' `
         -WorkingDirectory $artifexRoot -RedirectStandardOutput (Join-Path $artifexSessionDir 'exports.log') `
         -RedirectStandardError (Join-Path $artifexSessionDir 'exports.err.log') -PassThru -WindowStyle Hidden

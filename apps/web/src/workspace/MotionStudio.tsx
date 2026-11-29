@@ -105,7 +105,7 @@ export function MotionStudio({refs,motion=defaultMotion,change,video}:{refs:stri
     {(guides.length>0 || measured) && <>
       <div className="motion-comparison">
         {!!guides.length && <figure><figcaption>Ensaio · poses interpoladas</figcaption><Pose actors={actors} prop={prop} /></figure>}
-        {video && <figure><figcaption>Take gerado</figcaption><video ref={player} src={video.previewUrl??undefined} muted playsInline preload="auto" /></figure>}
+        {video && <figure><figcaption>Take gerado</figcaption><video ref={player} src={video.previewUrl??undefined} muted playsInline preload="metadata" /></figure>}
         {measured && <figure><figcaption>Poses medidas · quadro {sample?.frame} (a cada {measured.sampleStride} quadros)</figcaption><Pose actors={sample?.actors||[]} /></figure>}
       </div>
       <label className="field">Quadro {frame} · {(frame/fps).toFixed(2)} s<input type="range" min="0" max={last} step="1" value={frame} onChange={e=>seek(Number(e.target.value))} /></label>
@@ -115,7 +115,7 @@ export function MotionStudio({refs,motion=defaultMotion,change,video}:{refs:stri
         if(player.current){player.current.currentTime=n/fps;void player.current.play().catch(()=>setPlaying(false))}
         setPlaying(true)
       }}>{playing?'Pausar':'Reproduzir a 1×'}</button>
-        {!!guides.length && knots.map((f,i)=><button type="button" key={i} onClick={()=>seek(f)}>{labels[i]} · {f}</button>)}</div>
+        {!!guides.length && knots.map((f,i)=><button type="button" key={labels[i]} onClick={()=>seek(f)}>{labels[i]} · {f}</button>)}</div>
       {measured && <>{travel?.length===2 && travel.every(n=>n!==null) && <p>Deslocamento horizontal desde o quadro {origin?.frame}, em % da largura da imagem · azul {travel[0]}% · amarelo {travel[1]}%.</p>}{!!early?.length && <div>Extensão antes do contato marcado no quadro {motion.contact}. Confira se houve uma ação extra.
         <div className="workspace-actions">{early.map(([a,b])=><button key={a} type="button" onClick={()=>seek(a)}>Ver extensão antecipada · {a}–{b}</button>)}</div></div>}<p>{measured.extended.length ? 'Perna elevada e estendida por pelo menos 0,35 s. Confira o contato nestes intervalos.' : 'Nenhum intervalo longo de extensão nas amostras legíveis.'}</p>
         <div className="workspace-actions">{measured.extended.map(([a,b])=><button type="button" key={a} onClick={()=>seek(a)}>Quadros {a}–{b}</button>)}</div>

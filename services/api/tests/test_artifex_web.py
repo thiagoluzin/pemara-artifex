@@ -172,3 +172,76 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
             ).status_code
             == 401
         )
+
+
+def test_web_direct_api_token_injection_and_singleflight_session_check(tmp_path):
+    import asyncio
+    import zipfile
+    import pytest
+    from app.persistence.project_archive import read_bounded_zip_entry
+
+    (tmp_path / "index.html").write_text("<h1>ARTIFEX</h1>", encoding="utf-8")
+    token = "b" * 43
+    maestro_calls = 0
+    api_requests = []
+    gate = asyncio.Event()
+
+    async def upstream(request: httpx.Request) -> httpx.Response:
+        nonlocal maestro_calls
+        if request.url.port == 9501:
+            maestro_calls += 1
+            await gate.wait()
+            return httpx.Response(
+                404, json={"ok": False, "erro": "Ferramenta desconhecida"}
+            )
+        api_requests.append(request)
+        return httpx.Response(200, json={"items": []})
+
+    app = create_web(
+        tmp_path,
+        transport=httpx.MockTransport(upstream),
+        upstream_url="http://127.0.0.1:8016",
+        bridge_origin="http://127.0.0.1:5178",
+        bridge_token="secret-bridge-token",
+    )
+
+    async def exercise():
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app, client=("127.0.0.1", 41001)),
+                base_url=ORIGIN,
+                headers={
+                    "X-Forwarded-Proto": "https",
+                    "Cookie": f"maestro_session={token}",
+                },
+            ) as client:
+                tasks = [
+                    asyncio.create_task(client.get("/v1/projects")) for _ in range(8)
+                ]
+                await asyncio.sleep(0.02)
+                gate.set()
+                responses = await asyncio.gather(*tasks)
+                assert all(r.status_code == 200 for r in responses)
+                assert maestro_calls == 1
+                assert len(api_requests) == 8
+                assert api_requests[0].url.port == 8016
+                assert (
+                    api_requests[0].headers["x-artifex-bridge-token"]
+                    == "secret-bridge-token"
+                )
+                assert api_requests[0].headers["host"] == "127.0.0.1:5178"
+
+    asyncio.run(exercise())
+
+    # Verify Zip Bomb bounded reader rejects oversized streams and _pump enforces byte limits
+    import io
+    from app.persistence.project_archive import _pump
+
+    bomb = tmp_path / "bomb.zip"
+    with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("catalogo.json", b"0" * (256 * 1024))
+    with zipfile.ZipFile(bomb, "r") as zf:
+        with pytest.raises(ValueError, match="limite"):
+            read_bounded_zip_entry(zf, "catalogo.json", 64 * 1024)
+    with pytest.raises(ValueError, match="limite"):
+        _pump(io.BytesIO(b"x" * (128 * 1024)), limit=32 * 1024)

@@ -20,8 +20,34 @@ export function apiUrl(path: string, params: Record<string, string | number | nu
   return query.size ? `${path}?${query}` : path
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}) {
+const inflightGets = new Map<string, Promise<unknown>>()
+
+function raceSignal<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) {
+    return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      },
+    )
+  })
+}
+
+async function fetchJson<T>(path: string, options: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: 'no-store', ...options })
+  if (response.status === 204 && response.ok) return undefined as T
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     observeSessionResponse(response.status, body)
@@ -30,6 +56,25 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   }
   if (body === null) throw new Error('Resposta vazia da API local')
   return body as T
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase()
+  const canDedup = method === 'GET' && !options.headers && !options.body
+  if (canDedup) {
+    const existing = inflightGets.get(path)
+    if (existing) return raceSignal(existing as Promise<T>, options.signal)
+
+    const shared = fetchJson<T>(path, { signal: AbortSignal.timeout(10000) })
+    inflightGets.set(path, shared)
+    shared
+      .finally(() => {
+        if (inflightGets.get(path) === shared) inflightGets.delete(path)
+      })
+      .catch(() => undefined)
+    return raceSignal(shared, options.signal)
+  }
+  return fetchJson<T>(path, options)
 }
 
 export async function extractVideoFrame(videoId: string, frame: number, requestId: string, projectId: string | null) {
@@ -50,27 +95,41 @@ export async function extractVideoFrame(videoId: string, frame: number, requestI
 
 export function useWorkspaceResource<T>(url: string | null) {
   const [state, setState] = useState<{ url: string; data?: T; error?: string }>()
+  const [reloading, setReloading] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const reload = useCallback(() => setAttempt((current) => current + 1), [])
 
   useEffect(() => url ? onSessionRestored(reload) : undefined, [reload, url])
 
   useEffect(() => {
-    if (!url) return
+    if (!url) {
+      setReloading(false)
+      return
+    }
     const controller = new AbortController()
+    setReloading(true)
     async function load(path: string) {
       for (let remaining = 1; remaining >= 0; remaining -= 1) {
         try {
           const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
           const data = await apiRequest<T>(path, { signal })
-          if (!controller.signal.aborted) setState({ url: path, data })
+          if (!controller.signal.aborted) {
+            setState({ url: path, data })
+            setReloading(false)
+          }
           return
         } catch (error) {
           if (controller.signal.aborted) return
           const rejected = error instanceof WorkspaceApiError && error.status < 500
           if (rejected || !remaining) {
-            setState((previous) => error instanceof WorkspaceApiError && error.code === 'MAESTRO_LOGIN_REQUIRED'
-              && previous?.url === path && previous.data !== undefined ? previous : { url: path, error: errorMessage(error) })
+            setState((previous) => {
+              if (previous?.url === path && previous.data !== undefined) {
+                if (error instanceof WorkspaceApiError && error.code === 'MAESTRO_LOGIN_REQUIRED') return previous
+                return { url: path, data: previous.data, error: errorMessage(error) }
+              }
+              return { url: path, error: errorMessage(error) }
+            })
+            setReloading(false)
             return
           }
         }
@@ -81,7 +140,29 @@ export function useWorkspaceResource<T>(url: string | null) {
   }, [url, attempt])
 
   const current = state?.url === url ? state : undefined
-  return { data: current?.data, error: current?.error, loading: !!url && !current, snapshot: current, reload }
+  return { data: current?.data, error: current?.error, loading: !!url && !current, reloading, snapshot: current, reload }
+}
+
+export function usePolling(enabled: boolean, reload: () => void, intervalMs: number, busy = false) {
+  useEffect(() => {
+    if (!enabled || busy) return
+    let timer: number | undefined
+    function schedule() {
+      window.clearTimeout(timer)
+      if (document.visibilityState === 'hidden') return
+      timer = window.setTimeout(reload, intervalMs)
+    }
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') reload()
+      else window.clearTimeout(timer)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [enabled, reload, intervalMs, busy])
 }
 
 export function useWorkspaceAction() {

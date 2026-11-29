@@ -1,5 +1,9 @@
 # ARTIFEX — Progresso
 
+**27/11/2026. Fase 16.** O Cinema recebeu o zoom central ligado ao plano da Câmera 3D. A API e o worker foram atualizados, e o ensaio real aguarda RAM e VRAM. [Evidências da Fase 16](fase_16_camera.md)
+
+**26/11/2026. Fase 15.** A ponte do Codex voltou a funcionar após uma troca de versão do executável no Windows. O piloto de Nilo renderizou na RTX 5090, foi reproduzido em sequência e reabriu no take **O contraplano** com âncora e recibo. A revisão artística e o aceite com conta real do Maestro no domínio seguem pendentes. [Evidências da Fase 15](fase_15_aceite_cinema.md)
+
 **26/11/2026. Fase 14.** O Cinema permite escolher, ordenar e assistir a vários resultados no mesmo player. A prévia guarda a ordem por destino na aba. A atualização está no domínio. [Evidências da Fase 14](fase_14_cinema.md)
 
 **26/11/2026. Fase 13.** O Cinema reúne pedido, fila, reprodução e continuação na mesma página. O criador pode iniciar o próximo take a partir do último quadro ou do quadro exibido. A atualização está no domínio. [Evidências da Fase 13](fase_13_cinema.md)

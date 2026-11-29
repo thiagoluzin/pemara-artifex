@@ -38,8 +38,10 @@ class UnsafeConfig(Exception):
 
 
 def executable() -> tuple[str, ...]:
-    # Evita wrappers de shell. O executável vem do ambiente do host.
+    # O PATH da API pode manter o diretório de um pacote Codex já substituído.
     command = shutil.which("codex.exe" if os.name == "nt" else "codex")
+    if not command and os.name == "nt":
+        command = _installed_windows_codex()
     if not command:
         raise FileNotFoundError
     args = [command, "app-server", "--listen", "stdio://"]
@@ -55,6 +57,32 @@ def executable() -> tuple[str, ...]:
     for name in DISABLED_FEATURES:
         args.extend(("--disable", name))
     return tuple(args)
+
+
+def _installed_windows_codex() -> str | None:
+    windows = os.environ.get("SystemRoot")
+    if not windows or not Path(windows).is_absolute():
+        return None
+    powershell = Path(windows) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    try:
+        result = subprocess.run(
+            [
+                str(powershell), "-NoProfile", "-NonInteractive", "-Command",
+                "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+                "(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | "
+                "Select-Object -First 1).InstallLocation",
+            ],
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+            timeout=4,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    package = Path(result.stdout.strip())
+    command = package / "app/resources/codex.exe"
+    return str(command) if package.is_absolute() and command.is_file() else None
 
 
 def process_environment() -> dict[str, str]:

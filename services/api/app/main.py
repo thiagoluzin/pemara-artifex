@@ -79,11 +79,13 @@ def create_app(
         database.initialize()
         library.recover()
         api.state.upload_slots = asyncio.Semaphore(2)
+        api.state.analysis_slots = asyncio.Semaphore(2)
         api.state.backup_slot = asyncio.Semaphore(1)
-        try:
-            yield
-        finally:
-            await codex.close()
+        with database.hold_wal():
+            try:
+                yield
+            finally:
+                await codex.close()
 
     api = FastAPI(
         title="ARTIFEX API",

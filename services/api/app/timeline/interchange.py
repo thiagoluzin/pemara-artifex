@@ -1,6 +1,7 @@
 """Portable OTIOZ bundles for an immutable ARTIFEX timeline revision."""
 
 import hashlib
+import shutil
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from zipfile import ZipFile
@@ -13,7 +14,16 @@ from app.workspace.errors import WorkspaceError
 
 
 def bundle(state, assets):
-    directory = TemporaryDirectory(prefix="artifex-otio-")
+    staging_parent = assets.files.path("staging/interchange")
+    staging_parent.mkdir(parents=True, exist_ok=True)
+    required = sum(asset.get("sizeBytes", 0) for asset in state["assets"]) + 64 * 1024
+    if shutil.disk_usage(staging_parent).free < required:
+        raise WorkspaceError(
+            507,
+            "STORAGE_SPACE_LOW",
+            "Libere espaço na unidade de dados antes de exportar o pacote OTIO.",
+        )
+    directory = TemporaryDirectory(prefix="artifex-otio-", dir=staging_parent)
     path = Path(directory.name) / "montagem.otioz"
     try:
         with ZipFile(path, "x", allowZip64=True) as archive:

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
+import { apiRequest, apiUrl, extractVideoFrame, usePolling, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
 import { BackgroundRepairStatus } from './BackgroundRepairPanel'
 import { TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
@@ -16,6 +16,196 @@ const EXPORT_STATUS = {
   FAILED: 'Falhou', CANCELED: 'Cancelada', INTERRUPTED: 'Interrompida',
 }
 
+function ProgramMonitor({
+  timeline,
+  projectId,
+  playheadFrame,
+  onSeekFrame,
+  onSelectClip,
+}: {
+  timeline: Timeline
+  projectId: string
+  playheadFrame: number
+  onSeekFrame: (frame: number) => void
+  onSelectClip: (clipId: string) => void
+}) {
+  const videoTrackIds = new Set(timeline.tracks.filter((track) => track.kind === 'video').map((track) => track.id))
+  const visualClips = timeline.clips
+    .filter((clip) => videoTrackIds.has(clip.trackId))
+    .sort((a, b) => a.startFrame - b.startFrame)
+  const [playing, setPlaying] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const extendAction = useWorkspaceAction()
+
+  const clampedIndex = visualClips.length ? Math.min(activeIndex, visualClips.length - 1) : 0
+  const currentClip = visualClips[clampedIndex]
+  const currentAsset = currentClip ? timeline.assets.find((asset) => asset.id === currentClip.assetId) : undefined
+  const lastVideoClip = [...visualClips].reverse().find((clip) => {
+    const candidate = timeline.assets.find((asset) => asset.id === clip.assetId)
+    return candidate?.kind === 'video'
+  })
+  const lastVideoAsset = lastVideoClip ? timeline.assets.find((asset) => asset.id === lastVideoClip.assetId) : undefined
+  const extent = Math.max(timeline.fps, timeline.durationFrames)
+
+  useEffect(() => {
+    const element = videoRef.current
+    if (!element || !currentClip || !currentAsset || currentAsset.kind !== 'video') return
+    const targetTime = currentClip.sourceInFrame / timeline.fps
+    if (Math.abs(element.currentTime - targetTime) > 0.08) {
+      element.currentTime = targetTime
+    }
+    if (playing) {
+      void element.play().catch(() => setPlaying(false))
+    }
+  }, [currentClip, currentAsset, playing, timeline.fps])
+
+  if (!visualClips.length) return null
+
+  function jumpToClip(index: number, shouldPlay: boolean) {
+    const target = visualClips[index]
+    if (!target) return
+    setActiveIndex(index)
+    onSelectClip(target.id)
+    onSeekFrame(target.startFrame)
+    setPlaying(shouldPlay)
+  }
+
+  function advanceSequence() {
+    if (clampedIndex + 1 < visualClips.length) {
+      jumpToClip(clampedIndex + 1, true)
+    } else {
+      setPlaying(false)
+    }
+  }
+
+  async function extendLastClip() {
+    if (!lastVideoClip || !lastVideoAsset) return
+    const frame = Math.max(0, lastVideoClip.sourceOutFrame - 1)
+    const anchor = await extendAction.run(`extend-${lastVideoAsset.id}-${frame}`, (requestId) =>
+      extractVideoFrame(lastVideoAsset.id, frame, requestId, projectId),
+    )
+    if (anchor) {
+      window.location.hash = `#cinema/${projectId}/${anchor.id}`
+    }
+  }
+
+  return (
+    <section className="workspace-panel flow-program-monitor" aria-label="Monitor de sequência">
+      <div className="flow-monitor-head">
+        <div>
+          <strong>Monitor de Programa</strong>
+          <span className="item-meta">
+            Clipe {clampedIndex + 1} de {visualClips.length}
+            {currentAsset ? ` · ${currentAsset.filename}` : ''}
+          </span>
+        </div>
+        <div className="flow-timecode" aria-live="off">
+          <span>{formatTime(playheadFrame, timeline.fps)}</span>
+          <span className="flow-timecode-sep">/</span>
+          <span>{formatTime(timeline.durationFrames, timeline.fps)}</span>
+        </div>
+      </div>
+
+      <div className="flow-monitor-viewport">
+        {currentAsset?.previewUrl && currentAsset.kind === 'video' ? (
+          <video
+            key={currentClip.id}
+            ref={videoRef}
+            src={currentAsset.previewUrl}
+            poster={currentAsset.thumbnailUrl ?? undefined}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Prévia contínua de ${currentAsset.filename}`}
+            onTimeUpdate={(event) => {
+              const media = event.currentTarget
+              const clipInSec = currentClip.sourceInFrame / timeline.fps
+              const clipOutSec = currentClip.sourceOutFrame / timeline.fps
+              const relativeFrames = Math.max(0, Math.round((media.currentTime - clipInSec) * timeline.fps))
+              onSeekFrame(Math.min(extent, currentClip.startFrame + relativeFrames))
+              if (media.currentTime >= clipOutSec && !media.paused) {
+                media.pause()
+                advanceSequence()
+              }
+            }}
+            onEnded={advanceSequence}
+          />
+        ) : currentAsset?.previewUrl && currentAsset.kind === 'image' ? (
+          <img src={currentAsset.previewUrl} alt={currentAsset.filename} />
+        ) : (
+          <p className="item-meta">Prévia indisponível para o clipe selecionado.</p>
+        )}
+      </div>
+
+      <div className="flow-monitor-transport">
+        <div className="workspace-actions">
+          <button type="button" className="workspace-button" onClick={() => jumpToClip(0, false)}>
+            Início
+          </button>
+          <button
+            type="button"
+            className="workspace-button hf-action-accent"
+            onClick={() => {
+              if (playing) {
+                videoRef.current?.pause()
+                setPlaying(false)
+              } else {
+                jumpToClip(clampedIndex, true)
+              }
+            }}
+          >
+            {playing ? 'Pausar' : 'Reproduzir sequência'}
+          </button>
+          <button
+            type="button"
+            className="workspace-button"
+            disabled={clampedIndex + 1 >= visualClips.length}
+            onClick={() => jumpToClip(clampedIndex + 1, playing)}
+          >
+            Próximo clipe
+          </button>
+        </div>
+
+        <label className="flow-scrub-field">
+          <span className="item-meta">Agulha da montagem ({playheadFrame} q)</span>
+          <input
+            type="range"
+            min={0}
+            max={extent}
+            step={1}
+            value={Math.min(extent, playheadFrame)}
+            aria-label="Posição da agulha na timeline"
+            onChange={(event) => {
+              const targetFrame = Number(event.target.value)
+              onSeekFrame(targetFrame)
+              const matchIndex = visualClips.findIndex(
+                (clip) => targetFrame >= clip.startFrame && targetFrame <= endFrame(clip),
+              )
+              if (matchIndex >= 0) {
+                setActiveIndex(matchIndex)
+                onSelectClip(visualClips[matchIndex].id)
+              }
+            }}
+          />
+        </label>
+
+        {lastVideoAsset && (
+          <button
+            type="button"
+            className="workspace-button hf-action-accent"
+            disabled={extendAction.busy}
+            onClick={() => void extendLastClip()}
+          >
+            {extendAction.busy ? 'Extraindo quadro…' : 'Estender último clipe no Cinema'}
+          </button>
+        )}
+      </div>
+      {extendAction.error && <Feedback error={extendAction.error.message} />}
+    </section>
+  )
+}
+
 function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; asset: Asset; fps: number }) {
   const first = clip.sourceInFrame / fps
   const last = clip.sourceOutFrame / fps
@@ -29,7 +219,7 @@ function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; a
   return <figure className="cinema-preview">
     <figcaption>{title}<span>{asset.filename}</span></figcaption>
     {asset.previewUrl && (asset.kind === 'image'
-      ? <img src={asset.previewUrl} alt={asset.filename} />
+      ? <img src={asset.previewUrl} alt={asset.filename} loading="lazy" />
       : asset.kind === 'audio'
         ? <audio src={asset.previewUrl} controls preload="metadata" aria-label={title}
           onLoadedMetadata={(event) => { event.currentTarget.currentTime = first }} onTimeUpdate={(event) => limit(event.currentTarget)} />
@@ -40,12 +230,13 @@ function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; a
   </figure>
 }
 
-function TimelineTracks({ timeline, selected, select, move, writable }: {
+function TimelineTracks({ timeline, selected, select, move, writable, playheadFrame }: {
   timeline: Timeline; selected?: string; select: (id: string) => void; writable: boolean
-  move: (clipId: string, track: Track, frame: number) => void
+  move: (clipId: string, track: Track, frame: number) => void; playheadFrame: number
 }) {
   const extent = Math.max(timeline.fps * 8, timeline.durationFrames)
   const [dragOffset, setDragOffset] = useState(0)
+  const [zoom, setZoom] = useState<1 | 2 | 4>(1)
   function drop(event: DragEvent<HTMLDivElement>, track: Track) {
     event.preventDefault()
     const clip = timeline.clips.find((item) => item.id === event.dataTransfer.getData('text/x-artifex-clip'))
@@ -53,34 +244,66 @@ function TimelineTracks({ timeline, selected, select, move, writable }: {
     const box = event.currentTarget.getBoundingClientRect()
     move(clip.id, track, Math.max(0, Math.round((event.clientX - box.left) / box.width * extent - dragOffset)))
   }
-  return <div className="cinema-tracks" aria-label="Faixas da timeline">
-    <div className="cinema-ruler">
-      <span>Faixas</span><div>{[0, .25, .5, .75, 1].map((offset) => <span key={offset}>{formatTime(extent * offset, timeline.fps)}</span>)}</div>
-    </div>
-    {timeline.tracks.map((track) => <div key={track.id} className="cinema-track">
-      <span>{track.name}</span>
-      <div className="cinema-lane" onDragOver={(event) => { if (writable && event.dataTransfer.types.includes('text/x-artifex-clip')) event.preventDefault() }}
-        onDrop={(event) => drop(event, track)}>
-        {timeline.clips.filter((clip) => clip.trackId === track.id).map((clip) => {
-          const asset = timeline.assets.find((candidate) => candidate.id === clip.assetId)
-          const frames = endFrame(clip) - clip.startFrame
-          return <button type="button" key={clip.id} draggable={writable} aria-pressed={selected === clip.id}
-            className={`cinema-clip cinema-clip-${track.kind}`} title={asset?.filename}
-            aria-label={`${asset?.filename ?? 'Clipe'} em ${track.name}, ${formatTime(clip.startFrame, timeline.fps)}`}
-            onClick={() => select(clip.id)}
-            onDragStart={(event) => {
-              const box = event.currentTarget.getBoundingClientRect()
-              setDragOffset(Math.min(frames, Math.max(0, (event.clientX - box.left) / box.width * frames)))
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData('text/x-artifex-clip', clip.id)
-            }}
-            style={{ left: `${clip.startFrame / extent * 100}%`, width: `${frames / extent * 100}%` }}>
-            {asset?.filename ?? 'Clipe'}
-          </button>
-        })}
+  const playheadPercent = Math.min(100, Math.max(0, (playheadFrame / extent) * 100))
+
+  return (
+    <div className="flow-tracks-wrap">
+      <div className="flow-zoom-bar">
+        <span className="item-meta">Zoom da timeline</span>
+        <div className="workspace-actions" role="group" aria-label="Zoom da timeline">
+          {([1, 2, 4] as const).map((factor) => (
+            <button
+              key={factor}
+              type="button"
+              className={`workspace-tab${zoom === factor ? ' active' : ''}`}
+              aria-pressed={zoom === factor}
+              onClick={() => setZoom(factor)}
+            >
+              {factor}×
+            </button>
+          ))}
+        </div>
       </div>
-    </div>)}
-  </div>
+
+      <div className="cinema-tracks" aria-label="Faixas da timeline">
+        <div className="flow-tracks-canvas" style={{ minWidth: zoom > 1 ? `${zoom * 100}%` : undefined }}>
+          <div className="cinema-ruler">
+            <span>Faixas</span><div>{[0, .25, .5, .75, 1].map((offset) => <span key={offset}>{formatTime(extent * offset, timeline.fps)}</span>)}</div>
+          </div>
+          {timeline.tracks.map((track) => <div key={track.id} className="cinema-track">
+            <span>{track.name}</span>
+            <div className="cinema-lane" onDragOver={(event) => { if (writable && event.dataTransfer.types.includes('text/x-artifex-clip')) event.preventDefault() }}
+              onDrop={(event) => drop(event, track)}>
+              <div className="flow-playhead" style={{ left: `${playheadPercent}%` }} aria-hidden="true" />
+              {timeline.clips.filter((clip) => clip.trackId === track.id).map((clip) => {
+                const asset = timeline.assets.find((candidate) => candidate.id === clip.assetId)
+                const frames = endFrame(clip) - clip.startFrame
+                const hasFilmstrip = (track.kind === 'video') && !!asset?.thumbnailUrl
+                return <button type="button" key={clip.id} draggable={writable} aria-pressed={selected === clip.id}
+                  className={`cinema-clip cinema-clip-${track.kind}${hasFilmstrip ? ' flow-clip-filmstrip' : ''}`} title={asset?.filename}
+                  aria-label={`${asset?.filename ?? 'Clipe'} em ${track.name}, ${formatTime(clip.startFrame, timeline.fps)}`}
+                  onClick={() => select(clip.id)}
+                  onDragStart={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect()
+                    setDragOffset(Math.min(frames, Math.max(0, (event.clientX - box.left) / box.width * frames)))
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/x-artifex-clip', clip.id)
+                  }}
+                  style={{
+                    left: `${clip.startFrame / extent * 100}%`,
+                    width: `${frames / extent * 100}%`,
+                    ...(hasFilmstrip ? { backgroundImage: `url(${asset.thumbnailUrl})` } : {}),
+                  }}>
+                  <span className="flow-clip-label">{asset?.filename ?? 'Clipe'}</span>
+                  <span className="flow-clip-dur">{formatTime(frames, timeline.fps)}</span>
+                </button>
+              })}
+            </div>
+          </div>)}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function ExportPanel({ url, revision, canExport }: { url: string; revision: number; canExport: boolean }) {
@@ -89,13 +312,9 @@ function ExportPanel({ url, revision, canExport }: { url: string; revision: numb
   const [contentKind, setContentKind] = useState<ContentKind | ''>('')
   const [submitted, setSubmitted] = useState<string>()
   const jobs = resource.data?.items.filter((job) => job.revision === revision) ?? []
-  const active = resource.data?.items.some((job) => job.status === 'QUEUED' || job.status === 'RUNNING')
+  const active = !!resource.data?.items.some((job) => job.status === 'QUEUED' || job.status === 'RUNNING')
   const pending = !!submitted && !resource.data?.items.some((job) => job.id === submitted)
-  useEffect(() => {
-    if (!active && !pending) return
-    const timer = window.setInterval(resource.reload, 800)
-    return () => window.clearInterval(timer)
-  }, [active, pending, resource.reload])
+  usePolling(active || pending, resource.reload, resource.error ? 2500 : 900, resource.reloading)
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -145,6 +364,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   const assets = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, limit: 100 }))
   const action = useWorkspaceAction()
   const [selectedId, setSelected] = useState(initialClipId)
+  const [playheadFrame, setPlayheadFrame] = useState(0)
   const [trackId, setTrack] = useState('')
   const [assetId, setAsset] = useState('')
   const [compareWith, setCompareWith] = useState<number>()
@@ -173,11 +393,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
     })
     return () => controller.abort()
   }, [liveRevision, reloadTimeline, url])
-  useEffect(() => {
-    if (!checkingBackground) return
-    const timer = window.setInterval(reloadTimeline, 1500)
-    return () => window.clearInterval(timer)
-  }, [checkingBackground, reloadTimeline])
+  usePolling(checkingBackground, reloadTimeline, resource.error ? 3000 : 1500, resource.reloading)
   const board = useWorkspaceResource<CinemaBoardData>(writable && selectedAsset?.kind === 'video'
     ? `/v1/projects/${project.id}/cinema` : null)
   const selectedVersion = board.data?.versions.find((version) => version.id === selected?.takeVersionId)
@@ -212,7 +428,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   }
 
   if (!resource.data) return <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
-  if (!timeline) return <section className="workspace-panel">
+  if (!timeline) return <section className="workspace-panel flow-empty-timeline">
     <h2>Montagem</h2>
     <p className="item-meta">Crie a timeline de 24 fps e adicione as mídias da Biblioteca.</p>
     {!project.archivedAt && <form className="cinema-form" onSubmit={(event) => void create(event)} key={firstVideo?.id ?? 'default'}>
@@ -224,10 +440,28 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   </section>
 
   return <>
+    <div className="flow-scenebuilder-bar">
+      <div className="flow-scenebuilder-title">
+        <span className="flow-pill-dot" aria-hidden="true" />
+        <strong>Flow · Scenebuilder</strong>
+        <span className="item-meta">Revisão {timeline.revision} · {timeline.clips.length} {timeline.clips.length === 1 ? 'clipe' : 'clipes'} · {formatTime(timeline.durationFrames, timeline.fps)}</span>
+      </div>
+      <div className="workspace-actions">
+        <a className="workspace-button hf-action-accent" href={`#cinema/${project.id}`}>+ Gerar novo Shot no Cinema</a>
+        <a className="workspace-button" href={`#imago/${project.id}`}>+ Gerar quadro em Imago</a>
+        <a className="workspace-button" download href={apiUrl(url + '/interchange', {revision: timeline.revision})}>
+          Exportar revisão {timeline.revision} em OTIO com mídias
+        </a>
+      </div>
+    </div>
+    <ProgramMonitor
+      timeline={timeline}
+      projectId={project.id}
+      playheadFrame={playheadFrame}
+      onSeekFrame={setPlayheadFrame}
+      onSelectClip={setSelected}
+    />
     <BackgroundRepairStatus jobs={backgroundJobs} revision={timeline.revision} />
-    <a className="workspace-button" download href={apiUrl(url + '/interchange', {revision: timeline.revision})}>
-      Exportar revisão {timeline.revision} em OTIO com mídias
-    </a>
     <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
       initialRepair={initialRepair} select={setSelected} backgroundJobs={backgroundJobs}
       changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />
@@ -246,8 +480,13 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
         disabled={action.busy} onClick={async () => {
           if (await action.json(`${url}/restore`, 'POST', { expectedRevision: resource.data?.currentRevision, sourceRevision: revision })) refresh()
         }}>Restaurar como nova revisão</button>}
-      <TimelineTracks timeline={timeline} selected={selectedId} select={setSelected} writable={writable && !action.busy}
-        move={(clipId, track, startFrame) => { void edit([{ op: 'move', clipId, trackId: track.id, startFrame }]) }} />
+      <TimelineTracks timeline={timeline} selected={selectedId} select={(id) => {
+        setSelected(id)
+        const clip = timeline.clips.find((entry) => entry.id === id)
+        if (clip) setPlayheadFrame(clip.startFrame)
+      }} writable={writable && !action.busy}
+        move={(clipId, track, startFrame) => { void edit([{ op: 'move', clipId, trackId: track.id, startFrame }]) }}
+        playheadFrame={playheadFrame} />
       {writable && <form className="cinema-form" onSubmit={add}>
         <label className="field">Faixa
           <select value={chosenTrack?.id} onChange={(event) => { setTrack(event.target.value); setAsset('') }}>

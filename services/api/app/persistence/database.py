@@ -56,9 +56,16 @@ class Database:
             self.files.path("artifex.sqlite"), isolation_level=None, timeout=5
         )
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=5000")
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA synchronous=FULL")
         return connection
+
+    @contextmanager
+    def hold_wal(self) -> Iterator[None]:
+        """Keep a sentinel connection open during server lifespan to prevent WAL file churn on NTFS."""
+        with closing(self._connect()):
+            yield
 
     def initialize(self) -> None:
         self.files.root.mkdir(parents=True, exist_ok=True)

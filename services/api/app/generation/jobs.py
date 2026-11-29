@@ -20,12 +20,31 @@ from .contracts import (
     AUTOMATIC_BACKGROUND_PROFILE_ID,
     BACKGROUND_ENGINE_ID,
     LocalGeneration,
+    TextVideoRequest,
     generation_payload,
 )
 
 TERMINAL = {"COMPLETED", "FAILED", "CANCELED", "INTERRUPTED"}
 QUEUED = {"QUEUED", "WAITING_FOR_RESOURCES"}
 ACTIVE = {"RUNNING", "VERIFYING"}
+
+
+def require_camera_plan_source(conn: sqlite3.Connection, request: LocalGeneration) -> None:
+    if not isinstance(request, TextVideoRequest) or not request.cameraPlanSource:
+        return
+    source = request.cameraPlanSource
+    scene = conn.execute(
+        """SELECT s.camera_plan_json FROM scenes s LEFT JOIN episodes e ON e.id=s.episode_id
+           WHERE s.id=? AND s.project_id=? AND s.archived_at IS NULL AND e.archived_at IS NULL""",
+        (str(source.sceneId), str(request.projectId)),
+    ).fetchone()
+    if scene is None:
+        raise WorkspaceError(404, "SCENE_NOT_FOUND", "Escolha uma cena ativa deste projeto.")
+    stored = scene["camera_plan_json"]
+    if not stored or json.loads(stored) != source.plan.model_dump(mode="json"):
+        raise WorkspaceError(409, "CAMERA_PLAN_CHANGED", "O plano de câmera mudou. Reabra a cena no Cinema.")
+
+
 ERROR_MESSAGES = {
     "EXPANSION_TOO_LARGE": "A tela expandida ultrapassa 40 megapixels.",
     "MASK_NO_CHANGE": "O motor não produziu alteração visível na área selecionada.",
@@ -88,6 +107,7 @@ class Jobs:
                 )
             return job_view(existing)
         require_active(require_project(conn, project_id))
+        require_camera_plan_source(conn, request)
         automatic = selection.get("profileId") == AUTOMATIC_BACKGROUND_PROFILE_ID
         if not automatic:
             count = conn.execute(

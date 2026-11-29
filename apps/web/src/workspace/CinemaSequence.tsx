@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-export function CinemaSequence({ clips, move, remove }: {
-  clips: string[]; move: (index: number, offset: -1 | 1) => void; remove: (id: string) => void
+export function CinemaSequence({ clips, move, remove, scenebuilderHref }: {
+  clips: string[]; move: (index: number, offset: -1 | 1) => void; remove: (id: string) => void; scenebuilderHref?: string
 }) {
   const [playing, setPlaying] = useState<{ id: string; restart: boolean }>()
   const [message, setMessage] = useState<{ id: string; text: string }>()
@@ -35,7 +35,10 @@ export function CinemaSequence({ clips, move, remove }: {
   return <section className="cinema-sequence" aria-labelledby="cinema-sequence-heading">
     <div className="cinema-sequence-header">
       <h4 id="cinema-sequence-heading">Prévia da sequência</h4>
-      <button type="button" className="workspace-button" onClick={() => play(clips[0], true)}>Reproduzir sequência</button>
+      <div className="workspace-actions">
+        {scenebuilderHref && <a className="workspace-button" href={scenebuilderHref}>Abrir Scenebuilder completo</a>}
+        <button type="button" className="workspace-button" onClick={() => play(clips[0], true)}>Reproduzir sequência</button>
+      </div>
     </div>
     <video ref={player} controls playsInline preload="none" aria-label="Player da sequência"
       src={`/v1/assets/${currentId}/preview`} poster={`/v1/assets/${currentId}/thumbnail`}

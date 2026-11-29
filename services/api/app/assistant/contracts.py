@@ -63,6 +63,11 @@ class TurnRequest(BaseModel):
         scope = self.timelineEdit or self.draftProposal or self.generation or self.videoGeneration or self.audioGeneration
         return scope.projectId if scope else None
 
+    def fingerprint_json(self) -> str:
+        if isinstance(self.videoGeneration, AuthorizedTextVideo) and self.videoGeneration.cameraPlanSource is None:
+            return self.model_dump_json(exclude={"videoGeneration": {"cameraPlanSource"}})
+        return self.model_dump_json()
+
     @model_validator(mode="after")
     def check_context(self) -> TurnRequest:
         if self.draftProposal and (
