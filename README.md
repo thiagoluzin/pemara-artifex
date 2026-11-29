@@ -8,6 +8,8 @@ Para acessar de outro computador, abra o ARTIFEX no domínio Pemara com a conta 
 
 **Dirigir uma cena.** Em Projetos, abra a cena em Estrutura para ver seus takes, personagens e versões. Selecione o personagem e a cena, preencha **Figurino da cena**, escolha até três imagens e clique em **Salvar ficha da cena**. O link **Abrir cena com … no Cinema** leva a direção, o figurino e as referências na ordem salva. Registre os vídeos produzidos como versões. Compare, prepare um quadro de partida, continue a ação e aprove a versão que deve entrar na montagem. A aba **Continuação e edição** reúne a timeline e a conversa contextual com o Codex.
 
+**Esconder um corte.** Em **Continuação e edição → Corte por oclusão**, escolha um par de vídeos consecutivos e clique em **Sugerir corte**. A análise usa FFmpeg e OpenCV no computador de produção. Reproduza a emenda, ajuste os quadros e aplique em uma nova revisão. [Como funciona e limites](docs/07_CINEMA_E_CONTINUIDADE.md#corte-por-oclusão)
+
 Consulte a [matriz Maestro e ARTIFEX](docs/15_MIGRACAO_MAESTRO.md), o [plano de implantação](docs/13_ROADMAP_E_TAREFAS.md) e o [teste de produção](docs/12_TESTES_ACEITE.md).
 
 ## Desenvolvimento no Windows

@@ -54,3 +54,15 @@
   background: transparent; cursor: crosshair; touch-action: none;
 }
 .cinema-repair-box { position: absolute; border: 2px solid var(--artifex-orange); pointer-events: none; }
+.cut-frame-marker {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  transform: translateX(-50%);
+  border: 0;
+  border-inline: 2px solid #ff6a00;
+  padding: 0 2px;
+  background: #12355b;
+  color: #fff;
+  cursor: pointer;
+}

@@ -5,12 +5,15 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
+from fastapi import Response
 from pydantic import UUID4
 
 from app.routes.local_access import WorkspaceJSONRoute
 from app.workspace.errors import WorkspaceError
 from app.timeline.contracts import (
     Command,
+    CutPair,
+    CutPreview,
     CreateTakeVersion,
     CreateTimeline,
     EditTimeline,
@@ -26,6 +29,26 @@ from app.timeline.contracts import (
 router = APIRouter(
     prefix="/projects/{project_id}", tags=["cinema"], route_class=WorkspaceJSONRoute
 )
+
+
+async def _cut_pair(request: Request, project_id: UUID4, payload: CutPair):
+    from app.timeline.cut_pair import analyze_pair
+
+    slots = request.app.state.analysis_slots
+    if slots.locked():
+        raise WorkspaceError(429, "ANALYSIS_BUSY", "A análise local está ocupada. Tente novamente.")
+    async with slots:
+        return await run_in_threadpool(analyze_pair, request.app.state.assets, str(project_id), payload)
+
+
+@router.post("/timeline/cut-suggestion")
+async def suggest_cut(request: Request, project_id: UUID4, payload: CutPair) -> dict:
+    return await _cut_pair(request, project_id, payload)
+
+
+@router.post("/timeline/cut-preview", response_class=Response)
+async def preview_cut(request: Request, project_id: UUID4, payload: CutPreview) -> Response:
+    return Response(await _cut_pair(request, project_id, payload), media_type="video/mp4")
 
 
 @router.get("/timeline")

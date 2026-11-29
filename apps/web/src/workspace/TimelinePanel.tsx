@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { apiRequest, apiUrl, extractVideoFrame, usePolling, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
 import { BackgroundRepairStatus } from './BackgroundRepairPanel'
+import { CutSuggestion, type CutMarker } from './CutSuggestion'
 import { TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
 import { TimelineConversation } from './TimelineConversation'
@@ -230,9 +231,9 @@ function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; a
   </figure>
 }
 
-function TimelineTracks({ timeline, selected, select, move, writable, playheadFrame }: {
+function TimelineTracks({ timeline, selected, select, move, writable, playheadFrame, cut }: {
   timeline: Timeline; selected?: string; select: (id: string) => void; writable: boolean
-  move: (clipId: string, track: Track, frame: number) => void; playheadFrame: number
+  move: (clipId: string, track: Track, frame: number) => void; playheadFrame: number; cut?: CutMarker
 }) {
   const extent = Math.max(timeline.fps * 8, timeline.durationFrames)
   const [dragOffset, setDragOffset] = useState(0)
@@ -275,6 +276,10 @@ function TimelineTracks({ timeline, selected, select, move, writable, playheadFr
             <div className="cinema-lane" onDragOver={(event) => { if (writable && event.dataTransfer.types.includes('text/x-artifex-clip')) event.preventDefault() }}
               onDrop={(event) => drop(event, track)}>
               <div className="flow-playhead" style={{ left: `${playheadPercent}%` }} aria-hidden="true" />
+              {cut?.trackId === track.id && cut.timelineId === timeline.id && cut.revision === timeline.revision &&
+                <button type="button" className="cut-frame-marker" style={{ left: `${cut.frame / extent * 100}%` }}
+                  title={`Emenda sugerida no quadro ${cut.frame}`} aria-label="Ir para a prévia da emenda"
+                  onClick={() => (document.getElementById('cut-pair-preview') ?? document.getElementById('cut-pair-review'))?.focus()}>▾</button>}
               {timeline.clips.filter((clip) => clip.trackId === track.id).map((clip) => {
                 const asset = timeline.assets.find((candidate) => candidate.id === clip.assetId)
                 const frames = endFrame(clip) - clip.startFrame
@@ -365,6 +370,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   const action = useWorkspaceAction()
   const [selectedId, setSelected] = useState(initialClipId)
   const [playheadFrame, setPlayheadFrame] = useState(0)
+  const [cut, setCut] = useState<CutMarker>()
   const [trackId, setTrack] = useState('')
   const [assetId, setAsset] = useState('')
   const [compareWith, setCompareWith] = useState<number>()
@@ -462,6 +468,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
       onSelectClip={setSelected}
     />
     <BackgroundRepairStatus jobs={backgroundJobs} revision={timeline.revision} />
+    {writable && <CutSuggestion key={`${timeline.id}-${timeline.revision}`} timeline={timeline} url={url} refresh={refresh} seek={setPlayheadFrame} mark={setCut} />}
     <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
       initialRepair={initialRepair} select={setSelected} backgroundJobs={backgroundJobs}
       changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />
@@ -486,7 +493,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
         if (clip) setPlayheadFrame(clip.startFrame)
       }} writable={writable && !action.busy}
         move={(clipId, track, startFrame) => { void edit([{ op: 'move', clipId, trackId: track.id, startFrame }]) }}
-        playheadFrame={playheadFrame} />
+        playheadFrame={playheadFrame} cut={cut} />
       {writable && <form className="cinema-form" onSubmit={add}>
         <label className="field">Faixa
           <select value={chosenTrack?.id} onChange={(event) => { setTrack(event.target.value); setAsset('') }}>

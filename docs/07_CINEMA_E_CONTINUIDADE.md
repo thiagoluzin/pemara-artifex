@@ -115,3 +115,13 @@ No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens d
 
 Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
 O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.
+
+## Corte por oclusão
+
+Na revisão atual de **Projetos → Continuação e edição**, escolha dois vídeos contíguos da mesma faixa no seletor **Par de takes**. **Sugerir corte** examina até dois segundos no final aparado de A e no início aparado de B. Por exemplo, uma coluna clara pode cobrir o primeiro plano pela direita e revelar o segundo no mesmo sentido.
+
+O FFmpeg decodifica a sequência local com os tempos de apresentação da fonte. O OpenCV reduz cada quadro a uma grade de 12 × 8 regiões. O analisador mede quando faixas sucessivas passam a ter a cor da superfície que cobre a cena. Ele procura uma borda horizontal ou vertical que progrida por pelo menos três instantes e compara o sentido, a velocidade e a cor nos dois takes. Aceita até 240 quadros por janela. A cobertura exibida é a porcentagem estimada da grade próxima à cor de cobertura. O cálculo dispensa IA, rede e GPU.
+
+A primeira versão favorece superfícies relativamente uniformes que ocupam ao menos 82% da imagem. Oclusões parciais, muito texturizadas, diagonais ou rápidas podem passar despercebidas. Um cenário com mudança semelhante também pode produzir uma sugestão indevida. Quando os sinais são incompatíveis, o painel mostra **Nenhuma oclusão compatível neste par**.
+
+A prévia reproduz até um segundo de cada lado da emenda, incluindo o áudio e o volume desses dois clipes. Ela usa a grade de edição de 24 fps e exclui as faixas separadas de voz, música e efeitos. Ajuste **Último quadro de A** e **Primeiro quadro de B** para comparar. **Aplicar em nova revisão** apara A e B e posiciona B logo após A. Os demais clipes mantêm suas posições absolutas, o que pode abrir um intervalo depois de B. É possível restaurar a revisão anterior. A análise de fala, intenção narrativa e aprovação artística cabe ao editor.

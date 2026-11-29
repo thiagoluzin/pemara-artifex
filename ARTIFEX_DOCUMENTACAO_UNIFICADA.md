@@ -18,6 +18,8 @@ Para acessar de outro computador, abra o ARTIFEX no domínio Pemara com a conta 
 
 **Dirigir uma cena.** Em Projetos, abra a cena em Estrutura para ver seus takes, personagens e versões. Selecione o personagem e a cena, preencha **Figurino da cena**, escolha até três imagens e clique em **Salvar ficha da cena**. O link **Abrir cena com … no Cinema** leva a direção, o figurino e as referências na ordem salva. Registre os vídeos produzidos como versões. Compare, prepare um quadro de partida, continue a ação e aprove a versão que deve entrar na montagem. A aba **Continuação e edição** reúne a timeline e a conversa contextual com o Codex.
 
+**Esconder um corte.** Em **Continuação e edição → Corte por oclusão**, escolha um par de vídeos consecutivos e clique em **Sugerir corte**. A análise usa FFmpeg e OpenCV no computador de produção. Reproduza a emenda, ajuste os quadros e aplique em uma nova revisão. [Como funciona e limites](docs/07_CINEMA_E_CONTINUIDADE.md#corte-por-oclusão)
+
 Consulte a [matriz Maestro e ARTIFEX](docs/15_MIGRACAO_MAESTRO.md), o [plano de implantação](docs/13_ROADMAP_E_TAREFAS.md) e o [teste de produção](docs/12_TESTES_ACEITE.md).
 
 ## Desenvolvimento no Windows
@@ -520,6 +522,12 @@ No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quan
 - A API admite até 32 GiB por ZIP e até 120 segundos para recebê-lo. O transporte web pode encerrar a requisição antes do limite da API. Um tamanho declarado inválido retorna `422`, um ZIP grande demais retorna `413`, o tempo de recebimento excedido retorna `408` e espaço insuficiente retorna `507`.
 - No domínio web, a API retorna `401` com `error.code` igual a `MAESTRO_LOGIN_REQUIRED` para uma sessão ausente ou vencida. `GET /v1/health` passa pela mesma autenticação do gateway e serve para conferir se o acesso foi renovado.
 
+## Sugestão e prévia de corte local
+
+Na sessão autenticada, use `POST /v1/projects/{project_id}/timeline/cut-suggestion` com `requestId`, `expectedRevision`, `leftClipId` e `rightClipId`. A API resolve os arquivos pelos clipes do projeto e confere seus SHA-256. Os vídeos devem estar contíguos na mesma faixa, em ordem A → B. A resposta é `{"status":"no_match"}` ou `status=suggested` com `leftOutFrame` (exclusivo), `rightInFrame` (inclusivo), `direction` e `coveragePercent`. Os quadros são relativos à origem na grade da montagem.
+
+`POST /v1/projects/{project_id}/timeline/cut-preview` recebe os mesmos campos e os dois quadros de corte. Retorna um MP4 temporário com até dois segundos. As duas rotas compartilham os limites de concorrência da análise local. Revisão divergente retorna 409, par ou intervalo inválido retorna 422 e capacidade ocupada retorna 429. Nenhuma das rotas grava uma revisão. A aplicação usa um único `PATCH /timeline` com duas operações `trim`, uma `move` e a mesma revisão esperada.
+
 ---
 
 ## Fonte [docs/05_DADOS_E_PROJETOS.md](docs/05_DADOS_E_PROJETOS.md)
@@ -806,6 +814,16 @@ No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens d
 
 Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
 O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.
+
+## Corte por oclusão
+
+Na revisão atual de **Projetos → Continuação e edição**, escolha dois vídeos contíguos da mesma faixa no seletor **Par de takes**. **Sugerir corte** examina até dois segundos no final aparado de A e no início aparado de B. Por exemplo, uma coluna clara pode cobrir o primeiro plano pela direita e revelar o segundo no mesmo sentido.
+
+O FFmpeg decodifica a sequência local com os tempos de apresentação da fonte. O OpenCV reduz cada quadro a uma grade de 12 × 8 regiões. O analisador mede quando faixas sucessivas passam a ter a cor da superfície que cobre a cena. Ele procura uma borda horizontal ou vertical que progrida por pelo menos três instantes e compara o sentido, a velocidade e a cor nos dois takes. Aceita até 240 quadros por janela. A cobertura exibida é a porcentagem estimada da grade próxima à cor de cobertura. O cálculo dispensa IA, rede e GPU.
+
+A primeira versão favorece superfícies relativamente uniformes que ocupam ao menos 82% da imagem. Oclusões parciais, muito texturizadas, diagonais ou rápidas podem passar despercebidas. Um cenário com mudança semelhante também pode produzir uma sugestão indevida. Quando os sinais são incompatíveis, o painel mostra **Nenhuma oclusão compatível neste par**.
+
+A prévia reproduz até um segundo de cada lado da emenda, incluindo o áudio e o volume desses dois clipes. Ela usa a grade de edição de 24 fps e exclui as faixas separadas de voz, música e efeitos. Ajuste **Último quadro de A** e **Primeiro quadro de B** para comparar. **Aplicar em nova revisão** apara A e B e posiciona B logo após A. Os demais clipes mantêm suas posições absolutas, o que pode abrir um intervalo depois de B. É possível restaurar a revisão anterior. A análise de fala, intenção narrativa e aprovação artística cabe ao editor.
 
 ---
 
@@ -1289,6 +1307,10 @@ Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 
 Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](docs/04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](evidence/comunidade_integrada.md)
 
 **Ensaio de Íris em 25/11.** O worker Pika Flex concluiu o job com as duas referências da cena. O MP4 confere com o SHA-256 do catálogo e contém 124 quadros a 24 fps, em 1024 × 576. A conferência artística do figurino e das referências fica com o proprietário. [Projeto de Íris no ARTIFEX](https://artifex.pemaratech.com.br/#projetos/ee8bae01-b86c-4d52-b4db-f3a06a84edf7)
+
+## Fase 17 · Corte por oclusão
+
+A montagem oferece uma sugestão local de emenda, ajuste por quadro e aplicação em revisão recuperável. A qualificação técnica usa uma coluna sintética, movimento oposto, fade e plano estático. A taxa de acerto em material de produção depende de avaliação com pares rotulados pelo editor. [Evidência de execução](evidence/fase_17_corte_por_oclusao.md)
 
 ---
 

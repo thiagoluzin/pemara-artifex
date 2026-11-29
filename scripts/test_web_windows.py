@@ -101,7 +101,8 @@ def main() -> int:
         stack.callback(stop, web_process)
         wait_for(origin + "/v1/health", web_process)
         return subprocess.call(
-            [sys.executable, "-m", "pytest", "-q", "tests", *cli.pytest_args],
+            [sys.executable, "-m", "pytest", "-q", "tests",
+             "services/api/tests/test_cut_suggestion.py::test_cut_in_browser", *cli.pytest_args],
             cwd=root,
             env=env,
         )

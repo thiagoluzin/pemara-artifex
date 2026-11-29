@@ -77,3 +77,7 @@ Valor ao criador + estabilidade primeiro. Não dar prioridade a 20 motores se 1 
 Imago edita e reabre seleções com React Konva e gera versões regionais ou expandidas. Cinema oferece direções do catálogo OpenField, compatibilidade de LoRAs por modo e zoom central guiado no H3 Base. Em Projetos, o elenco guarda figurino e referências de cada cena para abrir o Cinema. Em Continuação e edição, cada revisão da montagem pode ser exportada com as mídias em OTIOZ. A verificação técnica cobriu a reabertura da máscara e da ficha de cena, o zoom guiado e os cortes da montagem em outra ferramenta. [Contratos da API](04_API_E_CONTRATOS.md) · [Resultados e montagem de exemplo](../evidence/comunidade_integrada.md)
 
 **Ensaio de Íris em 25/11.** O worker Pika Flex concluiu o job com as duas referências da cena. O MP4 confere com o SHA-256 do catálogo e contém 124 quadros a 24 fps, em 1024 × 576. A conferência artística do figurino e das referências fica com o proprietário. [Projeto de Íris no ARTIFEX](https://artifex.pemaratech.com.br/#projetos/ee8bae01-b86c-4d52-b4db-f3a06a84edf7)
+
+## Fase 17 · Corte por oclusão
+
+A montagem oferece uma sugestão local de emenda, ajuste por quadro e aplicação em revisão recuperável. A qualificação técnica usa uma coluna sintética, movimento oposto, fade e plano estático. A taxa de acerto em material de produção depende de avaliação com pares rotulados pelo editor. [Evidência de execução](../evidence/fase_17_corte_por_oclusao.md)

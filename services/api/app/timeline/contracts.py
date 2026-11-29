@@ -129,6 +129,17 @@ class RestoreTimeline(Command):
     sourceRevision: Revision
 
 
+class CutPair(Command):
+    expectedRevision: Revision
+    leftClipId: UUID4
+    rightClipId: UUID4
+
+
+class CutPreview(CutPair):
+    leftOutFrame: Frame
+    rightInFrame: Frame
+
+
 class TimelineApproval(StrictModel):
     projectId: UUID4
     timelineId: UUID4

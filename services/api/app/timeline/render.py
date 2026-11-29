@@ -34,7 +34,7 @@ class MediaInput:
 
 
 def _command(
-    state: dict, assets: dict[str, MediaInput], output: Path
+    state: dict, assets: dict[str, MediaInput], output: Path, *, seek_near_trim: bool = False
 ) -> tuple[list[str], bool]:
     ffmpeg = shutil.which("ffmpeg.exe" if platform == "win32" else "ffmpeg")
     if not ffmpeg:
@@ -93,15 +93,25 @@ def _command(
                 str(FPS),
             ]
         )
-        args.extend(["-threads", "1", *options, "-i", str(media.path)])
         first, out = clip["sourceInFrame"], clip["sourceOutFrame"]
+        time_filter = f"setpts=PTS-STARTPTS,fps={FPS}"
+        if seek_near_trim and first >= 2 * FPS:
+            # Keep a small preroll and align the seek to the timeline grid.
+            seconds = first // FPS - 1
+            args.extend(["-ss", str(seconds)])
+            first -= seconds * FPS
+            out -= seconds * FPS
+            time_filter = f"fps={FPS}:start_time=0"  # PTS already shifted by the seek.
+        if seek_near_trim:
+            args.extend(["-t", f"{(out + FPS) / FPS:.9f}"])
+        args.extend(["-threads", "1", *options, "-i", str(media.path)])
         timeline_start = clip["startFrame"]
         if track_kinds[clip["trackId"]] == "video":
             gap(timeline_start - last)
             last = end_frame(clip)
             label = f"picture{index}"
             filters.append(
-                f"[{index}:V:0]setpts=PTS-STARTPTS,fps={FPS},trim=start_frame={first}:end_frame={out},"
+                f"[{index}:V:0]{time_filter},trim=start_frame={first}:end_frame={out},"
                 f"setpts=PTS-STARTPTS,{format_video}[{label}]"
             )
             picture.append(f"[{label}]")
