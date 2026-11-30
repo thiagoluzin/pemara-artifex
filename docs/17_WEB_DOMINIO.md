@@ -4,7 +4,7 @@ Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegado
 
 Se a sessão expirar durante a criação, clique em **Entrar em nova aba**. Depois de entrar no Maestro, volte à aba do rascunho e clique em **Verificar acesso**. O ARTIFEX retoma as consultas. Para um pedido já enviado cujo resultado ficou sem confirmação, use **Consultar pedido**.
 
-O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React e renderiza a tela de acesso com o token CSRF emitido pelo Maestro. Encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
+O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React (`apps/web/dist`), renderiza a tela de acesso com o token CSRF emitido pelo Maestro em `127.0.0.1:9501`, valida o cookie de sessão antes de chamadas autenticadas e encaminha `/v1/*` diretamente à API FastAPI configurada via `-UpstreamUrl`, `-BridgeOrigin` e `-BridgeToken` (mantendo o Vite local independente no desenvolvimento). O MCP e os motores continuam em loopback dedicado (`8196` para Imago e `8197` para Cinema).
 
 Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida catálogo e originais em uma área temporária, publica o projeto quando o identificador está livre e desfaz a publicação dos novos arquivos se a operação falhar. As contas autorizadas pelo Maestro acessam o estúdio compartilhado na máquina de produção.
 
@@ -19,7 +19,7 @@ npm --prefix apps/web ci
 npm --prefix apps/web run build
 ```
 
-Com Maestro, sessão local do ARTIFEX e worker ativos, `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` no PowerShell 7 inicia o gateway e o túnel por identidade de processo. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/web` do ARTIFEX.
+Com Maestro e os runtimes locais configurados (ou via variáveis `ARTIFEX_COMFYUI_ROOT`, `ARTIFEX_DATA_ROOT`, `ARTIFEX_DRAMA3_*`, `ARTIFEX_SEEDVC_*` e `ARTIFEX_TUNNEL_CONFIG`), `scripts/start_studio.ps1` sobe com um comando a instância ComfyUI dedicada do Imago, a API FastAPI, o Cinema (`-EnableCinema`), o worker de geração/timeline, o gateway `:5190` apontando direto para a FastAPI e o túnel Cloudflare, enquanto `scripts/stop_studio.ps1` encerra apenas os processos registrados com posse comprovada sem tocar no Maestro (`9501` e `8188`). Em produção direta separada, `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` no PowerShell inicia o gateway e o túnel. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/dev` e `storage/web` do ARTIFEX.
 
 O acesso remoto depende do computador de produção ligado e dos serviços locais ativos. O gateway pode responder com a página de login mesmo quando um motor está indisponível. O catálogo e o worker confirmam a prontidão de cada motor.
 

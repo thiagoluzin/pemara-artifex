@@ -20,11 +20,17 @@ MAX_ARCHIVE_BYTES = 32 * 1024**3
 MAX_METADATA_BYTES = 32 * 1024**2
 
 
-def _invalid_archive() -> WorkspaceError:
+def archive_volume_label(target: Path) -> str:
+    """Deriva um rótulo legível do volume configurado para o arquivo morto."""
+    return target.drive or target.name or str(target)
+
+
+def _invalid_archive(target: Path | None = None) -> WorkspaceError:
+    label = archive_volume_label(target) if target else "G:"
     return WorkspaceError(
         409,
         "PROJECT_ARCHIVE_INVALID",
-        "O pacote do projeto no G: está ausente, incompleto ou com arquivos alterados.",
+        f"O pacote do projeto no {label} está ausente, incompleto ou com arquivos alterados.",
     )
 
 
@@ -93,14 +99,15 @@ class ProjectArchive:
             self.volumes["engine"] = DataFiles(engine)
 
     def location(self, project_id: str, *, create: bool = False) -> Path:
+        label = archive_volume_label(self.target)
         if not self.target.is_absolute() or self.target == Path(self.target.anchor):
             raise WorkspaceError(
-                503, "PROJECT_ARCHIVE_OFFLINE", "O disco G: não está acessível."
+                503, "PROJECT_ARCHIVE_OFFLINE", f"O disco {label} não está acessível."
             )
         drive = Path(self.target.anchor)
         if not drive.is_dir():
             raise WorkspaceError(
-                503, "PROJECT_ARCHIVE_OFFLINE", "O disco G: não está acessível."
+                503, "PROJECT_ARCHIVE_OFFLINE", f"O disco {label} não está acessível."
             )
         path = DataFiles(drive).path(
             "/".join((*self.target.parts[1:], f"{project_id}.zip"))
@@ -158,7 +165,7 @@ class ProjectArchive:
             raise WorkspaceError(
                 507,
                 "PROJECT_ARCHIVE_SPACE_LOW",
-                "Não há espaço no G: para arquivar este projeto.",
+                f"Não há espaço no {archive_volume_label(self.target)} para arquivar este projeto.",
             )
         partial = DataFiles(destination.parent).path(f".{project_id}.{archive_id}.part")
         partial.unlink(missing_ok=True)
@@ -237,24 +244,24 @@ class ProjectArchive:
                     and manifest["archiveId"] == archive_id
                     and (revision is None or manifest["revision"] == revision)
                 ):
-                    raise _invalid_archive()
+                    raise _invalid_archive(self.target)
                 members = manifest["files"]
                 names = {MANIFEST, CATALOG, *members}
                 if names != set(package.namelist()) or len(names) != len(
                     package.infolist()
                 ):
-                    raise _invalid_archive()
+                    raise _invalid_archive(self.target)
                 if any(
                     _contents(members.get(name, {})) != expected
                     for name, expected in expected_assets.items()
                 ):
-                    raise _invalid_archive()
+                    raise _invalid_archive(self.target)
                 with package.open(CATALOG) as catalog:
                     if (
                         _pump(catalog, limit=MAX_METADATA_BYTES)["sha256"]
                         != manifest["catalogSha256"]
                     ):
-                        raise _invalid_archive()
+                        raise _invalid_archive(self.target)
                 total_bytes = 0
                 for name, expected in members.items():
                     expected_bytes = expected.get("bytes")
@@ -263,14 +270,14 @@ class ProjectArchive:
                         or expected_bytes < 0
                         or total_bytes + expected_bytes > MAX_ARCHIVE_BYTES
                     ):
-                        raise _invalid_archive()
+                        raise _invalid_archive(self.target)
                     total_bytes += expected_bytes
                     self.destination(name, roots)
                     with package.open(name) as source:
                         if type(expected["modifiedAtNs"]) is not int or _pump(
                             source, limit=expected_bytes
                         ) != _contents(expected):
-                            raise _invalid_archive()
+                            raise _invalid_archive(self.target)
                 return members
         except (
             BadZipFile,
@@ -280,7 +287,7 @@ class ProjectArchive:
             AttributeError,
             ValueError,
         ) as exc:
-            raise _invalid_archive() from exc
+            raise _invalid_archive(self.target) from exc
 
     def destination(self, name: str, roots: dict[str, set[str]]) -> Path:
         scope, _, relative = name.partition("/")
@@ -288,7 +295,7 @@ class ProjectArchive:
         if relative not in allowed and not any(
             str(parent) in allowed for parent in PurePosixPath(relative).parents
         ):
-            raise _invalid_archive()
+            raise _invalid_archive(self.target)
         if scope not in self.volumes:
             raise WorkspaceError(
                 503,
@@ -325,7 +332,7 @@ class ProjectArchive:
                     if _pump(source, copy, limit=expected["bytes"]) != _contents(
                         expected
                     ):
-                        raise _invalid_archive()
+                        raise _invalid_archive(self.target)
                     copy.flush()
                     os.fsync(copy.fileno())
                 os.utime(

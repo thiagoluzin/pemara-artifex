@@ -763,3 +763,143 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
 
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page):
+    collection = str(uuid4())
+    film_id = str(uuid4())
+    photo_id = str(uuid4())
+    asset_id = str(uuid4())
+    poster = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/atlas-boreal.webp"
+
+    film_proj = {
+        "id": film_id,
+        "name": "Filme Capa Real",
+        "kind": "film",
+        "aspectRatio": "16:9",
+        "summary": "",
+        "revision": 1,
+        "createdAt": "2026-11-29T00:00:00Z",
+        "updatedAt": "2026-11-29T00:00:00Z",
+    }
+    photo_proj = {
+        "id": photo_id,
+        "name": "Ensaio Fotografia",
+        "kind": "photo",
+        "aspectRatio": "16:9",
+        "summary": "",
+        "revision": 1,
+        "createdAt": "2026-11-29T00:00:00Z",
+        "updatedAt": "2026-11-29T00:00:00Z",
+    }
+
+    page.route("**/v1/quick", lambda r: r.fulfill(json={"collectionId": collection, "videoReady": True, "generationReady": True}))
+    page.route(
+        re.compile(r"/v1/projects\?"),
+        lambda r: r.fulfill(json={
+            "items": [
+                {"project": film_proj, "sceneCount": 1, "coverUrl": "/fixture-cover.webp"},
+                {"project": photo_proj, "sceneCount": 0, "coverUrl": None},
+            ],
+            "nextCursor": None,
+        }),
+    )
+    page.route(f"**/v1/projects/{film_id}", lambda r: r.fulfill(json={
+        "project": film_proj, "episodes": [], "scenes": [], "takes": [],
+    }))
+    page.route("**/fixture-cover.webp", lambda r: r.fulfill(path=poster, content_type="image/webp"))
+    page.route("**/v1/cinema/options", lambda r: r.fulfill(json={
+        "workerReady": True,
+        "engines": [{
+            "profileId": "h3_base_native_v1",
+            "engineId": "h3_base_native",
+            "name": "MiniMax H3 Base",
+            "fixedSteps": None,
+            "modes": {"text": {"available": True, "reasons": []}, "first": {"available": True, "reasons": []}},
+        }],
+        "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
+    }))
+    page.route("**/v1/codex/projects/*/drafts", lambda r: r.fulfill(json={"items": []}))
+    page.route("**/v1/assets?*", lambda r: r.fulfill(json={"items": [], "nextCursor": None}))
+
+    def handle_generations(route):
+        url = route.request.url
+        if "mediaType=" in url:
+            route.fulfill(json={"items": []})
+        else:
+            route.fulfill(json={
+                "items": [{
+                    "jobId": str(uuid4()),
+                    "projectId": collection,
+                    "mediaType": "image",
+                    "status": "COMPLETED",
+                    "stage": "COMPLETED",
+                    "progress": 1,
+                    "engineId": "qwen_image_21",
+                    "cancellationRequested": False,
+                    "error": None,
+                    "receipt": {
+                        "artifactId": asset_id,
+                        "previewUrl": "/fixture-cover.webp",
+                        "thumbnailUrl": "/fixture-cover.webp",
+                        "width": 640,
+                        "height": 360,
+                        "seed": 7,
+                        "sha256": "c" * 64,
+                        "engineVersion": "0.45.0",
+                        "workflowHash": "w" * 12,
+                    },
+                }]
+            })
+
+    page.route("**/v1/generations?*", handle_generations)
+
+    # 1. #inicio: capa real e filtros por categoria
+    open_home(page)
+    cover = page.locator(".flow-tile-cover").first
+    expect(cover).to_be_visible()
+    filters = page.get_by_role("group", name="Filtrar projetos por categoria")
+    filters.get_by_role("button", name="Fotografia", exact=True).click()
+    expect(page.get_by_text("Filme Capa Real")).to_have_count(0)
+    expect(page.get_by_text("Ensaio Fotografia")).to_be_visible()
+    filters.get_by_role("button", name="Todos", exact=True).click()
+    expect(page.get_by_text("Filme Capa Real")).to_be_visible()
+
+    # 2. #cinema: gatilho e popover Higgsfield Camera Motion
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("button", name="Câmera: Livre", exact=True).click()
+    cam_dialog = page.get_by_role("dialog", name="Direção de câmera Higgsfield")
+    expect(cam_dialog).to_be_visible()
+    cam_dialog.get_by_role("button", name=re.compile(r"Push-in$")).click()
+    expect(cam_dialog).to_have_count(0)
+    expect(page.get_by_role("button", name=re.compile(r"Câmera:\s*Push-in"))).to_be_visible()
+
+    # 3. #imago: vitrine Estilos Visuais sincronizada com Perfil visual
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#imago")
+    looks_region = page.get_by_role("region", name="Estilos Visuais · Imago")
+    looks_region.get_by_role("button", name=re.compile(r"Cinema$")).click()
+    expect(page.get_by_label("Perfil visual")).to_have_value(
+        "Plano cinematográfico, iluminação motivada e profundidade de campo seletiva."
+    )
+
+    # 4. #avulsos: cards concluídos media-first sem progressbar
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#avulsos")
+    expect(page.get_by_role("status", name="Estado da geração")).to_be_visible()
+    expect(page.get_by_role("progressbar")).to_have_count(0)
+    expect(page.get_by_role("link", name="Animar no Cinema", exact=True)).to_be_visible()
+
+    # 5. #modelos: filtros Bento por mídia
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#modelos")
+    model_filters = page.get_by_role("group", name="Filtrar modelos por mídia")
+    model_filters.get_by_role("button", name="Vídeo", exact=True).click()
+    expect(page.get_by_role("heading", name="MiniMax H3 Base", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="MiniMax H3 Image", exact=True)).to_have_count(0)
+    model_filters.get_by_role("button", name="Todos", exact=True).click()
+    expect(page.get_by_role("heading", name="MiniMax H3 Image", exact=True)).to_be_visible()
+
+    # 6. #projetos/<id>: atalho direto Abrir no Flow -> e responsividade 390x844
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos/{film_id}")
+    expect(page.get_by_role("link", name="Abrir no Flow →", exact=True)).to_have_attribute("href", f"#flow/{film_id}")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")

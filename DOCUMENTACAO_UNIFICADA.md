@@ -1312,6 +1312,18 @@ Imago edita e reabre seleções com React Konva e gera versões regionais ou exp
 
 A montagem oferece uma sugestão local de emenda, ajuste por quadro e aplicação em revisão recuperável. A qualificação técnica usa uma coluna sintética, movimento oposto, fade e plano estático. A taxa de acerto em material de produção depende de avaliação com pares rotulados pelo editor. [Evidência de execução](evidence/fase_17_corte_por_oclusao.md)
 
+## Fase 18 · Interface Obsidian Flow Studio e runtimes locais
+
+A interface adota o shell **Obsidian Flow Studio** em todas as rotas (`#inicio`, `#cinema`, `#imago`, `#flow`, `#projetos`, `#avulsos`, `#biblioteca`, `#sonus`, `#musica`, `#modelos` e `#perfis`), com navegação horizontal por pills no desktop, gaveta móvel, gatilho e popover de câmera em Cinema, vitrine de estilos em Imago, monitor e presets em `#flow`, `React.lazy()` nos workspaces secundários e arranque compatível com PowerShell 5.1 para todos os runtimes da RTX 5090. [Evidência da Fase 18](evidence/fase_18_obsidian_flow_studio.md)
+
+## Fase 19 · Capas reais de projetos, cards media-first e gateway direto na FastAPI
+
+`/v1/projects` expõe `coverUrl` real derivado do ativo visual mais recente (com fallback vetorial para áudio ou projetos arquivados em disco), cartões concluídos em `#avulsos`, `#imago` e `#cinema` destacam a mídia sem ruído de barra `100%`, `#projetos/<id>` oferece atalho direto `Abrir no Flow →`, e o gateway `:5190` encaminha `/v1/*` diretamente à FastAPI com `-BridgeToken` sem depender do Vite dev server. [Evidência da Fase 19](evidence/fase_19_capas_reais_e_gateway_direto.md)
+
+## Fase 20 · Operação 1-clique do estúdio, portabilidade de arquivo e regressão E2E
+
+Entrega dos scripts `scripts/start_studio.ps1` e `scripts/stop_studio.ps1` para arranque e encerramento coordenados de toda a pilha ARTIFEX com verificação de posse de processo, derivação dinâmica do rótulo de volume configurado em `project_archive.py` (`archive_volume_label`), cobertura Playwright dedicada para capas reais, popover de câmera, vitrine de estilos, cards media-first e filtros Bento, e consolidação dos manuais. [Evidência da Fase 20](evidence/fase_20_operacao_e_regressao.md)
+
 ---
 
 ## Fonte [docs/14_GPU_E_OPERACAO.md](docs/14_GPU_E_OPERACAO.md)
@@ -1457,7 +1469,7 @@ Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegado
 
 Se a sessão expirar durante a criação, clique em **Entrar em nova aba**. Depois de entrar no Maestro, volte à aba do rascunho e clique em **Verificar acesso**. O ARTIFEX retoma as consultas. Para um pedido já enviado cujo resultado ficou sem confirmação, use **Consultar pedido**.
 
-O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React e renderiza a tela de acesso com o token CSRF emitido pelo Maestro. Encaminha login e logout ao Maestro em `127.0.0.1:9501` e verifica o cookie de sessão antes de chamadas autenticadas. As APIs de produção passam pelo proxy local em `127.0.0.1:5180`. O token local da API fica no proxy de origem. O MCP e os motores continuam nas portas locais.
+O túnel dedicado `artifex-web` leva as requisições HTTPS ao gateway em `127.0.0.1:5190`. O gateway serve o build React (`apps/web/dist`), renderiza a tela de acesso com o token CSRF emitido pelo Maestro em `127.0.0.1:9501`, valida o cookie de sessão antes de chamadas autenticadas e encaminha `/v1/*` diretamente à API FastAPI configurada via `-UpstreamUrl`, `-BridgeOrigin` e `-BridgeToken` (mantendo o Vite local independente no desenvolvimento). O MCP e os motores continuam em loopback dedicado (`8196` para Imago e `8197` para Cinema).
 
 Em **Projetos**, o botão **Baixar ZIP do projeto** copia o catálogo, as revisões e os originais com SHA-256. **Restaurar projeto de um ZIP** valida catálogo e originais em uma área temporária, publica o projeto quando o identificador está livre e desfaz a publicação dos novos arquivos se a operação falhar. As contas autorizadas pelo Maestro acessam o estúdio compartilhado na máquina de produção.
 
@@ -1472,7 +1484,7 @@ npm --prefix apps/web ci
 npm --prefix apps/web run build
 ```
 
-Com Maestro, sessão local do ARTIFEX e worker ativos, `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` no PowerShell 7 inicia o gateway e o túnel por identidade de processo. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/web` do ARTIFEX.
+Com Maestro e os runtimes locais configurados (ou via variáveis `ARTIFEX_COMFYUI_ROOT`, `ARTIFEX_DATA_ROOT`, `ARTIFEX_DRAMA3_*`, `ARTIFEX_SEEDVC_*` e `ARTIFEX_TUNNEL_CONFIG`), `scripts/start_studio.ps1` sobe com um comando a instância ComfyUI dedicada do Imago, a API FastAPI, o Cinema (`-EnableCinema`), o worker de geração/timeline, o gateway `:5190` apontando direto para a FastAPI e o túnel Cloudflare, enquanto `scripts/stop_studio.ps1` encerra apenas os processos registrados com posse comprovada sem tocar no Maestro (`9501` e `8188`). Em produção direta separada, `scripts/start_web.ps1 -TunnelConfig <configuração local do túnel artifex-web>` no PowerShell inicia o gateway e o túnel. A configuração e a credencial do túnel ficam na pasta privada do operador. O registro de sessão e os logs ficam em `storage/dev` e `storage/web` do ARTIFEX.
 
 O acesso remoto depende do computador de produção ligado e dos serviços locais ativos. O gateway pode responder com a página de login mesmo quando um motor está indisponível. O catálogo e o worker confirmam a prontidão de cada motor.
 

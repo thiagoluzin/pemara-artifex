@@ -81,3 +81,15 @@ Imago edita e reabre seleções com React Konva e gera versões regionais ou exp
 ## Fase 17 · Corte por oclusão
 
 A montagem oferece uma sugestão local de emenda, ajuste por quadro e aplicação em revisão recuperável. A qualificação técnica usa uma coluna sintética, movimento oposto, fade e plano estático. A taxa de acerto em material de produção depende de avaliação com pares rotulados pelo editor. [Evidência de execução](../evidence/fase_17_corte_por_oclusao.md)
+
+## Fase 18 · Interface Obsidian Flow Studio e runtimes locais
+
+A interface adota o shell **Obsidian Flow Studio** em todas as rotas (`#inicio`, `#cinema`, `#imago`, `#flow`, `#projetos`, `#avulsos`, `#biblioteca`, `#sonus`, `#musica`, `#modelos` e `#perfis`), com navegação horizontal por pills no desktop, gaveta móvel, gatilho e popover de câmera em Cinema, vitrine de estilos em Imago, monitor e presets em `#flow`, `React.lazy()` nos workspaces secundários e arranque compatível com PowerShell 5.1 para todos os runtimes da RTX 5090. [Evidência da Fase 18](../evidence/fase_18_obsidian_flow_studio.md)
+
+## Fase 19 · Capas reais de projetos, cards media-first e gateway direto na FastAPI
+
+`/v1/projects` expõe `coverUrl` real derivado do ativo visual mais recente (com fallback vetorial para áudio ou projetos arquivados em disco), cartões concluídos em `#avulsos`, `#imago` e `#cinema` destacam a mídia sem ruído de barra `100%`, `#projetos/<id>` oferece atalho direto `Abrir no Flow →`, e o gateway `:5190` encaminha `/v1/*` diretamente à FastAPI com `-BridgeToken` sem depender do Vite dev server. [Evidência da Fase 19](../evidence/fase_19_capas_reais_e_gateway_direto.md)
+
+## Fase 20 · Operação 1-clique do estúdio, portabilidade de arquivo e regressão E2E
+
+Entrega dos scripts `scripts/start_studio.ps1` e `scripts/stop_studio.ps1` para arranque e encerramento coordenados de toda a pilha ARTIFEX com verificação de posse de processo, derivação dinâmica do rótulo de volume configurado em `project_archive.py` (`archive_volume_label`), cobertura Playwright dedicada para capas reais, popover de câmera, vitrine de estilos, cards media-first e filtros Bento, e consolidação dos manuais. [Evidência da Fase 20](../evidence/fase_20_operacao_e_regressao.md)

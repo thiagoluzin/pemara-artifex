@@ -245,3 +245,22 @@ def test_archive_unavailable_leaves_project_and_active_media(workspace, monkeypa
         client.get(f"/v1/projects/{project}").json()["project"]["storageOperation"]
         is None
     )
+
+
+def test_archive_volume_label_derives_configured_drive(workspace, monkeypatch):
+    from app.persistence.project_archive import archive_volume_label
+
+    assert archive_volume_label(Path("G:/Projetos_Arquivados/ARTIFEX")) == "G:"
+    assert archive_volume_label(Path("D:/Backups/ARTIFEX")) == "D:"
+
+    client, _ = workspace
+    project, _ = _project_with_media(client, "Unidade customizada")
+    monkeypatch.setattr(
+        client.app.state.project_storage.archive, "target", Path("Q:/Inexistente/ARTIFEX")
+    )
+    if not Path("Q:/").is_dir():
+        rejected = _archive(client, project)
+        assert rejected.status_code == 503
+        body = rejected.json()["error"]
+        assert body["code"] == "PROJECT_ARCHIVE_OFFLINE"
+        assert "Q:" in body["message"] and "G:" not in body["message"]
