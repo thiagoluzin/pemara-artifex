@@ -133,7 +133,7 @@ class ProjectPackages:
             IndexError,
         ) as exc:
             raise invalid_package() from exc
-        return {"projectId": project_id, "assetCount": len(assets)}
+        return {"projectId": project_id, "assetCount": len(records["assets"])}
 
     def _check_destinations(self, roots: dict, members: dict) -> None:
         paths = {
@@ -219,6 +219,13 @@ def _assets(records: dict, project_id: str) -> dict:
             "sha256": row["sha256"],
             "bytes": row["size_bytes"],
         }
+    for row in records["film_exports"]:
+        identifier = _identifier(row["id"])
+        if row["status"] == "COMPLETED":
+            receipt = json.loads(row["receipt_json"])
+            result[f"workspace/projects/{project_id}/films/{identifier}.mp4"] = {
+                "sha256": receipt["sha256"], "bytes": receipt["bytes"],
+            }
     return result
 
 
@@ -255,6 +262,9 @@ def _catalog(path: Path) -> tuple[str, str, int, dict]:
         archive_id = _identifier(manifest["archiveId"])
         revision = manifest["revision"]
         records = json.loads(raw)
+    if isinstance(records, dict):
+        for table in ("film_plans", "film_parts", "film_exports"):
+            records.setdefault(table, [])
     if (
         type(revision) is not int
         or revision < 1

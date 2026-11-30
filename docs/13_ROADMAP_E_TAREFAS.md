@@ -101,3 +101,7 @@ Correção da causa raiz de perda de nitidez e macroblocking nos takes do Cinema
 ## Fase 22 · Auto-start Windows e Sonus Foley/SFX com MMAudio local
 
 Integração completa do motor `mmaudio_local` (`sonus_foley_v1`, 44,1 kHz estéreo) para geração de efeitos sonoros por texto (`sfx`) e Foley sincronizado a vídeos do projeto (`video_foley`) no módulo Sonus (`FoleyForm`, `FoleyRegistry`, `sonus_foley_runtime.py` isolado via `ARTIFEX_FOLEY_ROOT`/`ARTIFEX_FOLEY_CLIP`, validação de entrega PCM 16-bit 44,1 kHz estéreo e inventário de licenças MIT/Apache-2.0), atualização de `dev_start.ps1`/`start_studio.ps1`/`install_autostart.ps1` e registro efetivo da tarefa agendada `Pemara ARTIFEX Web` para inicializar todo o estúdio no logon do Windows. [Evidência da Fase 22](../evidence/fase_22_autostart_e_sonus_foley.md)
+
+## Fase 25 · Montagem por sequência e exportação com retomada
+
+O painel **Montagem do filme** guarda uma lista ordenada de revisões das sequências. A exportação final fixa essa lista e reaproveita checkpoints verificados. O domínio exportou um filme técnico de 10 min 24 s com 51 clipes depois de interromper e retomar o mesmo pedido. [Operação](07_CINEMA_E_CONTINUIDADE.md#montagem-por-sequência-e-filme-inteiro) · [Teste no domínio](../evidence/fase_25_filme_com_retomada.md)

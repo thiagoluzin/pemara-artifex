@@ -5,6 +5,7 @@ import { BackgroundRepairStatus } from './BackgroundRepairPanel'
 import { CutSuggestion, type CutMarker } from './CutSuggestion'
 import { TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
+import { FilmPanel } from './FilmPanel'
 import { TimelineConversation } from './TimelineConversation'
 import { endFrame, formatTime } from './timelineTypes'
 import type { CinemaBoardData, Clip, ContentKind, ExportJob, Timeline, TimelineResponse, Track } from './timelineTypes'
@@ -420,7 +421,9 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   const url = `/v1/projects/${project.id}/timeline`
   const [revision, setRevision] = useState<number>()
   const resource = useWorkspaceResource<TimelineResponse>(apiUrl(url, { revision }))
-  const assets = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, limit: 100 }))
+  const [assetPage, setAssetPage] = useState<{ project: string; cursor: string }>()
+  const cursor = assetPage?.project === project.id ? assetPage.cursor : undefined
+  const assets = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, limit: 100, cursor }))
   const action = useWorkspaceAction()
   const [selectedId, setSelected] = useState(initialClipId)
   const [playheadFrame, setPlayheadFrame] = useState(0)
@@ -561,6 +564,10 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
             {assets.data?.items.filter((asset) => kinds.includes(asset.kind)).map((asset) => <option value={asset.id} key={asset.id}>{asset.filename}</option>)}
           </select>
         </label>
+        {cursor && <button type="button" className="workspace-button" onClick={() => { setAssetPage(undefined); setAsset('') }}>Primeiras mídias</button>}
+        {assets.data?.nextCursor && <button type="button" className="workspace-button" onClick={() => {
+          if (assets.data?.nextCursor) { setAssetPage({ project: project.id, cursor: assets.data.nextCursor }); setAsset('') }
+        }}>Próximas mídias</button>}
         <label className="field">Posição (quadro)
           <input type="number" name="start" min="0" step="1" required key={`${chosenTrack?.id}-${timeline.revision}`}
             defaultValue={Math.max(0, ...timeline.clips.filter((clip) => clip.trackId === chosenTrack?.id).map(endFrame))} />
@@ -616,5 +623,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
       <Feedback error={action.error?.message ?? assets.error} onRetry={action.error ? resource.reload : assets.error ? assets.reload : undefined} />
     </section>
     <ExportPanel url={url} revision={timeline.revision} canExport={!project.archivedAt && timeline.clips.some((clip) => timeline.tracks.some((track) => track.id === clip.trackId && track.kind === 'video'))} />
+    <FilmPanel projectId={project.id} revision={timeline.revision} currentRevision={resource.data.currentRevision ?? timeline.revision}
+      archived={!!project.archivedAt} hasPicture={timeline.clips.some(clip => timeline.tracks.some(t => t.kind === 'video' && t.id === clip.trackId))} refresh={refresh} />
   </>
 }

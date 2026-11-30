@@ -232,12 +232,11 @@ class Exports:
                 ).fetchone()[0]
             )
 
-    def _inputs(self, job: sqlite3.Row) -> tuple[dict, dict[str, MediaInput]]:
-        project_id = job["project_id"]
+    def revision_inputs(self, project_id: str, revision: int) -> tuple[dict, dict[str, MediaInput]]:
         with self.database.transaction() as conn:
             require_active(require_project(conn, project_id))
             timeline = require_timeline(conn, project_id)
-            state = read_revision(conn, timeline, job["revision"])
+            state = read_revision(conn, timeline, revision)
             rows = {
                 key: project_asset(conn, project_id, key)
                 for key in dict.fromkeys(clip["assetId"] for clip in state["clips"])
@@ -259,7 +258,7 @@ class Exports:
         temporary = self.database.files.path(f"staging/exports/{export_id}.mp4")
         try:
             temporary.parent.mkdir(parents=True, exist_ok=True)
-            state, assets = self._inputs(job)
+            state, assets = self.revision_inputs(project_id, job["revision"])
             if self._cancel_requested(export_id):
                 raise ExportCanceled
             receipt = render(

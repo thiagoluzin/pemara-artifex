@@ -31,6 +31,9 @@ PROJECT_ROWS = (
     ("timelines", PROJECT),
     ("timeline_revisions", f"timeline_id IN ({TIMELINES})"),
     ("timeline_exports", f"timeline_id IN ({TIMELINES})"),
+    ("film_plans", PROJECT),
+    ("film_parts", PROJECT),
+    ("film_exports", PROJECT),
     ("tracks", f"timeline_id IN ({TIMELINES})"),
     ("clips", f"track_id IN ({TRACKS})"),
     ("sonus_voice_profiles", PROJECT),
@@ -77,6 +80,9 @@ def check_project_idle(conn: sqlite3.Connection, project_id: str) -> None:
             UNION ALL
             SELECT 1 FROM timeline_exports WHERE timeline_id IN ({TIMELINES})
                AND status IN ('QUEUED','RUNNING')
+            UNION ALL
+            SELECT 1 FROM film_exports WHERE {PROJECT}
+               AND status IN ('QUEUED','RUNNING','PAUSING')
             UNION ALL
             SELECT 1 FROM generation_worker WHERE job_id IN ({JOBS})
                AND (julianday(:now) - julianday(heartbeat))*86400 < 10

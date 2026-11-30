@@ -40,6 +40,7 @@ def _command(
     *,
     seek_near_trim: bool = False,
     encoder: str = "libx264",
+    film_part: bool = False,
 ) -> tuple[list[str], bool]:
     ffmpeg = shutil.which("ffmpeg.exe" if platform == "win32" else "ffmpeg")
     if not ffmpeg:
@@ -145,15 +146,18 @@ def _command(
             + f"amix=inputs={len(audio) + 1}:duration=first:normalize=0,"
             "alimiter=limit=0.95:level=false:latency=true[outa]"
         )
+    elif film_part:
+        filters.append(f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=end_sample={sample_count}[outa]")
     args.extend(["-filter_complex", ";".join(filters), "-map", "[outv]"])
-    if audio:
+    if film_part:
+        args.extend(["-map", "[outa]", "-c:a", "pcm_s16le", "-ar", str(SAMPLE_RATE)])
+    elif audio:
         args.extend(
             ["-map", "[outa]", "-c:a", "aac", "-b:a", "192k", "-ar", str(SAMPLE_RATE)]
         )
     args.extend(
         [
-            "-frames:v",
-            str(duration),
+            *([] if film_part else ["-frames:v", str(duration)]),
             "-r",
             str(FPS),
             "-c:v",
@@ -170,7 +174,7 @@ def _command(
             "-map_metadata",
             "-1",
             "-f",
-            "mp4",
+            "mov" if film_part else "mp4",
             "-n",
             str(output),
         ]
@@ -178,7 +182,7 @@ def _command(
     return args, bool(audio)
 
 
-def inspect_output(output: Path, state: dict, has_audio: bool) -> dict:
+def inspect_output(output: Path, state: dict, has_audio: bool, *, film_part: bool = False) -> dict:
     data = probe(output)
     try:
         video = next(
@@ -199,8 +203,9 @@ def inspect_output(output: Path, state: dict, has_audio: bool) -> dict:
             or (
                 audio
                 and (
-                    audio["codec_name"] != "aac"
+                    audio["codec_name"] != ("pcm_s16le" if film_part else "aac")
                     or int(audio["sample_rate"]) != SAMPLE_RATE
+                    or (film_part and Fraction(audio["time_base"]) * int(audio["duration_ts"]) * FPS != state["durationFrames"])
                 )
             )
         ):
@@ -236,6 +241,11 @@ def render(
 ) -> dict:
     encoder = "h264_nvenc" if content_kind in ("live_action", "mixed") else "libx264"
     args, audio = _command(state, assets, output, encoder=encoder)
+    run_encoder(args, canceled, TIMEOUT)
+    return {**inspect_output(output, state, audio), "videoEncoder": encoder}
+
+
+def run_encoder(args: list[str], canceled, timeout: float) -> None:
     with subprocess.Popen(
         args,
         stdin=subprocess.DEVNULL,
@@ -243,7 +253,7 @@ def render(
         stderr=subprocess.DEVNULL,
         creationflags=CREATE_NO_WINDOW,
     ) as process:
-        deadline = monotonic() + TIMEOUT
+        deadline = monotonic() + timeout
         while True:
             try:
                 status = process.wait(timeout=0.4)
@@ -265,4 +275,3 @@ def render(
             "EXPORT_FFMPEG_FAILED",
             "O FFmpeg não conseguiu montar os clipes desta revisão.",
         )
-    return {**inspect_output(output, state, audio), "videoEncoder": encoder}

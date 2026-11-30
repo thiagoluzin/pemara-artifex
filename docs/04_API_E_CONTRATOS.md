@@ -197,3 +197,17 @@ No modo `reference`, `engines[].modes.reference.referenceCounts` informa as quan
 Na sessão autenticada, use `POST /v1/projects/{project_id}/timeline/cut-suggestion` com `requestId`, `expectedRevision`, `leftClipId` e `rightClipId`. A API resolve os arquivos pelos clipes do projeto e confere seus SHA-256. Os vídeos devem estar contíguos na mesma faixa, em ordem A → B. A resposta é `{"status":"no_match"}` ou `status=suggested` com `leftOutFrame` (exclusivo), `rightInFrame` (inclusivo), `direction` e `coveragePercent`. Os quadros são relativos à origem na grade da montagem.
 
 `POST /v1/projects/{project_id}/timeline/cut-preview` recebe os mesmos campos e os dois quadros de corte. Retorna um MP4 temporário com até dois segundos. As duas rotas compartilham os limites de concorrência da análise local. Revisão divergente retorna 409, par ou intervalo inválido retorna 422 e capacidade ocupada retorna 429. Nenhuma das rotas grava uma revisão. A aplicação usa um único `PATCH /timeline` com duas operações `trim`, uma `move` e a mesma revisão esperada.
+
+## Montagem do filme
+
+As rotas abaixo usam o prefixo autenticado `/v1/projects/{project_id}/film`. Cada mutação recebe um `requestId` UUIDv4.
+
+| Método e sufixo | Operação |
+| --- | --- |
+| `GET` na raiz | Revisão atual, sequências em ordem e exportações recentes com estado, tentativa, progresso e recibo |
+| `PATCH` na raiz | Salva nova revisão com `expectedRevision` (zero no início) e lista ordenada `sequences`. Cada entrada contém `id`, `name` e `revision` do editor. Conflitos de revisão retornam 409. |
+| `POST /exports` | Fixa `revision` do filme e `contentKind` e enfileira o render. O identificador da exportação é o do pedido. |
+| `POST /exports/{id}/pause` e `/resume` | Interrompe com checkpoints ou retoma o mesmo pedido. O progresso vem do worker. |
+| `GET /exports/{id}/media` | Serve o MP4 concluído ao projeto dono. `?download=true` solicita download. |
+
+O worker de timeline processa as duas filas sob o mesmo lock. O checkpoint inclui a geometria e as faixas da revisão, os hashes das fontes, o codificador e a versão do método de render. O recibo final identifica sequência, revisão, quadros, quantidade de clipes, hash da parte e reaproveitamento na última tentativa. O ZIP anterior à migração 0011 restaura com a lista de filmes vazia.

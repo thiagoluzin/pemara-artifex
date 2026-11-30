@@ -34,10 +34,12 @@ from app.routes import (
     projects,
     sonus,
     timeline,
+    film,
 )
 from app.timeline.assistant import TimelineAgent
 from app.timeline.board import CinemaBoard
 from app.timeline.exports import Exports
+from app.timeline.film import Films
 from app.timeline.store import Timelines
 from app.workspace.errors import WorkspaceError
 
@@ -102,6 +104,7 @@ def create_app(
     api.state.timelines = Timelines(database)
     api.state.cinema_board = CinemaBoard(database, library)
     api.state.exports = Exports(database, library)
+    api.state.films = Films(api.state.exports)
     api.state.generation = service
     api.state.write_budget = local_access.WriteBudget()
     api.state.mcp_budget = local_access.WriteBudget()
@@ -121,6 +124,7 @@ def create_app(
     api.include_router(projects.router, prefix="/v1")
     api.include_router(project_packages.router, prefix="/v1")
     api.include_router(timeline.router, prefix="/v1")
+    api.include_router(film.router, prefix="/v1")
     api.include_router(assets.router, prefix="/v1")
     api.include_router(generation.router, prefix="/v1")
     api.include_router(sonus.router, prefix="/v1")
