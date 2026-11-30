@@ -30,3 +30,5 @@ O comando `python -m pytest -q services/api/tests` passou com 142 testes e dois 
 Ao reativar o host, um PID antigo reutilizado pelo Windows estava visível sem horário de início acessível. A verificação de posse em `dev_session.ps1` agora ignora esse registro. O estúdio iniciou normalmente pelo lançador configurado.
 
 A jornada no Edge passou com 30 testes na segunda execução. Na primeira, a continuação do Cinema excedeu a espera de 5 s. O primeiro job do GitHub Actions instalou Ruff 0.17.6 e encontrou 128 diferenças de lint frente à execução local. O arquivo de dependências de desenvolvimento agora fixa o Ruff 0.15.13 usado na validação local.
+
+Na execução seguinte, o teste do Sonus tentou iniciar o Vite antes da instalação das dependências da interface. O fluxo do Windows agora executa `npm ci` antes dos testes da API que abrem o navegador.
