@@ -3,4 +3,4 @@ httpx>=0.28
 jsonschema>=4.23,<5
 playwright>=1.54
 pytest>=8
-ruff>=0.12
+ruff==0.15.13

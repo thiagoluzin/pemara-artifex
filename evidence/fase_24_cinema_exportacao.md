@@ -10,6 +10,8 @@ O processo do Cinema já havia reiniciado no momento do reparo. A conferência u
 
 ## Exportação pelo domínio
 
+O novo pedido de Cinema `b76d03fa-e43e-409e-9c67-aebb0ac17b66` foi submetido na mesma sessão autenticada, com perfil H3 Base Production e tipo live action. A fila aguardou a disponibilidade da RTX 5090. A amostragem teve 14 passos e o motor registrou 111,67 s de execução. O worker concluiu o pedido e o domínio exibiu automaticamente **Vídeo gerado** com a mídia `52354d8a-eab5-4586-8db5-f145771ec868`. O recibo registra 124 quadros a 24 fps e SHA-256 `f615c8308022d3014c960e1de23e639f7de3a7a01c3dbb6fded02380186f421c`. A janela após 120 s foi exercitada separadamente no teste de regressão.
+
 Em **Projetos → Continuação e edição → Prévia e exportação da revisão**, a nova exportação live action concluiu com Lanczos e NVENC. A revisão contém os dois takes com a emenda no quadro 110 e a faixa contínua do Sonus. A inspeção comparou o mesmo trecho inicial com FFmpeg `cropdetect=limit=22:round=2` e conferiu a duração e as faixas com FFprobe.
 
 | Medida | Exportação anterior | Exportação corrigida |
@@ -26,3 +28,5 @@ O SHA-256 da faixa AAC copiada de cada MP4 foi `4be5afcc425f1d014a2374e4d62af58d
 O comando `python -m pytest -q services/api/tests` passou com 142 testes e dois pulados. Os testes de enquadramento decodificam a imagem e medem o retângulo de pixels ativos para fontes 16:9, H3, 4:3 e verticais. O validador do blueprint e o Ruff passaram.
 
 Ao reativar o host, um PID antigo reutilizado pelo Windows estava visível sem horário de início acessível. A verificação de posse em `dev_session.ps1` agora ignora esse registro. O estúdio iniciou normalmente pelo lançador configurado.
+
+A jornada no Edge passou com 30 testes na segunda execução. Na primeira, a continuação do Cinema excedeu a espera de 5 s. O primeiro job do GitHub Actions instalou Ruff 0.17.6 e encontrou 128 diferenças de lint frente à execução local. O arquivo de dependências de desenvolvimento agora fixa o Ruff 0.15.13 usado na validação local.
