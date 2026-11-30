@@ -27,7 +27,7 @@ import { useWorkspaceResource } from './workspace/api'
 import { ProjectLinks, ProjectsView } from './workspace/ProjectsView'
 import { ModelsView, ProjectGenerations } from './workspace/GenerationJobs'
 import type { Page, ProjectCard, ProjectDetail } from './workspace/types'
-import { PROJECT_KINDS } from './workspace/types'
+import { PROJECT_KINDS, PROJECT_STORAGE_RESULT } from './workspace/types'
 import './workspace/workspace.css'
 import './workspace/studio-flow.css'
 
@@ -72,6 +72,7 @@ export function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>('cinema')
   const [searchValue, setSearchValue] = useState('')
   const [homeKind, setHomeKind] = useState<'' | 'film' | 'photo' | 'series'>('')
+  const [homeNotice, setHomeNotice] = useState('')
   const [homeChat, setHomeChat] = useState(false)
   const [chatRoute, setChatRoute] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -216,7 +217,16 @@ export function App() {
                   </div>
                   <a href="#projetos">Ver todos os projetos</a>
                 </div>
-                {savedProjects.length ? <ProjectLinks gallery items={savedProjects} /> : <p className="item-meta" role="status">Nenhum projeto encontrado para esta busca.</p>}
+                {homeNotice && <p className="item-meta" role="status">{homeNotice}</p>}
+                {savedProjects.length ? <ProjectLinks
+                  gallery
+                  items={savedProjects}
+                  onFinish={(operation) => {
+                    setHomeNotice(PROJECT_STORAGE_RESULT[operation])
+                    recent.reload()
+                  }}
+                  onRefresh={recent.reload}
+                /> : <p className="item-meta" role="status">Nenhum projeto encontrado para esta busca.</p>}
               </section>
             ) : <RecentProjects projects={filteredProjects} />)}
           </div>

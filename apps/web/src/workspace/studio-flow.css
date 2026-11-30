@@ -2296,6 +2296,79 @@ section[tabindex='-1']:focus-visible {
   transform: translateY(-2px);
 }
 
+.asset-tile {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+  max-width: 100%;
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.asset-tile:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.asset-tile .asset-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+}
+
+.asset-tile .asset-card[aria-pressed='true'] {
+  background: var(--artifex-surface);
+}
+
+.asset-tile-footer {
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  min-width: 0;
+}
+
+.asset-tile-footer .workspace-actions {
+  gap: 6px;
+}
+
+.asset-tile-footer .workspace-button,
+.flow-project-manage-footer .workspace-button {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.flow-project-tile:has(.flow-project-manage-footer) {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-width: 0;
+  max-width: 100%;
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.flow-project-tile:has(.flow-project-manage-footer):hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.flow-project-tile:has(.flow-project-manage-footer) .flow-project-tile-link {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0;
+  transform: none;
+}
+
+.project-delete {
+  background: rgb(152 74 73 / 16%);
+}
+
 .asset-cover {
   aspect-ratio: 16 / 9;
   border-radius: 10px;

@@ -5,15 +5,29 @@ import { CodexDrafts } from './CodexDrafts'
 import { Feedback } from './Shared'
 import { TimelinePanel } from './TimelinePanel'
 import { ProjectFields } from './ProjectsView'
-import type { Page, Project, ProjectCard, ProjectDetail } from './types'
+import { ProjectStorageActions } from './ProjectStorageActions'
+import { PROJECT_STORAGE_RESULT } from './types'
+import type { Page, Project, ProjectCard, ProjectDetail, ProjectStorageOperation } from './types'
 
 export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onChange: () => void }) {
   const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=100')
   const action = useWorkspaceAction()
   const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState('')
   const items = projects.data?.items ?? []
   const activeId = projectId ?? items[0]?.project.id
   const detail = useWorkspaceResource<ProjectDetail>(activeId ? `/v1/projects/${activeId}` : null)
+
+  function storageChanged(operation: ProjectStorageOperation) {
+    onChange()
+    if (operation === 'delete') {
+      window.location.hash = '#projetos'
+    } else {
+      setNotice(PROJECT_STORAGE_RESULT[operation])
+      projects.reload()
+      detail.reload()
+    }
+  }
 
   async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -76,9 +90,18 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
             >
               {creating ? 'Fechar' : 'Novo projeto Flow'}
             </button>
+            {detail.data && (
+              <ProjectStorageActions
+                compact
+                project={detail.data.project}
+                onFinish={storageChanged}
+                onRefresh={detail.reload}
+              />
+            )}
           </div>
         </div>
       </header>
+      {notice && <p className="item-meta" role="status">{notice}</p>}
 
       <Feedback
         loading={projects.loading}

@@ -69,6 +69,7 @@ export interface ChangeReceipt { entityId: string; projectRevision: number }
 
 export interface Asset {
   createdAt: string
+  archivedAt?: string | null
   id: string
   projectId: string | null
   filename: string

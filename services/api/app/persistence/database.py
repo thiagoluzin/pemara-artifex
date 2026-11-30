@@ -22,6 +22,7 @@ MIGRATIONS = (
     Path(__file__).with_name("migrations") / "0007_project_storage.sql",
     Path(__file__).with_name("migrations") / "0008_codex_turn_receipts.sql",
     Path(__file__).with_name("migrations") / "0009_scene_camera_plan.sql",
+    Path(__file__).with_name("migrations") / "0010_asset_archive.sql",
 )
 
 

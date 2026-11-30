@@ -499,3 +499,68 @@ def test_scene_card_opens_cinema_with_saved_wardrobe_and_ordered_references():
         prompt = page.get_by_label("O que você quer pedir ao Codex?").input_value()
         assert all(value in prompt for value in ("A chegada", "Iara", "Cabelo ruivo", "Casaco de lã"))
         browser.close()
+
+
+def test_home_project_actions_and_library_archive_delete():
+    origin = f"http://127.0.0.1:{WEB_PORT}"
+    headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", args=["--disable-gpu"])
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        name = "Projeto Biblioteca " + uuid4().hex[:8]
+        created = page.request.post(
+            f"{origin}/v1/projects",
+            headers=headers,
+            data={"requestId": str(uuid4()), "name": name, "kind": "film"},
+        )
+        assert created.status == 201, created.text()
+        project_id = created.json()["id"]
+
+        filename = "atlas-boreal.webp"
+        media = (ROOT / "apps" / "web" / "src" / "assets" / "demo" / filename).read_bytes()
+        uploaded = page.request.post(
+            f"{origin}/v1/assets",
+            params={"projectId": project_id, "requestId": str(uuid4()), "filename": filename},
+            headers=headers | {"Content-Type": "image/webp"},
+            data=media,
+        )
+        assert uploaded.status == 201, uploaded.text()
+        asset_id = uploaded.json()["id"]
+
+        # Em #inicio ("Projetos recentes"), os botões Arquivar no G: e Apagar devem aparecer no card.
+        page.goto(f"{origin}/#inicio")
+        home_tile = page.locator(".flow-project-tile").filter(has_text=name)
+        expect(home_tile.get_by_role("button", name="Arquivar no G:")).to_be_visible()
+        expect(home_tile.get_by_role("button", name="Apagar", exact=True)).to_be_visible()
+        _no_overflow(page)
+        page.set_viewport_size({"width": 390, "height": 844})
+        _no_overflow(page)
+
+        # Em #biblioteca/<project_id>, arquivar, restaurar e apagar a mídia.
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.goto(f"{origin}/#biblioteca/{project_id}")
+        tile = page.locator(".asset-tile").filter(has_text=filename)
+        expect(tile.get_by_role("button", name="Arquivar", exact=True)).to_be_visible()
+        expect(tile.get_by_role("button", name="Apagar", exact=True)).to_be_visible()
+        _no_overflow(page)
+
+        tile.get_by_role("button", name="Arquivar", exact=True).click()
+        expect(tile).to_have_count(0)
+
+        page.get_by_role("button", name="Arquivados", exact=True).click()
+        expect(tile).to_have_count(1)
+        tile.get_by_role("button", name="Restaurar", exact=True).click()
+        expect(tile).to_have_count(0)
+
+        page.get_by_role("button", name="Ativos", exact=True).click()
+        expect(tile).to_have_count(1)
+        page.set_viewport_size({"width": 390, "height": 844})
+        _no_overflow(page)
+        tile.get_by_role("button", name="Apagar", exact=True).click()
+        dialog = page.get_by_role("dialog", name="Apagar mídia definitivamente")
+        expect(dialog).to_be_visible()
+        dialog.get_by_role("button", name="Apagar definitivamente").click()
+        expect(dialog).to_have_count(0)
+        expect(tile).to_have_count(0)
+        assert page.request.get(f"{origin}/v1/assets/{asset_id}").status == 404
+        browser.close()

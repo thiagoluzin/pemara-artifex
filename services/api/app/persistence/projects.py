@@ -121,6 +121,8 @@ class Projects:
                    WHERE s.project_id=p.id AND s.archived_at IS NULL AND e.archived_at IS NULL) AS scene_count,
                    (SELECT a.id FROM assets AS a
                     WHERE a.project_id=p.id AND a.kind IN ('video', 'image')
+                      AND a.archived_at IS NULL
+                      AND COALESCE(json_extract(a.origin_json,'$.type'), '') != 'imago_mask'
                     ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS cover_asset_id
                    FROM projects AS p"""
                 + where

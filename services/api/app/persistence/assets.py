@@ -8,12 +8,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from time import time
+from typing import Literal
 from uuid import UUID, uuid4
 
+from app.workspace.contracts import AssetDeletion, AssetPatch
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import MEDIA_BY_MIME, MediaType, inspect_media
 
 from .database import Database, utc_now
+from .project_archive import _remove
 from .workspace_queries import (
     decode_cursor,
     encode_cursor,
@@ -211,7 +214,12 @@ class Assets:
         return project
 
     def list(
-        self, project_id: str | None, kind: str | None, cursor: str | None, limit: int
+        self,
+        project_id: str | None,
+        kind: str | None,
+        cursor: str | None,
+        limit: int,
+        status: Literal["active", "archived", "all"] = "active",
     ) -> dict:
         conditions = ["COALESCE(json_extract(origin_json,'$.type'), '') != 'imago_mask'"]
         params = []
@@ -220,6 +228,10 @@ class Assets:
             params.append(project_id)
         else:
             conditions.append("NOT EXISTS (SELECT 1 FROM projects p WHERE p.id=assets.project_id AND (p.archive_id IS NOT NULL OR p.storage_phase IS NOT NULL))")
+        if status == "active":
+            conditions.append("archived_at IS NULL")
+        elif status == "archived":
+            conditions.append("archived_at IS NOT NULL")
         if kind:
             conditions.append("kind=?")
             params.append(kind)
@@ -247,6 +259,199 @@ class Assets:
     def get(self, asset_id: str) -> dict:
         with self.database.transaction() as conn:
             return asset_view(require_asset(conn, asset_id))
+
+    def patch(self, asset_id: str, payload: AssetPatch) -> dict:
+        request_id = str(payload.requestId)
+        digest = fingerprint("asset.patch", asset_id, {"archived": payload.archived})
+        with self.database.transaction(write=True) as conn:
+            if saved := replay(conn, request_id, digest):
+                return saved
+            row = require_asset(conn, asset_id)
+            origin = json.loads(row["origin_json"])
+            if origin.get("type") == "imago_mask":
+                raise WorkspaceError(
+                    404, "ASSET_NOT_FOUND", "Arquivo não encontrado na biblioteca."
+                )
+            project = (
+                require_project(conn, row["project_id"])
+                if row["project_id"]
+                else None
+            )
+            if project is not None:
+                require_active(project)
+            now = utc_now()
+            next_archived = (row["archived_at"] or now) if payload.archived else None
+            conn.execute(
+                "UPDATE assets SET archived_at=? WHERE id=?",
+                (next_archived, asset_id),
+            )
+            result = asset_view(require_asset(conn, asset_id))
+            if project is not None:
+                revise_project(
+                    conn,
+                    project,
+                    "asset.archived" if payload.archived else "asset.restored",
+                    asset_id,
+                    {
+                        "before": {
+                            "archivedAt": row["archived_at"],
+                            "filename": origin.get("filename"),
+                        },
+                        "after": {
+                            "archivedAt": next_archived,
+                            "filename": origin.get("filename"),
+                        },
+                    },
+                    now,
+                )
+            return save_receipt(conn, request_id, digest, result, now)
+
+    def delete(self, asset_id: str, payload: AssetDeletion) -> dict:
+        request_id = str(payload.requestId)
+        digest = fingerprint("asset.delete", asset_id, {})
+        targets: list[sqlite3.Row] = []
+        with self.database.transaction(write=True) as conn:
+            if saved := replay(conn, request_id, digest):
+                return saved
+            row = require_asset(conn, asset_id)
+            origin = json.loads(row["origin_json"])
+            if origin.get("type") == "imago_mask":
+                raise WorkspaceError(
+                    404, "ASSET_NOT_FOUND", "Arquivo não encontrado na biblioteca."
+                )
+            project = (
+                require_project(conn, row["project_id"])
+                if row["project_id"]
+                else None
+            )
+            if project is not None:
+                require_active(project)
+            masks = (
+                conn.execute(
+                    """SELECT * FROM assets
+                       WHERE project_id=? AND json_extract(origin_json,'$.type')='imago_mask'
+                         AND json_extract(origin_json,'$.sourceAssetId')=?""",
+                    (row["project_id"], asset_id),
+                ).fetchall()
+                if row["project_id"]
+                else []
+            )
+            targets = [row, *masks]
+            target_ids = [item["id"] for item in targets]
+            self._check_asset_references(conn, row["project_id"], target_ids)
+            placeholders = ",".join("?" for _ in target_ids)
+            try:
+                conn.execute("PRAGMA secure_delete=ON")
+                conn.execute(
+                    f"DELETE FROM assets WHERE id IN ({placeholders})", target_ids
+                )
+            except sqlite3.IntegrityError as exc:
+                raise WorkspaceError(
+                    409,
+                    "ASSET_IN_USE",
+                    "Esta mídia ainda está vinculada a outro recurso do projeto.",
+                ) from exc
+            now = utc_now()
+            view = asset_view(row)
+            if project is not None:
+                revise_project(
+                    conn,
+                    project,
+                    "asset.deleted",
+                    asset_id,
+                    {"before": view},
+                    now,
+                )
+            receipt = {
+                "assetId": asset_id,
+                "projectId": row["project_id"],
+                "deleted": True,
+            }
+            save_receipt(conn, request_id, digest, receipt, now)
+
+        for target in targets:
+            if target["project_id"]:
+                _remove(self.files, _asset_bundle(target))
+        return receipt
+
+    @staticmethod
+    def _check_asset_references(
+        conn: sqlite3.Connection, project_id: str | None, target_ids: list[str]
+    ) -> None:
+        placeholders = ",".join("?" for _ in target_ids)
+        if conn.execute(
+            f"SELECT 1 FROM clips WHERE asset_id IN ({placeholders}) LIMIT 1",
+            target_ids,
+        ).fetchone():
+            raise WorkspaceError(
+                409,
+                "ASSET_IN_USE",
+                "Esta mídia está em uso na timeline. Remova o clipe da montagem antes de apagar.",
+            )
+        if conn.execute(
+            f"SELECT 1 FROM sonus_voice_profiles WHERE source_asset_id IN ({placeholders}) LIMIT 1",
+            target_ids,
+        ).fetchone():
+            raise WorkspaceError(
+                409,
+                "ASSET_IN_USE",
+                "Esta mídia é referência de uma voz cadastrada no Sonus. Revogue o perfil antes de apagar.",
+            )
+        if conn.execute(
+            f"SELECT 1 FROM voice_consents WHERE asset_id IN ({placeholders}) LIMIT 1",
+            target_ids,
+        ).fetchone():
+            raise WorkspaceError(
+                409,
+                "ASSET_IN_USE",
+                "Esta mídia está vinculada a um registro de consentimento de voz.",
+            )
+        if conn.execute(
+            f"SELECT 1 FROM take_versions WHERE asset_id IN ({placeholders}) LIMIT 1",
+            target_ids,
+        ).fetchone():
+            raise WorkspaceError(
+                409,
+                "ASSET_IN_USE",
+                "Esta mídia está vinculada a uma versão de take em uma cena.",
+            )
+        target_set = set(target_ids)
+        if project_id:
+            if conn.execute(
+                f"""SELECT 1 FROM timeline_revisions r
+                    JOIN timelines t ON t.id=r.timeline_id, json_each(r.snapshot_json, '$.clips') c
+                    WHERE t.project_id=? AND json_extract(c.value, '$.assetId') IN ({placeholders})
+                    LIMIT 1""",
+                (project_id, *target_ids),
+            ).fetchone():
+                raise WorkspaceError(
+                    409, "ASSET_IN_USE", "Uma revisão salva da montagem ainda usa esta mídia. Você pode arquivá-la."
+                )
+            for char in conn.execute(
+                "SELECT references_json,contract_json FROM characters WHERE project_id=?",
+                (project_id,),
+            ):
+                refs = json.loads(char["references_json"] or "[]")
+                for look in json.loads(char["contract_json"] or "{}").get("sceneLooks", {}).values():
+                    refs.extend(look.get("referenceAssetIds", []))
+                if any(ref in target_set for ref in refs):
+                    raise WorkspaceError(
+                        409,
+                        "ASSET_IN_USE",
+                        "Esta mídia é referência de um personagem cadastrado no projeto.",
+                    )
+            for job in conn.execute(
+                """SELECT request_json FROM jobs
+                   WHERE project_id=? AND status NOT IN ('COMPLETED','FAILED','CANCELED','INTERRUPTED')""",
+                (project_id,),
+            ):
+                req_text = job["request_json"] or ""
+                if any(tid in req_text for tid in target_ids):
+                    raise WorkspaceError(
+                        409,
+                        "ASSET_IN_USE",
+                        "Esta mídia está em uso por uma geração em andamento.",
+                    )
 
     def preview(self, asset_id: str, *, thumbnail: bool = False) -> tuple[Path, str]:
         with self.database.transaction() as conn:
@@ -360,6 +565,7 @@ def asset_view(row: sqlite3.Row) -> dict:
         "sizeBytes": row["size_bytes"],
         "mime": row["mime"],
         "createdAt": row["created_at"],
+        "archivedAt": row["archived_at"] if "archived_at" in row.keys() else None,
         "width": meta.get("width"),
         "height": meta.get("height"),
         "durationSeconds": meta.get("durationSeconds"),

@@ -224,6 +224,21 @@ class Asset(BaseModel):
     previewUrl: str | None
     thumbnailUrl: str | None
     createdAt: str
+    archivedAt: str | None = None
+
+
+class AssetPatch(Mutation):
+    archived: Annotated[bool, Field(strict=True)]
+
+
+class AssetDeletion(Mutation):
+    pass
+
+
+class AssetDeletionReceipt(BaseModel):
+    assetId: UUID4
+    projectId: UUID4 | None
+    deleted: Literal[True]
 
 
 class AssetPage(BaseModel):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anyio
 from fastapi import APIRouter, Query, Request
@@ -15,7 +15,14 @@ from app.persistence.asset_derivations import copy_from_gallery, extract_frame
 
 from app.persistence.assets import MAX_UPLOAD_BYTES
 from app.routes.local_access import WorkspaceJSONRoute, WorkspaceRoute
-from app.workspace.contracts import Asset, AssetKind, AssetPage
+from app.workspace.contracts import (
+    Asset,
+    AssetDeletion,
+    AssetDeletionReceipt,
+    AssetKind,
+    AssetPage,
+    AssetPatch,
+)
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import upload_type
 
@@ -31,6 +38,7 @@ def list_assets(
     request: Request,
     projectId: UUID4 | None = None,
     kind: AssetKind | None = None,
+    status: Literal["active", "archived", "all"] = "active",
     cursor: Annotated[str | None, Query(max_length=140)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> AssetPage:
@@ -39,7 +47,7 @@ def list_assets(
         from app.persistence.projects import ensure_quick_collection
         ensure_quick_collection(request.app.state.generation.database)
     return request.app.state.assets.list(
-        str(projectId) if projectId else None, kind, cursor, limit
+        str(projectId) if projectId else None, kind, cursor, limit, status=status
     )
 
 
@@ -142,6 +150,28 @@ class FrameRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     requestId: UUID4
     frame: int = Field(ge=0, le=10_000_000, strict=True)
+
+
+@derived.patch("/{asset_id}")
+def patch_asset(request: Request, asset_id: UUID4, body: AssetPatch) -> Asset:
+    return request.app.state.assets.patch(str(asset_id), body)
+
+
+@derived.post("/{asset_id}/delete")
+async def delete_asset(
+    request: Request, asset_id: UUID4, body: AssetDeletion
+) -> AssetDeletionReceipt:
+    slot: asyncio.Semaphore = request.app.state.backup_slot
+    if slot.locked():
+        raise WorkspaceError(
+            429,
+            "PROJECT_STORAGE_BUSY",
+            "Aguarde a cópia ou a operação de armazenamento em andamento.",
+        )
+    async with slot:
+        return await run_in_threadpool(
+            request.app.state.assets.delete, str(asset_id), body
+        )
 
 
 @derived.post("/{asset_id}/copy-to-project", status_code=201)

@@ -18,7 +18,9 @@ const EVENTS: Record<string, string> = {
   'project.created': 'Projeto criado', 'project.updated': 'Projeto alterado',
   'episode.created': 'Episódio criado', 'episode.updated': 'Episódio alterado',
   'scene.created': 'Cena criada', 'scene.updated': 'Cena alterada',
-  'take.created': 'Take criado', 'take.updated': 'Take alterado', 'asset.registered': 'Mídia importada',
+  'take.created': 'Take criado', 'take.updated': 'Take alterado',
+  'asset.registered': 'Mídia importada', 'asset.archived': 'Mídia arquivada',
+  'asset.restored': 'Mídia restaurada', 'asset.deleted': 'Mídia apagada',
 }
 
 function changeDescription(entry: HistoryEntry) {

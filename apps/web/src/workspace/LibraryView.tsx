@@ -4,6 +4,8 @@ import { IconAudio, IconImage, IconLayers } from '../components/icons'
 import { MediaLightbox } from '../components/MediaLightbox'
 import type { LightboxItem } from '../components/MediaLightbox'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
+import { AssetStorageActions } from './AssetStorageActions'
+import type { AssetStorageOperation } from './AssetStorageActions'
 import { Feedback, PageControls } from './Shared'
 import { ASSET_KINDS } from './types'
 import type { Asset, Page, ProjectCard, ProjectDetail } from './types'
@@ -11,13 +13,20 @@ import type { Asset, Page, ProjectCard, ProjectDetail } from './types'
 const ACCEPTED = '.png,.jpeg,.jpg,.webp,.mp4,.wav,.mp3'
 const MAX_BYTES = 256 * 1024 * 1024
 const BYTE_FORMAT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+const ASSET_STORAGE_RESULT: Record<AssetStorageOperation, string> = {
+  archive: 'Mídia arquivada.',
+  restore: 'Mídia restaurada.',
+  delete: 'Mídia apagada definitivamente.',
+}
 
 function sizeLabel(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   return bytes < 1024 ** 2 ? `${BYTE_FORMAT.format(bytes / 1024)} KiB` : `${BYTE_FORMAT.format(bytes / 1024 ** 2)} MiB`
 }
 
-function AssetPreview({ asset }: { asset: Asset }) {
+function AssetPreview({ asset, disabled, onFinish, onRefresh }: {
+  asset: Asset; disabled?: boolean; onFinish: (operation: AssetStorageOperation, assetId: string) => void; onRefresh: () => void
+}) {
   const [unavailable, setUnavailable] = useState(false)
   const [inspect, setInspect] = useState<LightboxItem | null>(null)
   const failed = () => setUnavailable(true)
@@ -31,8 +40,8 @@ function AssetPreview({ asset }: { asset: Asset }) {
     durationSeconds: asset.durationSeconds ?? undefined,
     sha256: asset.sha256,
     downloadName: asset.filename,
-    animateHref: asset.kind === 'image' ? `#cinema/${asset.projectId}/${asset.id}` : undefined,
-    referenceHref: asset.kind === 'image' ? `#imago/${asset.projectId}/${asset.id}` : undefined,
+    animateHref: asset.kind === 'image' && !asset.archivedAt ? `#cinema/${asset.projectId}/${asset.id}` : undefined,
+    referenceHref: asset.kind === 'image' && !asset.archivedAt ? `#imago/${asset.projectId}/${asset.id}` : undefined,
   } : null
   return (
     <section className="workspace-panel asset-preview" aria-label="Arquivo selecionado">
@@ -42,15 +51,17 @@ function AssetPreview({ asset }: { asset: Asset }) {
         poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'audio' && <audio aria-label={asset.filename} src={asset.previewUrl} controls preload="metadata" onError={failed} />}
       {(unavailable || !asset.previewUrl) && <p className="workspace-empty">Prévia indisponível para este arquivo.</p>}
-      {(asset.kind === 'image' || lightboxItem) && <div className="workspace-actions">
+      <div className="workspace-actions">
         {lightboxItem && <button type="button" className="workspace-button" onClick={() => setInspect(lightboxItem)}>Ampliar</button>}
-        {asset.kind === 'image' && <>
+        {!unavailable && asset.previewUrl && <a className="workspace-button" href={asset.previewUrl} download={asset.filename}>Baixar</a>}
+        {asset.kind === 'image' && !asset.archivedAt && <>
           <a className="workspace-button" href={`#cinema/${asset.projectId}/${asset.id}`}>Animar no Cinema</a>
           <a className="workspace-button" href={`#imago/${asset.projectId}/${asset.id}`}>Usar como referência</a>
         </>}
-      </div>}
+        <AssetStorageActions asset={asset} disabled={disabled} onFinish={onFinish} onRefresh={onRefresh} />
+      </div>
       <dl className="asset-metadata">
-        <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}</dd>
+        <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}{asset.archivedAt ? ' · Arquivada' : ''}</dd>
         <dt>Tamanho</dt><dd>{sizeLabel(asset.sizeBytes)}</dd>
         {asset.width !== null && asset.height !== null && <><dt>Dimensões</dt><dd>{asset.width} × {asset.height}</dd></>}
         {asset.durationSeconds !== null && <><dt>Duração</dt><dd>{BYTE_FORMAT.format(asset.durationSeconds)} s</dd></>}
@@ -65,23 +76,40 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
   projectId?: string; initialKind?: 'audio' | 'video' | 'image'; initialAssetId?: string; onChange: () => void
 }) {
   const [kind, setKind] = useState(initialKind ?? '')
+  const [archived, setArchived] = useState(false)
   const [cursor, setCursor] = useState<string>()
   const [selection, setSelection] = useState(initialAssetId)
   const [showImport, setShowImport] = useState(false)
   const [file, setFile] = useState<File>()
   const [receipt, setReceipt] = useState<Asset>()
+  const [notice, setNotice] = useState('')
   const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?status=all&limit=100')
   const projectChoices = projects.data?.items.map(({ project }) => project) ?? []
   const listedProject = projectChoices.find((project) => project.id === projectId)
   const opened = useWorkspaceResource<ProjectDetail>(projectId && !projects.loading && !listedProject ? `/v1/projects/${projectId}` : null)
-  const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId, kind, cursor }))
+  const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId, kind, cursor, status: archived ? 'archived' : 'active' }))
   const linked = useWorkspaceResource<Asset>(projectId && initialAssetId && initialAssetId === selection ? `/v1/assets/${initialAssetId}` : null)
   const action = useWorkspaceAction()
   const asset = resource.data?.items.find((item) => item.id === selection)
-    ?? (receipt && receipt.id === selection && (!kind || kind === receipt.kind) ? receipt : undefined)
-    ?? (linked.data && linked.data.projectId === projectId && linked.data.kind === kind ? linked.data : undefined)
+    ?? (!archived && receipt && receipt.id === selection && (!kind || kind === receipt.kind) ? receipt : undefined)
+    ?? (linked.data && linked.data.projectId === projectId && (!kind || linked.data.kind === kind) && (!!linked.data.archivedAt === archived) ? linked.data : undefined)
   const currentProject = listedProject ?? opened.data?.project
   const missingFromList = currentProject && !listedProject
+
+  function isProjectArchived(ownerId: string | null) {
+    if (!ownerId) return false
+    const owner = projectChoices.find((project) => project.id === ownerId)
+      ?? (opened.data?.project.id === ownerId ? opened.data.project : undefined)
+    return !!owner?.archivedAt
+  }
+
+  function handleAssetMutation(operation: AssetStorageOperation, assetId: string) {
+    setNotice(ASSET_STORAGE_RESULT[operation])
+    if (selection === assetId) setSelection(undefined)
+    if (receipt?.id === assetId) setReceipt(undefined)
+    resource.reload()
+    onChange()
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -153,14 +181,19 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
           {receipt && <p className="item-meta" role="status">Arquivo registrado.</p>}
         </form>
       )}
+      <div className="workspace-tabs" role="group" aria-label="Estado das mídias">
+        <button type="button" className="workspace-tab" aria-pressed={!archived} onClick={() => { setArchived(false); setCursor(undefined); setSelection(undefined) }}>Ativos</button>
+        <button type="button" className="workspace-tab" aria-pressed={archived} onClick={() => { setArchived(true); setCursor(undefined); setSelection(undefined) }}>Arquivados</button>
+      </div>
+      {notice && <p className="item-meta" role="status">{notice}</p>}
       <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
       <Feedback loading={linked.loading} error={linked.error} onRetry={linked.reload} />
       {resource.data && (resource.data.items.length === 0 && !asset ? (
-        <p className="workspace-empty">{projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
+        <p className="workspace-empty">{archived ? 'Nenhuma mídia arquivada.' : projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
       ) : (
         <div className="library-grid">
           <ul className="asset-grid" aria-label="Arquivos da biblioteca">
-            {resource.data.items.map((item) => <li key={item.id}>
+            {resource.data.items.map((item) => <li key={item.id} className="asset-tile">
               <button type="button" className="asset-card" aria-pressed={selection === item.id} onClick={() => setSelection(item.id)}>
                 <span className="asset-cover">
                   {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" width={384} height={216} />
@@ -168,9 +201,12 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
                 </span>
                 <strong>{item.filename}</strong><span className="item-meta">{ASSET_KINDS[item.kind]} · {sizeLabel(item.sizeBytes)}</span>
               </button>
+              <div className="asset-tile-footer">
+                <AssetStorageActions compact asset={item} disabled={isProjectArchived(item.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />
+              </div>
             </li>)}
           </ul>
-          {asset && <AssetPreview key={asset.id} asset={asset} />}
+          {asset && <AssetPreview key={asset.id} asset={asset} disabled={isProjectArchived(asset.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />}
         </div>
       ))}
       <PageControls back={cursor ? () => { setCursor(undefined); setSelection(undefined) } : undefined}

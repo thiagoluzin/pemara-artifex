@@ -110,7 +110,16 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
                   <span>{PROJECT_KINDS[project.kind]} · {sceneCount} {sceneCount === 1 ? 'cena' : 'cenas'} · {project.archivedOnDisk ? 'No G:' : project.archivedAt ? 'Arquivado' : SHORT_DATE.format(new Date(project.updatedAt))}</span>
                 </div>
               </a>
-              <a className="flow-tile-open" href={`#flow/${project.id}`}>Flow →</a>
+              {onFinish && onRefresh ? (
+                <div className="flow-project-manage-footer">
+                  {!project.archivedAt && !project.archivedOnDisk && (
+                    <a className="workspace-button flow-project-flow-btn" href={`#flow/${project.id}`}>Flow →</a>
+                  )}
+                  <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+                </div>
+              ) : (
+                <a className="flow-tile-open" href={`#flow/${project.id}`}>Flow →</a>
+              )}
             </li>
           ))}
         </ul>

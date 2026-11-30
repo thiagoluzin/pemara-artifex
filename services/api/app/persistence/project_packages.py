@@ -273,6 +273,12 @@ def _catalog(path: Path) -> tuple[str, str, int, dict]:
             if not isinstance(plan, str):
                 raise invalid_package()
             CameraPlan.model_validate_json(plan)
+    for asset in records["assets"]:
+        if not isinstance(asset, dict):
+            raise invalid_package()
+        archived_at = asset.setdefault("archived_at", None)
+        if archived_at is not None and not isinstance(archived_at, str):
+            raise invalid_package()
     return project_id, archive_id, revision, records
 
 
