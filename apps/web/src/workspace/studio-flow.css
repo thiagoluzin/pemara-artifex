@@ -2313,3 +2313,67 @@ section[tabindex='-1']:focus-visible {
   display: grid;
   gap: 10px;
 }
+
+/* Fase 19 — Capas Reais de Projetos (coverUrl) & Cards Media-First */
+.flow-tile-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 240ms ease;
+}
+
+.flow-project-tile-link:hover .flow-tile-cover {
+  transform: scale(1.03);
+}
+
+.cinema-results-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+
+.imago-results,
+.cinema-results {
+  padding-bottom: 24px;
+}
+
+.generation-job--done {
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  background: #111216;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+}
+
+.hf-job-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.hf-job-card-head h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.hf-job-status-pill {
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #181a22;
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: var(--artifex-white);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hf-job-engine-tag {
+  font-size: 11.5px;
+  color: var(--artifex-muted);
+}

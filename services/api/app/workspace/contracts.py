@@ -183,6 +183,7 @@ class ProjectDetail(BaseModel):
 class ProjectCard(BaseModel):
     project: Project
     sceneCount: int
+    coverUrl: str | None = None
 
 
 class ProjectPage(BaseModel):

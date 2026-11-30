@@ -618,3 +618,21 @@ def test_path_sandbox_and_recovery_of_an_uncommitted_import(workspace, tmp_path)
             len(recovered) == 1
             and recovered[0].read_bytes() == b"bytes de teste de transacao interrompida"
         )
+
+
+def test_project_list_exposes_latest_visual_cover_url(workspace):
+    client, _ = workspace
+    project = create_project(client, name="Capa do Projeto")
+    empty_card = client.get("/v1/projects").json()["items"][0]
+    assert empty_card["project"]["id"] == project["id"]
+    assert empty_card["coverUrl"] is None
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 36), (255, 106, 0)).save(buf, format="PNG")
+    uploaded = upload(client, project["id"], "capa.png", buf.getvalue(), "image/png")
+    assert uploaded.status_code == 201, uploaded.text
+    asset = uploaded.json()
+
+    card = client.get("/v1/projects").json()["items"][0]
+    assert card["coverUrl"] == f"/v1/assets/{asset['id']}/thumbnail"
+    assert client.get(card["coverUrl"]).status_code == 200

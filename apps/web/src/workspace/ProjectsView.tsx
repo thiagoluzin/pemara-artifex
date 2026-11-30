@@ -74,6 +74,18 @@ function ProjectTileArt({ kind }: { kind: Project['kind'] }) {
   )
 }
 
+function ProjectTileCover({ kind, coverUrl }: { kind: Project['kind']; coverUrl?: string | null }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <>
+      <ProjectTileArt kind={kind} />
+      {coverUrl && !failed && (
+        <img className="flow-tile-cover" src={coverUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+      )}
+    </>
+  )
+}
+
 export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   items: ProjectCard[]; gallery?: boolean; onFinish?: (operation: ProjectStorageOperation) => void; onRefresh?: () => void
 }) {
@@ -86,10 +98,10 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
           <span>Criar timeline 24 fps e cápsula Cinema</span>
         </a>
         <ul className="flow-gallery-list">
-          {items.map(({ project, sceneCount }) => (
+          {items.map(({ project, sceneCount, coverUrl }) => (
             <li key={project.id} className="flow-project-tile">
               <a className="flow-project-tile-link" href={`#projetos/${project.id}`}>
-                <ProjectTileArt kind={project.kind} />
+                <ProjectTileCover kind={project.kind} coverUrl={coverUrl} />
                 <div className="flow-tile-stage" aria-hidden="true">
                   <span className="flow-tile-badge">{project.aspectRatio}</span>
                 </div>
@@ -108,10 +120,10 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   if (onFinish && onRefresh) {
     return (
       <ul className="flow-projects-manage-grid">
-        {items.map(({ project, sceneCount }) => (
+        {items.map(({ project, sceneCount, coverUrl }) => (
           <li key={project.id} className="flow-project-manage-card">
             <a className="flow-project-tile-link" href={`#projetos/${project.id}`}>
-              <ProjectTileArt kind={project.kind} />
+              <ProjectTileCover kind={project.kind} coverUrl={coverUrl} />
               <div className="flow-tile-stage">
                 <span className="flow-tile-badge">{project.aspectRatio}</span>
                 <span className="flow-tile-status">

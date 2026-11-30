@@ -5,6 +5,7 @@ param(
     [ValidateRange(1024, 65535)][int]$ComfyVideoPort = 8197,
     [switch]$EnableCodex,
     [switch]$EnableCinema,
+    [string]$BridgeToken,
     [string]$DataRoot,
     [string]$ComfyRoot,
     [string]$Drama3Source,
@@ -96,14 +97,18 @@ try {
     $env:ARTIFEX_API_PORT = "$ApiPort"
     $env:ARTIFEX_WEB_PORT = "$WebPort"
     $env:ARTIFEX_COMFYUI_VIDEO_PORT = "$ComfyVideoPort"
-    $tokenBytes = New-Object byte[] 32
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try {
-        $rng.GetBytes($tokenBytes)
-    } finally {
-        $rng.Dispose()
+    if ($BridgeToken) {
+        $env:ARTIFEX_BRIDGE_TOKEN = $BridgeToken
+    } else {
+        $tokenBytes = New-Object byte[] 32
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try {
+            $rng.GetBytes($tokenBytes)
+        } finally {
+            $rng.Dispose()
+        }
+        $env:ARTIFEX_BRIDGE_TOKEN = ([BitConverter]::ToString($tokenBytes) -replace '-', '')
     }
-    $env:ARTIFEX_BRIDGE_TOKEN = ([BitConverter]::ToString($tokenBytes) -replace '-', '')
     if ($DataRoot) { $env:ARTIFEX_DATA_ROOT = [IO.Path]::GetFullPath($DataRoot) }
     foreach ($item in $sonusPaths.GetEnumerator()) {
         if ($item.Value) {

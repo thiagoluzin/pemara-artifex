@@ -144,140 +144,165 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
       : (audio ? AUDIO_STATUS[current.status] : undefined) ?? STATUS_MESSAGES[current.status] ?? current.status
   const canCancel = !TERMINAL_JOBS.has(current.status) && (automatic || audio || current.status !== 'VERIFYING') && !current.cancellationRequested && !changed?.cancellationRequested
   const inspect = onInspect ?? setLocalInspect
+  const completedMedia = current.status === 'COMPLETED' && !!thumbnail
+  const engineLabel = audio ? AUDIO_ENGINES[current.engineId] : VISUAL_ENGINES[current.engineId] ?? current.engineId
 
   async function cancel() {
     const receipt = await action.run(`cancel ${job.jobId}`, () => apiRequest<GenerationJob>(`/v1/generations/${job.jobId}/cancel`, { method: 'POST' }))
     if (receipt) setChanged(receipt)
   }
 
-  return (
-    <article className="generation-job" aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : audio ? 'Geração de áudio' : 'Geração de imagem'}>
-      {current.title && <h3>{current.title}</h3>}
-      <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
-      {!audio && <p className="item-meta">{VISUAL_ENGINES[current.engineId] ?? current.engineId}</p>}
-      {audio && <p className="item-meta">{AUDIO_ENGINES[current.engineId] ?? current.engineId}</p>}
-      <div className="generation-meter">
-        <progress aria-label="Progresso da geração" value={percent} max={100} /><strong>{percent}%</strong>
-      </div>
-      {current.memory && <p className="item-meta">VRAM livre {gib(current.memory.vramFreeMiB)} GiB de {gib(current.memory.vramRequiredMiB)} GiB necessários · RAM livre {gib(current.memory.ramFreeMiB)} GiB de {gib(current.memory.ramRequiredMiB)} GiB necessários.</p>}
-      {live?.total && <p className="item-meta">Amostragem · passo {live.step} de {live.total}</p>}
-      {live?.preview && !thumbnail && <figure className="generation-live"><img src={live.preview} alt="Imagem parcial do motor durante a geração" /><figcaption>Prévia em formação</figcaption></figure>}
-      {current.stage && STAGE_MESSAGES[current.stage] && <p className="panel-note">{STAGE_MESSAGES[current.stage]}</p>}
-      {video && !repair && current.attempt && current.maxAttempts && <p className="item-meta">Tentativa {current.attempt} de {current.maxAttempts}</p>}
-      {rejected && <p className="panel-note">Motivos da recusa anterior {[
-        rejected.long_holds.length ? 'pausa acima de um segundo' : '',
-        rejected.color_drifts.length ? 'mudança de luz ou cor' : '',
-        rejected.pose_blends?.length ? 'sobreposição de poses' : '',
-        rejected.opening_mismatch ? 'abertura diferente da referência' : '',
-      ].filter(Boolean).join(' e ')}.</p>}
-      {rejected?.opening_mismatch && <p className="item-meta">Divergência da abertura · {timeSpan(rejected.opening_mismatch.frames, rejected.fps)}</p>}
-      {rejection?.correctionPrompt && <details className="generation-receipt">
-        <summary>{rejection.retryScheduled ? 'Pedido de correção enfileirado' : 'Correção proposta pelo Cinema'}</summary>
-        <p>{rejection.correctionPrompt}</p>
-        {!!rejection.review.color_drifts.length && <ul>
-          {rejection.review.color_drifts.map((drift, index) => <li key={index}>
-            {drift.kind === 'luma' ? 'Mudança de brilho' : 'Mudança de cor'} · {timeSpan(drift.frames, rejection.review.fps)}
-            {drift.box && <span> · amostra {drift.box.join(', ')} px</span>}
-          </li>)}
-        </ul>}
+  const mediaVisual = thumbnail && (
+    video ? <video controls playsInline preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl ?? undefined} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
+      : audio ? <>
+        {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label={music ? 'Forma de onda da música' : 'Forma de onda da narração'}>
+          {thumbnail.audio.waveform.map((peak, index) => <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />)}
+        </div>}
+        {thumbnail.audio?.sourceAssetId ? <ConvertedPreview sourceAssetId={thumbnail.audio.sourceAssetId} previewUrl={thumbnail.previewUrl} />
+          : <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label={music ? 'Prévia da música' : 'Prévia da narração'} />}
+        <div className="workspace-actions">
+          <a className="workspace-button" href={`#biblioteca/${current.projectId}/audio/${thumbnail.artifactId}`}>Abrir na biblioteca</a>
+          <a className="workspace-button" href={thumbnail.previewUrl} download={`${music ? 'Musica' : conversion ? 'Conversao' : 'Narracao'}-${current.jobId.slice(0, 8)}.wav`}>{conversion ? 'Baixar WAV sincronizado' : 'Baixar WAV'}</a>
+        </div>
+      </>
+      : thumbnail.expansion ? <div>
+        <div className="mask-comparison">
+          <figure><figcaption>Original · {thumbnail.expansion.sourceWidth} × {thumbnail.expansion.sourceHeight}</figcaption><img src={'/v1/assets/' + thumbnail.expansion.sourceAssetId + '/preview'} alt="Imagem antes da expansão" loading="lazy" /></figure>
+          <figure><figcaption>Tela expandida · {thumbnail.width} × {thumbnail.height}</figcaption><a href={thumbnail.previewUrl}><img src={thumbnail.previewUrl} alt="Abrir imagem expandida" loading="lazy" /></a></figure>
+        </div>
+        <p className="item-meta">{thumbnail.expansion.addedPixels.toLocaleString('pt-BR')} pixels novos nas bordas.</p>
+        <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.expansion.sourceAssetId}`}>Reabrir original</a>
+      </div> : thumbnail.maskedEdit ? <div>
+        <div className="mask-comparison">
+          <figure><figcaption>Original</figcaption><img src={'/v1/assets/' + thumbnail.maskedEdit.sourceAssetId + '/preview'} alt="Imagem original" loading="lazy" /></figure>
+          <figure><figcaption>Versão editada</figcaption><img src={thumbnail.previewUrl} alt="Resultado da edição por máscara" loading="lazy" /></figure>
+        </div>
+        <p className="item-meta">{thumbnail.maskedEdit.changedPixels.toLocaleString('pt-BR')} pixels alterados na seleção · {thumbnail.maskedEdit.outsideChangedPixels} fora.</p>
+        <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.maskedEdit.sourceAssetId}/${thumbnail.maskedEdit.maskAssetId}`}>Reabrir máscara</a>
+      </div> : <a href={thumbnail.previewUrl} className="generation-preview" aria-label="Abrir imagem em tamanho completo">
+      <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" loading="lazy" />
+    </a>
+  )
+
+  const mediaFooter = thumbnail && (
+    <>
+      {!audio && !video && <div className="workspace-actions">
+        <a className="workspace-button hf-action-accent" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
+        <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.artifactId}`}>Usar como referência</a>
+        <button type="button" className="workspace-button" onClick={() => inspect({
+          kind: 'image',
+          title: current.title || `Imagem ${thumbnail.artifactId.slice(0, 8)}`,
+          previewUrl: thumbnail.previewUrl,
+          engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
+          width: thumbnail.width,
+          height: thumbnail.height,
+          seed: thumbnail.seed,
+          sha256: thumbnail.sha256,
+          downloadName: `imago-${thumbnail.artifactId.slice(0, 8)}.png`,
+          animateHref: `#cinema/${current.projectId}/${thumbnail.artifactId}`,
+          referenceHref: `#imago/${current.projectId}/${thumbnail.artifactId}`,
+        })}>Inspecionar</button>
+      </div>}
+      {video && <div className="workspace-actions">
+        <button type="button" className="workspace-button" onClick={() => inspect({
+          kind: 'video',
+          title: current.title || `Shot ${thumbnail.artifactId.slice(0, 8)}`,
+          previewUrl: thumbnail.previewUrl,
+          posterUrl: thumbnail.thumbnailUrl ?? undefined,
+          engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
+          width: thumbnail.width,
+          height: thumbnail.height,
+          fps: thumbnail.fps,
+          durationSeconds: thumbnail.durationSeconds,
+          seed: thumbnail.seed,
+          sha256: thumbnail.sha256,
+          downloadName: `cinema-${thumbnail.artifactId.slice(0, 8)}.mp4`,
+        })}>Inspecionar</button>
+      </div>}
+      {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
+      {gallery && <CopyToProject assetId={thumbnail.artifactId} />}
+      {thumbnail.music && <details className="generation-receipt"><summary>Composição do Qwen</summary>
+        <p className="item-meta">{thumbnail.music.plan.bpm} BPM · {thumbnail.music.genre.replaceAll('_', ' ')}</p>
+        <ol>{thumbnail.music.plan.sections.map(section => <li key={section.start}>{section.name} · {section.start}–{section.end} s</li>)}</ol>
+        {thumbnail.music.lyrics && <p style={{ whiteSpace: 'pre-line' }}>{thumbnail.music.lyrics}</p>}
       </details>}
-      {rejected && <CinemaReviewNotes review={rejected} />}
-      {current.error && <p className="panel-note">{current.error.message}</p>}
-      {canCancel && <button type="button" className="text-button" disabled={action.busy} onClick={() => void cancel()}>{repair ? 'Cancelar correção' : 'Cancelar geração'}</button>}
-      {action.error && <Feedback error={action.error.message} />}
-      {thumbnail && <>
-        {video ? <video controls preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl ?? undefined} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
-          : audio ? <>
-            {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label={music ? 'Forma de onda da música' : 'Forma de onda da narração'}>
-              {thumbnail.audio.waveform.map((peak, index) => <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />)}
-            </div>}
-            {thumbnail.audio?.sourceAssetId ? <ConvertedPreview sourceAssetId={thumbnail.audio.sourceAssetId} previewUrl={thumbnail.previewUrl} />
-              : <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label={music ? 'Prévia da música' : 'Prévia da narração'} />}
-            <div className="workspace-actions">
-              <a className="workspace-button" href={`#biblioteca/${current.projectId}/audio/${thumbnail.artifactId}`}>Abrir na biblioteca</a>
-              <a className="workspace-button" href={thumbnail.previewUrl} download={`${music ? 'Musica' : conversion ? 'Conversao' : 'Narracao'}-${current.jobId.slice(0, 8)}.wav`}>{conversion ? 'Baixar WAV sincronizado' : 'Baixar WAV'}</a>
-            </div>
-          </>
-          : thumbnail.expansion ? <div>
-            <div className="mask-comparison">
-              <figure><figcaption>Original · {thumbnail.expansion.sourceWidth} × {thumbnail.expansion.sourceHeight}</figcaption><img src={'/v1/assets/' + thumbnail.expansion.sourceAssetId + '/preview'} alt="Imagem antes da expansão" loading="lazy" /></figure>
-              <figure><figcaption>Tela expandida · {thumbnail.width} × {thumbnail.height}</figcaption><a href={thumbnail.previewUrl}><img src={thumbnail.previewUrl} alt="Abrir imagem expandida" loading="lazy" /></a></figure>
-            </div>
-            <p className="item-meta">{thumbnail.expansion.addedPixels.toLocaleString('pt-BR')} pixels novos nas bordas.</p>
-            <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.expansion.sourceAssetId}`}>Reabrir original</a>
-          </div> : thumbnail.maskedEdit ? <div>
-            <div className="mask-comparison">
-              <figure><figcaption>Original</figcaption><img src={'/v1/assets/' + thumbnail.maskedEdit.sourceAssetId + '/preview'} alt="Imagem original" loading="lazy" /></figure>
-              <figure><figcaption>Versão editada</figcaption><img src={thumbnail.previewUrl} alt="Resultado da edição por máscara" loading="lazy" /></figure>
-            </div>
-            <p className="item-meta">{thumbnail.maskedEdit.changedPixels.toLocaleString('pt-BR')} pixels alterados na seleção · {thumbnail.maskedEdit.outsideChangedPixels} fora.</p>
-            <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.maskedEdit.sourceAssetId}/${thumbnail.maskedEdit.maskAssetId}`}>Reabrir máscara</a>
-          </div> : <a href={thumbnail.previewUrl} className="generation-preview" aria-label="Abrir imagem em tamanho completo">
-          <img src={thumbnail.thumbnailUrl ?? undefined} alt="Prévia da imagem gerada" width="384" height="216" loading="lazy" />
-        </a>}
-        {!audio && !video && <div className="workspace-actions">
-          <a className="workspace-button hf-action-accent" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
-          <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.artifactId}`}>Usar como referência</a>
-          <button type="button" className="workspace-button" onClick={() => inspect({
-            kind: 'image',
-            title: current.title || `Imagem ${thumbnail.artifactId.slice(0, 8)}`,
-            previewUrl: thumbnail.previewUrl,
-            engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
-            width: thumbnail.width,
-            height: thumbnail.height,
-            seed: thumbnail.seed,
-            sha256: thumbnail.sha256,
-            downloadName: `imago-${thumbnail.artifactId.slice(0, 8)}.png`,
-            animateHref: `#cinema/${current.projectId}/${thumbnail.artifactId}`,
-            referenceHref: `#imago/${current.projectId}/${thumbnail.artifactId}`,
-          })}>Inspecionar</button>
-        </div>}
-        {video && <div className="workspace-actions">
-          <button type="button" className="workspace-button" onClick={() => inspect({
-            kind: 'video',
-            title: current.title || `Shot ${thumbnail.artifactId.slice(0, 8)}`,
-            previewUrl: thumbnail.previewUrl,
-            posterUrl: thumbnail.thumbnailUrl ?? undefined,
-            engineLabel: VISUAL_ENGINES[current.engineId] ?? current.engineId,
-            width: thumbnail.width,
-            height: thumbnail.height,
-            fps: thumbnail.fps,
-            durationSeconds: thumbnail.durationSeconds,
-            seed: thumbnail.seed,
-            sha256: thumbnail.sha256,
-            downloadName: `cinema-${thumbnail.artifactId.slice(0, 8)}.mp4`,
-          })}>Inspecionar</button>
-        </div>}
-        {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
-        {gallery && <CopyToProject assetId={thumbnail.artifactId} />}
-        {thumbnail.music && <details className="generation-receipt"><summary>Composição do Qwen</summary>
-          <p className="item-meta">{thumbnail.music.plan.bpm} BPM · {thumbnail.music.genre.replaceAll('_', ' ')}</p>
-          <ol>{thumbnail.music.plan.sections.map(section => <li key={section.start}>{section.name} · {section.start}–{section.end} s</li>)}</ol>
-          {thumbnail.music.lyrics && <p style={{ whiteSpace: 'pre-line' }}>{thumbnail.music.lyrics}</p>}
-        </details>}
-        {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
-        <details className="generation-receipt">
-          <summary>Recibo de geração</summary>
-          <dl className="asset-metadata">
-            {!audio && <><dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd></>}
-            {thumbnail.audio?.voiceId && <><dt>Voz</dt><dd>{thumbnail.audio.voiceId === 'daniel' ? 'Microsoft Daniel' : 'Microsoft Maria'}</dd></>}
-            {thumbnail.audio?.presetId && <><dt>Interpretação</dt><dd>{PRESET_LABELS[thumbnail.audio.presetId]}</dd></>}
-            {thumbnail.audio && <><dt>Formato</dt><dd>WAV PCM 16 bits · {thumbnail.audio.sampleRate.toLocaleString('pt-BR')} Hz · {thumbnail.audio.channels === 2 ? 'estéreo' : 'mono'}</dd></>}
-            {thumbnail.resize === 'lanczos' && <><dt>Geração nativa</dt><dd>{thumbnail.nativeWidth} × {thumbnail.nativeHeight} · saída com Lanczos</dd></>}
-            {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
-            {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
-            {thumbnail.engineVersion && <><dt>{audio ? 'Versão do runtime' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
-            <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
-            {thumbnail.camera && <><dt>Enquadramento final solicitado</dt><dd>Zoom central de {thumbnail.camera.targetScale.toLocaleString('pt-BR')}×</dd></>}
-            {thumbnail.camera?.savedPlan && <><dt>Plano de câmera da cena</dt><dd>
-              <a href={`#projetos/${job.projectId}/cena/${thumbnail.camera.savedPlan.sceneId}`}>
-                {thumbnail.camera.savedPlan.plan.opening.lensMm} mm → {thumbnail.camera.savedPlan.plan.closing.lensMm} mm
-              </a>
-            </dd></>}
-            {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
-          </dl>
-        </details>
-      </>}
+      {thumbnail.quality && <CinemaReviewNotes review={thumbnail.quality.review} />}
+      <details className="generation-receipt">
+        <summary>Recibo de geração</summary>
+        <dl className="asset-metadata">
+          {!audio && <><dt>{video ? 'Quadro de saída' : 'Imagem de saída'}</dt><dd>{thumbnail.width} × {thumbnail.height}</dd></>}
+          {thumbnail.audio?.voiceId && <><dt>Voz</dt><dd>{thumbnail.audio.voiceId === 'daniel' ? 'Microsoft Daniel' : 'Microsoft Maria'}</dd></>}
+          {thumbnail.audio?.presetId && <><dt>Interpretação</dt><dd>{PRESET_LABELS[thumbnail.audio.presetId]}</dd></>}
+          {thumbnail.audio && <><dt>Formato</dt><dd>WAV PCM 16 bits · {thumbnail.audio.sampleRate.toLocaleString('pt-BR')} Hz · {thumbnail.audio.channels === 2 ? 'estéreo' : 'mono'}</dd></>}
+          {thumbnail.resize === 'lanczos' && <><dt>Geração nativa</dt><dd>{thumbnail.nativeWidth} × {thumbnail.nativeHeight} · saída com Lanczos</dd></>}
+          {thumbnail.durationSeconds !== undefined && <><dt>Duração</dt><dd>{thumbnail.durationSeconds.toLocaleString('pt-BR', {maximumFractionDigits: 2})} s</dd></>}
+          {thumbnail.seed !== null && <><dt>Seed</dt><dd>{thumbnail.seed}</dd></>}
+          {thumbnail.engineVersion && <><dt>{audio ? 'Versão do runtime' : 'ComfyUI'}</dt><dd>{thumbnail.engineVersion}</dd></>}
+          <dt>SHA-256</dt><dd><code>{thumbnail.sha256}</code></dd>
+          {thumbnail.camera && <><dt>Enquadramento final solicitado</dt><dd>Zoom central de {thumbnail.camera.targetScale.toLocaleString('pt-BR')}×</dd></>}
+          {thumbnail.camera?.savedPlan && <><dt>Plano de câmera da cena</dt><dd>
+            <a href={`#projetos/${job.projectId}/cena/${thumbnail.camera.savedPlan.sceneId}`}>
+              {thumbnail.camera.savedPlan.plan.opening.lensMm} mm → {thumbnail.camera.savedPlan.plan.closing.lensMm} mm
+            </a>
+          </dd></>}
+          {thumbnail.workflowHash && <><dt>Workflow</dt><dd><code>{thumbnail.workflowHash}</code></dd></>}
+        </dl>
+      </details>
+    </>
+  )
+
+  return (
+    <article className={`generation-job${completedMedia ? ' generation-job--done' : ''}`} aria-label={repair ? 'Correção local do fundo' : video ? 'Geração H3 Vídeo' : audio ? 'Geração de áudio' : 'Geração de imagem'}>
+      {completedMedia ? (
+        <>
+          {mediaVisual}
+          <div className="hf-job-card-head">
+            {current.title && <h3>{current.title}</h3>}
+            <p className="panel-note hf-job-status-pill" role="status" aria-label="Estado da geração">{status}</p>
+            <span className="item-meta hf-job-engine-tag">{engineLabel}</span>
+          </div>
+          {current.error && <p className="panel-note">{current.error.message}</p>}
+          {action.error && <Feedback error={action.error.message} />}
+          {mediaFooter}
+        </>
+      ) : (
+        <>
+          {current.title && <h3>{current.title}</h3>}
+          <p className="panel-note" role="status" aria-label="Estado da geração">{status}</p>
+          <p className="item-meta">{engineLabel}</p>
+          <div className="generation-meter">
+            <progress aria-label="Progresso da geração" value={percent} max={100} /><strong>{percent}%</strong>
+          </div>
+          {current.memory && <p className="item-meta">VRAM livre {gib(current.memory.vramFreeMiB)} GiB de {gib(current.memory.vramRequiredMiB)} GiB necessários · RAM livre {gib(current.memory.ramFreeMiB)} GiB de {gib(current.memory.ramRequiredMiB)} GiB necessários.</p>}
+          {live?.total && <p className="item-meta">Amostragem · passo {live.step} de {live.total}</p>}
+          {live?.preview && !thumbnail && <figure className="generation-live"><img src={live.preview} alt="Imagem parcial do motor durante a geração" /><figcaption>Prévia em formação</figcaption></figure>}
+          {current.stage && STAGE_MESSAGES[current.stage] && <p className="panel-note">{STAGE_MESSAGES[current.stage]}</p>}
+          {video && !repair && current.attempt && current.maxAttempts && <p className="item-meta">Tentativa {current.attempt} de {current.maxAttempts}</p>}
+          {rejected && <p className="panel-note">Motivos da recusa anterior {[
+            rejected.long_holds.length ? 'pausa acima de um segundo' : '',
+            rejected.color_drifts.length ? 'mudança de luz ou cor' : '',
+            rejected.pose_blends?.length ? 'sobreposição de poses' : '',
+            rejected.opening_mismatch ? 'abertura diferente da referência' : '',
+          ].filter(Boolean).join(' e ')}.</p>}
+          {rejected?.opening_mismatch && <p className="item-meta">Divergência da abertura · {timeSpan(rejected.opening_mismatch.frames, rejected.fps)}</p>}
+          {rejection?.correctionPrompt && <details className="generation-receipt">
+            <summary>{rejection.retryScheduled ? 'Pedido de correção enfileirado' : 'Correção proposta pelo Cinema'}</summary>
+            <p>{rejection.correctionPrompt}</p>
+            {!!rejection.review.color_drifts.length && <ul>
+              {rejection.review.color_drifts.map((drift, index) => <li key={index}>
+                {drift.kind === 'luma' ? 'Mudança de brilho' : 'Mudança de cor'} · {timeSpan(drift.frames, rejection.review.fps)}
+                {drift.box && <span> · amostra {drift.box.join(', ')} px</span>}
+              </li>)}
+            </ul>}
+          </details>}
+          {rejected && <CinemaReviewNotes review={rejected} />}
+          {current.error && <p className="panel-note">{current.error.message}</p>}
+          {canCancel && <button type="button" className="text-button" disabled={action.busy} onClick={() => void cancel()}>{repair ? 'Cancelar correção' : 'Cancelar geração'}</button>}
+          {action.error && <Feedback error={action.error.message} />}
+          {mediaVisual}
+          {mediaFooter}
+        </>
+      )}
       {!onInspect && <MediaLightbox item={localInspect} onClose={() => setLocalInspect(null)} />}
     </article>
   )

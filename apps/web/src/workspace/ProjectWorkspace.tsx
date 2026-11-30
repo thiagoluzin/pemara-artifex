@@ -143,6 +143,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
           <p className="item-meta">{PROJECT_KINDS[project.kind]} · {project.aspectRatio}{project.archivedOnDisk ? ' · Arquivado no G:' : project.archivedAt ? ' · Arquivado' : ''}</p>
         </div>
         <div className="workspace-actions">
+          {!stored && <a className="workspace-button hf-action-accent" href={`#flow/${project.id}`}>Abrir no Flow →</a>}
           {!stored && <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>}
           {!stored && <a className="workspace-button" href={`#sonus/${project.id}`}>Sonus do projeto</a>}
           {canEdit && <button type="button" className="workspace-button" disabled={changing} aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar projeto</button>}

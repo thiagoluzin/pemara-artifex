@@ -115,7 +115,7 @@ function CinemaResult({ video, projectId, engines, profileId, disabled, onContin
           onContinueLastFrame: canContinue ? () => continueFrom(lastFrame) : undefined,
           continueDisabled: !canContinue,
         })}>Inspecionar</button>
-        <a className="text-button" href={video.previewUrl} download={`cinema-${video.artifactId.slice(0, 8)}.mp4`}>Baixar vídeo</a>
+        <a className="workspace-button" href={video.previewUrl} download={`cinema-${video.artifactId.slice(0, 8)}.mp4`}>Baixar vídeo</a>
       </div>
     </div>
   </article>

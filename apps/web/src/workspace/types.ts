@@ -24,7 +24,7 @@ export interface Project {
   updatedAt: string
 }
 
-export interface ProjectCard { project: Project; sceneCount: number }
+export interface ProjectCard { project: Project; sceneCount: number; coverUrl?: string | null }
 
 export interface OutlineItem {
   id: string

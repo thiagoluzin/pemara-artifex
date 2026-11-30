@@ -222,7 +222,7 @@ export function App() {
           </div>
           {route !== '#inicio' && !visual && (
             <Suspense fallback={<p className="item-meta" role="status">Abrindo estúdio…</p>}>
-              {route === '#avulsos' ? <><header className="workspace-header"><div><h1>Galeria avulsa</h1><p className="item-meta">Feed contínuo de shots e criações rápidas fora de projetos</p></div><div className="workspace-actions"><a className="workspace-button hf-action-accent" href="#cinema">+ Novo Shot</a><a className="workspace-button" href="#imago">+ Nova Imagem</a><a className="workspace-back" href="#inicio">Voltar à criação</a></div></header>
+              {route === '#avulsos' ? <><header className="workspace-header"><div><h1>Galeria avulsa</h1><p className="item-meta">Feed contínuo de shots e criações rápidas fora de projetos</p></div><div className="workspace-actions"><a className="workspace-button hf-action-accent" href="#cinema">+ Novo Shot</a><a className="workspace-button" href="#imago">+ Nova Imagem</a><a className="workspace-button" href="#inicio">Voltar à criação</a></div></header>
                 {collection.data && <ProjectGenerations gallery projectId={collection.data.collectionId} />}
                 {collection.error && <button type="button" onClick={collection.reload}>Recarregar galeria</button>}</> : route === '#biblioteca' ? <LibraryView key={hash} projectId={projectId} initialKind={libraryKind}
                 initialAssetId={libraryAssetId} onChange={recent.reload} />

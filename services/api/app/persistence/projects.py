@@ -118,7 +118,10 @@ class Projects:
             conn.create_function("search_key", 1, search_key, deterministic=True)
             rows = conn.execute(
                 """SELECT p.*, (SELECT count(*) FROM scenes AS s LEFT JOIN episodes AS e ON e.id=s.episode_id
-                   WHERE s.project_id=p.id AND s.archived_at IS NULL AND e.archived_at IS NULL) AS scene_count
+                   WHERE s.project_id=p.id AND s.archived_at IS NULL AND e.archived_at IS NULL) AS scene_count,
+                   (SELECT a.id FROM assets AS a
+                    WHERE a.project_id=p.id AND a.kind IN ('video', 'image')
+                    ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS cover_asset_id
                    FROM projects AS p"""
                 + where
                 + " ORDER BY p.updated_at DESC, p.id DESC LIMIT ?",
@@ -127,7 +130,13 @@ class Projects:
         last = rows[limit - 1] if len(rows) > limit else None
         return {
             "items": [
-                {"project": project_view(row), "sceneCount": row["scene_count"]}
+                {
+                    "project": (project := project_view(row)),
+                    "sceneCount": row["scene_count"],
+                    "coverUrl": f"/v1/assets/{row['cover_asset_id']}/thumbnail"
+                    if row["cover_asset_id"] and not project["archivedOnDisk"]
+                    else None,
+                }
                 for row in rows[:limit]
             ],
             "nextCursor": encode_cursor(last["updated_at"], last["id"])
