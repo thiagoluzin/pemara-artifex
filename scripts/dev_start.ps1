@@ -12,7 +12,9 @@ param(
     [string]$Drama3Models,
     [string]$SeedVcAdapter,
     [string]$SeedVcCli,
-    [string]$SeedVcModels
+    [string]$SeedVcModels,
+    [string]$FoleyRoot,
+    [string]$FoleyClip
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,6 +78,8 @@ $sonusPaths = @{
     ARTIFEX_SEEDVC_ADAPTER = $SeedVcAdapter
     ARTIFEX_SEEDVC_CLI = $SeedVcCli
     ARTIFEX_SEEDVC_MODELS = $SeedVcModels
+    ARTIFEX_FOLEY_ROOT = $FoleyRoot
+    ARTIFEX_FOLEY_CLIP = $FoleyClip
 }
 $previousSonusPaths = @{}
 try {

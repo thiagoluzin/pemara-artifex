@@ -16,12 +16,14 @@ from app.generation.contracts import (
     AuthorizedTextVideo,
     TextVideoRequest,
     AuthorizedConversion,
+    AuthorizedFoley,
     AuthorizedImage,
     AuthorizedMusic,
     MusicRequest,
     AuthorizedNarration,
     CinemaRequest,
     ConversionRequest,
+    FoleyRequest,
     GenerationRequest,
     LocalGeneration,
     NarrationRequest,
@@ -54,7 +56,7 @@ class TurnRequest(BaseModel):
     preferences: Preferences = Field(default_factory=Preferences)
     generation: AuthorizedImage | None = None
     videoGeneration: AuthorizedCinema | AuthorizedTextVideo | None = None
-    audioGeneration: AuthorizedNarration | AuthorizedConversion | AuthorizedMusic | None = None
+    audioGeneration: AuthorizedNarration | AuthorizedConversion | AuthorizedFoley | AuthorizedMusic | None = None
     timelineEdit: TimelineApproval | None = None
     draftProposal: DraftApproval | None = None
 
@@ -110,6 +112,12 @@ class TurnRequest(BaseModel):
         if isinstance(self.audioGeneration, AuthorizedConversion):
             return ConversionRequest(
                 requestId=self.requestId,
+                **self.audioGeneration.model_dump(exclude={"userApproval"}),
+            )
+        if isinstance(self.audioGeneration, AuthorizedFoley):
+            return FoleyRequest(
+                requestId=self.requestId,
+                intent="video_foley" if self.audioGeneration.sourceAssetId else "sfx",
                 **self.audioGeneration.model_dump(exclude={"userApproval"}),
             )
         if self.audioGeneration is not None:

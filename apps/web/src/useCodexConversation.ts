@@ -236,7 +236,7 @@ export function useCodexConversation(
         timelineEdit, draftProposal,
         ...(continuation ? { videoGeneration: continuation }
           : generation && 'contentKind' in generation ? { videoGeneration: generation }
-            : generation && ('presetId' in generation || 'audioTrack' in generation || 'instrumental' in generation) ? { audioGeneration: generation } : { generation }),
+            : generation && ('presetId' in generation || 'audioTrack' in generation || 'instrumental' in generation || 'negativePrompt' in generation || ('profileId' in generation && generation.profileId === 'sonus_foley_v1')) ? { audioGeneration: generation } : { generation }),
       }),
     })
   }

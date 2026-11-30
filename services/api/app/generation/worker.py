@@ -34,6 +34,7 @@ from .live_preview import LivePreview
 from .comfy import ComfyClient, ComfyError, Runtime
 from .contracts import BACKGROUND_ENGINE_ID
 from .jobs import ACTIVE, QUEUED, Jobs, prompt_identity
+from .sonus_foley import FoleyRegistry
 from .sonus_profile import SonusRegistry
 from .sonus_run import SonusRun
 from .sonus_seedvc import SeedVCRegistry
@@ -86,6 +87,7 @@ class Worker:
         cinema_encoder: str = "h264_nvenc",
         sonus_registry: SonusRegistry | None = None,
         seedvc_registry: SeedVCRegistry | None = None,
+        foley_registry: FoleyRegistry | None = None,
     ):
         self.database = database
         self.client = client
@@ -102,7 +104,12 @@ class Worker:
         self.live = LivePreview()
         self.cinema_registry = cinema_profile.CinemaRegistry(cinema_client)
         self.cinema = CinemaRun(database, cinema_client, encoder=cinema_encoder)
-        self.sonus = SonusRun(database, sonus_registry or SonusRegistry(), seedvc_registry or SeedVCRegistry())
+        self.sonus = SonusRun(
+            database,
+            sonus_registry or SonusRegistry(),
+            seedvc_registry or SeedVCRegistry(),
+            foley_registry or FoleyRegistry(),
+        )
 
     @contextmanager
     def lease(self):

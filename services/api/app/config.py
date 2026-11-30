@@ -49,6 +49,14 @@ class Settings:
         Path(os.environ["ARTIFEX_SEEDVC_MODELS"]).resolve()
         if os.environ.get("ARTIFEX_SEEDVC_MODELS") else None
     )
+    foley_root: Path | None = (
+        Path(os.environ["ARTIFEX_FOLEY_ROOT"]).resolve()
+        if os.environ.get("ARTIFEX_FOLEY_ROOT") else None
+    )
+    foley_clip: Path | None = (
+        Path(os.environ["ARTIFEX_FOLEY_CLIP"]).resolve()
+        if os.environ.get("ARTIFEX_FOLEY_CLIP") else None
+    )
     data_root: Path = Path(
         os.environ.get("ARTIFEX_DATA_ROOT")
         or Path(__file__).resolve().parents[3] / "storage" / "data"

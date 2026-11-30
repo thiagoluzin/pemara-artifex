@@ -36,6 +36,7 @@ from .contracts import (
     BackgroundRepair,
     CinemaRequest,
     ConversionRequest,
+    FoleyRequest,
     JobInput,
     LocalGeneration,
     MusicRequest,
@@ -48,6 +49,7 @@ from . import image_expansion, image_masks, quick_video, visual_refs
 from app.persistence.projects import QUICK_COLLECTION, ensure_quick_collection
 from .registry import FIX, HIDREAM, PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
 from .music import MusicRegistry, ACE, ACE_PROFILE, PROFILE as MUSIC_PROFILE
+from .sonus_foley import PROFILE as FOLEY_PROFILE, FoleyRegistry, foley_video_source
 from .sonus_profile import PROFILE as SONUS_PROFILE, SonusRegistry
 from .sonus_references import require_voice_reference
 from .sonus_seedvc import PROFILE as SEEDVC_PROFILE, SeedVCRegistry, conversion_source
@@ -62,6 +64,7 @@ class GenerationService:
         *,
         sonus: SonusRegistry | None = None,
         seedvc: SeedVCRegistry | None = None,
+        foley: FoleyRegistry | None = None,
     ):
         self.database = database
         self.jobs = Jobs(database)
@@ -73,7 +76,8 @@ class GenerationService:
         self.enabled = registry.client is not None or self.cinema.client is not None
         self.sonus = sonus or SonusRegistry()
         self.seedvc = seedvc or SeedVCRegistry()
-        self.mcp_enabled = self.enabled or self.sonus.configured or self.seedvc.configured
+        self.foley = foley or FoleyRegistry()
+        self.mcp_enabled = self.enabled or self.sonus.configured or self.seedvc.configured or self.foley.configured
         self.loras = LoraIndex(registry.client.root if registry.client else None)
         self.mcp_token = secrets.token_urlsafe(32)
         self._lock = Lock()
@@ -158,6 +162,8 @@ class GenerationService:
             return self.music.select(request)
         if isinstance(request, ConversionRequest):
             return self.seedvc.select(request)
+        if isinstance(request, FoleyRequest):
+            return self.foley.select(request)
         if isinstance(request, NarrationRequest):
             return self.sonus.select(request)
         if not isinstance(request, CinemaRequest):
@@ -195,6 +201,8 @@ class GenerationService:
                 source = conversion_source(conn, Assets(self.database), str(request.projectId), str(request.sourceAssetId))
                 if request.audioTrack not in {track["index"] for track in source.media["tracks"]}:
                     raise WorkspaceError(422, "VOICE_TRACK_INVALID", "Escolha uma faixa de áudio desta mídia.")
+            elif isinstance(request, FoleyRequest) and request.sourceAssetId:
+                foley_video_source(conn, Assets(self.database), str(request.projectId), str(request.sourceAssetId))
 
     def _check_voice_scope(self, conn, request: LocalGeneration) -> None:
         if isinstance(request, (NarrationRequest, ConversionRequest)) and request.voiceProfileId:
@@ -284,6 +292,7 @@ class GenerationService:
                     *(quick_video.manifest(self.cinema, profile) for profile in quick_video.VARIANTS),
                     self.sonus.check(),
                     self.seedvc.check(),
+                    self.foley.check(),
                     self.music.check(),
                     self.music.check(ACE),
                 ]
@@ -299,6 +308,8 @@ class GenerationService:
                 profiles.append(SONUS_PROFILE)
             if self.seedvc.check()["status"] == "available":
                 profiles.append(SEEDVC_PROFILE)
+            if self.foley.check()["status"] == "available":
+                profiles.append(FOLEY_PROFILE)
             if self.music.check()["status"] == "available":
                 profiles.append(MUSIC_PROFILE)
             if self.music.check(ACE)["status"] == "available":

@@ -24,7 +24,7 @@ const AUDIO_STATUS: Record<string, string> = {
   COMPLETED: 'Narração registrada na biblioteca',
 }
 const AUDIO_ENGINES: Record<string, string> = {
-  ace_step_local: 'ACE-Step 1.5 Turbo', yue2_local: 'YuE2 local', drama3_local: 'Drama 3 local', seed_vc_local: 'Seed-VC local', windows_speech: 'Windows Speech · histórico',
+  ace_step_local: 'ACE-Step 1.5 Turbo', yue2_local: 'YuE2 local', drama3_local: 'Drama 3 local', seed_vc_local: 'Seed-VC local', mmaudio_local: 'MMAudio 44k · Foley/SFX', windows_speech: 'Windows Speech · histórico',
 }
 const VISUAL_ENGINES: Record<string,string> = {
   h3_base_native: 'MiniMax H3 Base', minimax_h3_video: 'H3 · Câmera fixa', fasth3_omni: 'FastH3-Omni', pika_flex: 'Pika Flex',
@@ -125,6 +125,7 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
   const music = current.intent === 'music'
   const audio = current.mediaType === 'audio'
   const conversion = current.intent === 'voice_conversion'
+  const foley = current.engineId === 'mmaudio_local'
   const repair = !!current.backgroundRepair
   const automatic = current.backgroundRepair?.automatic === true
   const rejection = current.rejectedAttempts?.at(-1)
@@ -137,6 +138,8 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
     : repair && current.status === 'COMPLETED' ? 'Correção pronta para conferir'
     : video && current.status === 'VERIFYING' ? (current.engineId === 'fasth3_text_video' ? 'Verificando formato, quadros e duração' : 'Verificando movimento, luz e cor')
     : video && current.status === 'COMPLETED' ? 'Take disponível para revisão'
+    : foley && current.status === 'RUNNING' ? 'Gerando Foley / SFX no MMAudio'
+    : foley && current.status === 'COMPLETED' ? 'Efeito sonoro registrado na biblioteca'
     : conversion && current.status === 'RUNNING' ? 'Trocando a voz com Seed-VC'
     : music && current.status === 'RUNNING' ? (current.stage === 'MUSIC_COMPOSING' ? 'Qwen compondo e preparando o arranjo' : 'Gerando música no ' + AUDIO_ENGINES[current.engineId])
     : music && current.status === 'COMPLETED' ? 'Música registrada na biblioteca'
@@ -155,14 +158,14 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
   const mediaVisual = thumbnail && (
     video ? <video controls playsInline preload="metadata" src={thumbnail.previewUrl} poster={thumbnail.thumbnailUrl ?? undefined} className="generation-preview" aria-label={repair ? 'Prévia do fundo corrigido' : 'Take verificado pelo Cinema'} />
       : audio ? <>
-        {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label={music ? 'Forma de onda da música' : 'Forma de onda da narração'}>
+        {thumbnail.audio && <div className="sonus-waveform" role="img" aria-label={music ? 'Forma de onda da música' : foley ? 'Forma de onda do efeito sonoro' : 'Forma de onda da narração'}>
           {thumbnail.audio.waveform.map((peak, index) => <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />)}
         </div>}
         {thumbnail.audio?.sourceAssetId ? <ConvertedPreview sourceAssetId={thumbnail.audio.sourceAssetId} previewUrl={thumbnail.previewUrl} />
-          : <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label={music ? 'Prévia da música' : 'Prévia da narração'} />}
+          : <audio className="sonus-player" src={thumbnail.previewUrl} controls preload="metadata" aria-label={music ? 'Prévia da música' : foley ? 'Prévia do efeito sonoro' : 'Prévia da narração'} />}
         <div className="workspace-actions">
           <a className="workspace-button" href={`#biblioteca/${current.projectId}/audio/${thumbnail.artifactId}`}>Abrir na biblioteca</a>
-          <a className="workspace-button" href={thumbnail.previewUrl} download={`${music ? 'Musica' : conversion ? 'Conversao' : 'Narracao'}-${current.jobId.slice(0, 8)}.wav`}>{conversion ? 'Baixar WAV sincronizado' : 'Baixar WAV'}</a>
+          <a className="workspace-button" href={thumbnail.previewUrl} download={`${music ? 'Musica' : foley ? 'Foley' : conversion ? 'Conversao' : 'Narracao'}-${current.jobId.slice(0, 8)}.wav`}>{conversion || foley && thumbnail.audio?.sourceAssetId ? 'Baixar WAV sincronizado' : 'Baixar WAV'}</a>
         </div>
       </>
       : thumbnail.expansion ? <div>

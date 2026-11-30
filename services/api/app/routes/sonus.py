@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from pydantic import UUID4, Field, StrictBool
 
 from app.generation.contracts import StrictModel
+from app.generation.sonus_foley import PROFILE as FOLEY_PROFILE
 from app.generation.sonus_profile import PROFILE
 from app.generation.sonus_references import validate_voice_asset
 from app.generation.sonus_seedvc import PROFILE as SEEDVC_PROFILE, conversion_source
@@ -54,6 +55,7 @@ def capabilities(request: Request) -> dict:
     worker_ready = service.jobs.worker_ready()
     ready = engine["status"] == "available" and worker_ready
     seed = service.seedvc.check()
+    foley = service.foley.check()
     return {
         "schemaVersion": "1.0",
         "narration": {
@@ -68,7 +70,13 @@ def capabilities(request: Request) -> dict:
             "profile": PROFILE,
             "presets": engine["capabilities"]["modesInfo"]["narration"]["presets"],
         },
-        "sfx": {"status": "unavailable", "reason": "SONUS_SFX_ENGINE_UNAVAILABLE"},
+        "sfx": {
+            "status": "available" if foley["status"] == "available" and worker_ready else "unavailable",
+            "reason": "LOCAL_FOLEY_READY"
+            if foley["status"] == "available" and worker_ready
+            else (foley["reasons"][0] if foley["reasons"] else "GENERATION_WORKER_UNAVAILABLE"),
+            "profile": FOLEY_PROFILE,
+        },
         "clone": {"status": "available" if ready else "unavailable", "engineId": PROFILE["engineId"]},
         "convert": {
             "status": "available" if seed["status"] == "available" and worker_ready else "unavailable",

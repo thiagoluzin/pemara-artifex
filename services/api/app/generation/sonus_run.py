@@ -17,8 +17,9 @@ from app.persistence.database import Database, utc_now
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import WAV
 
-from .contracts import SEEDVC_ENGINE_ID, SONUS_ENGINE_ID, ConversionRequest, NarrationRequest
+from .contracts import FOLEY_ENGINE_ID, SEEDVC_ENGINE_ID, SONUS_ENGINE_ID, ConversionRequest, FoleyRequest, NarrationRequest
 from .jobs import ACTIVE, QUEUED, Jobs
+from .sonus_foley import FoleyRegistry, foley_video_source
 from .sonus_profile import GPU_RESERVE_MIB, SonusCanceled, SonusRegistry
 from .sonus_references import VoiceReference, require_voice_reference
 from .sonus_seedvc import SeedVCRegistry, conversion_source
@@ -52,15 +53,16 @@ def inspect_speech(path: Path, *, channels: int, max_duration: int) -> dict:
 
 
 class SonusRun:
-    def __init__(self, database: Database, registry: SonusRegistry, seedvc: SeedVCRegistry):
+    def __init__(self, database: Database, registry: SonusRegistry, seedvc: SeedVCRegistry, foley: FoleyRegistry | None = None):
         self.database = database
         self.registry = registry
         self.seedvc = seedvc
+        self.foley = foley or FoleyRegistry()
         self.jobs = Jobs(database)
         self.assets = Assets(database)
 
-    def _reference(self, conn: sqlite3.Connection, request: NarrationRequest | ConversionRequest) -> VoiceReference | None:
-        if request.voiceProfileId:
+    def _reference(self, conn: sqlite3.Connection, request: NarrationRequest | ConversionRequest | FoleyRequest) -> VoiceReference | None:
+        if isinstance(request, (NarrationRequest, ConversionRequest)) and request.voiceProfileId:
             return require_voice_reference(
                 conn, self.assets, str(request.projectId), str(request.voiceProfileId),
                 conversion=isinstance(request, ConversionRequest),
@@ -70,15 +72,16 @@ class SonusRun:
     def run(self, job: sqlite3.Row, worker_id: str, free_mib: int | None) -> None:
         identifier = job["id"]
         engine = job["engine_id"]
-        if engine not in {SONUS_ENGINE_ID, SEEDVC_ENGINE_ID}:
+        if engine not in {SONUS_ENGINE_ID, SEEDVC_ENGINE_ID, FOLEY_ENGINE_ID}:
             self.jobs.transition(identifier, ACTIVE | QUEUED, "INTERRUPTED", "SONUS_ENGINE_RETIRED", error="SONUS_ENGINE_RETIRED")
             return
         if job["status"] in ACTIVE:
             self._stop(identifier, "INTERRUPTED", "SONUS_INTERRUPTED")
             return
         conversion = engine == SEEDVC_ENGINE_ID
-        registry = self.seedvc if conversion else self.registry
-        contract = ConversionRequest if conversion else NarrationRequest
+        foley = engine == FOLEY_ENGINE_ID
+        registry = self.seedvc if conversion else self.foley if foley else self.registry
+        contract = ConversionRequest if conversion else FoleyRequest if foley else NarrationRequest
         try:
             payload = json.loads(job["request_json"])
             request = contract.model_validate(payload["request"])
@@ -92,14 +95,20 @@ class SonusRun:
         if free_mib is None:
             self.jobs.wait(identifier, "GPU_UNVERIFIED")
             return
-        if free_mib < (10 * 1024 if conversion else GPU_RESERVE_MIB):
+        if free_mib < (10 * 1024 if (conversion or foley) else GPU_RESERVE_MIB):
             self.jobs.wait(identifier, "SONUS_GPU_BUSY")
             return
         try:
             with self.database.transaction() as conn:
                 reference = self._reference(conn, request)
-                source = conversion_source(conn, self.assets, job["project_id"], str(request.sourceAssetId)) if conversion else None
-            if source and request.audioTrack not in {item["index"] for item in source.media["tracks"]}:
+                source = (
+                    conversion_source(conn, self.assets, job["project_id"], str(request.sourceAssetId))
+                    if conversion
+                    else foley_video_source(conn, self.assets, job["project_id"], str(request.sourceAssetId))
+                    if foley and request.sourceAssetId
+                    else None
+                )
+            if conversion and source and request.audioTrack not in {item["index"] for item in source.media["tracks"]}:
                 raise WorkspaceError(422, "VOICE_SOURCE_INVALID", "A faixa de áudio selecionada está indisponível.")
         except WorkspaceError as exc:
             status = "CANCELED" if exc.code == "VOICE_CONSENT_REQUIRED" else "FAILED"
@@ -127,26 +136,39 @@ class SonusRun:
         stage = None
         failure = "ASSET_REGISTER_FAILED"
         try:
-            prefix = "Conversao" if conversion else "Narracao"
+            prefix = "Conversao" if conversion else ("Foley" if foley and source else "SFX") if foley else "Narracao"
             stage = self.assets.stage(job["project_id"], f"{prefix}-{identifier[:8]}.wav", WAV, None)
-            failure = "SONUS_CONVERSION_FAILED" if conversion else "SONUS_SYNTHESIS_FAILED"
-            self.jobs.transition(identifier, ACTIVE, "RUNNING", "SONUS_CONVERTING" if conversion else "SONUS_SYNTHESIZING")
-            seed = payload["seed"] % (2**31) if conversion else 123
+            failure = "SONUS_CONVERSION_FAILED" if conversion else "SONUS_FOLEY_FAILED" if foley else "SONUS_SYNTHESIS_FAILED"
+            running_stage = "SONUS_CONVERTING" if conversion else "SONUS_FOLEY_GENERATING" if foley else "SONUS_SYNTHESIZING"
+            self.jobs.transition(identifier, ACTIVE, "RUNNING", running_stage)
+            seed = payload["seed"] % (2**31) if (conversion or foley) else 123
             if conversion:
                 result = self.seedvc.synthesize(request, source, reference, stage.source, keep_running, seed=seed)
+            elif foley:
+                result = self.foley.synthesize(request, stage.source, keep_running, seed=seed, source=source)
             else:
                 result = self.registry.synthesize(request, stage.source, keep_running, seed=seed, reference=reference)
             if not self.jobs.verify(identifier):
                 return
             failure = "SONUS_OUTPUT_INVALID"
-            audio = inspect_speech(stage.source, channels=2 if conversion else 1, max_duration=300 if conversion else 120)
+            audio = inspect_speech(stage.source, channels=2 if (conversion or foley) else 1, max_duration=300 if conversion else 16 if foley else 120)
             with stage.source.open("rb") as file:
                 sha256 = hashlib.file_digest(file, "sha256").hexdigest()
-            if conversion and (result["outputSamples"] != audio["sampleCount"] or result["wavSha256"] != sha256):
+            if (conversion or foley) and result.get("wavSha256") != sha256:
+                raise ValueError("Output wav hash does not match worker receipt")
+            if conversion and result["outputSamples"] != audio["sampleCount"]:
                 raise ValueError("Output does not match the conversion receipt")
             audio.update(
                 {"sourceAssetId": source.id, "audioTrack": request.audioTrack, "preservedBackground": request.preserveBackground, "sourceSamples": source.media["samples"]}
-                if conversion else {"presetId": request.presetId, "locale": "pt-BR"}
+                if conversion
+                else {
+                    "intent": request.intent,
+                    "prompt": request.prompt,
+                    "durationSeconds": round(audio["sampleCount"] / audio["sampleRate"], 3),
+                    **({"sourceAssetId": source.id} if source else {}),
+                }
+                if foley
+                else {"presetId": request.presetId, "locale": "pt-BR"}
             )
             source_hashes = {reference.asset_id: reference.sha256} if reference else {}
             if source:
@@ -168,7 +190,7 @@ class SonusRun:
                     "durationSeconds": audio["sampleCount"] / audio["sampleRate"],
                     "engineId": engine, "engineVersion": "0.8.1" if conversion else result["version"],
                     "workflowId": request.profileId, "workflowHash": None,
-                    "modelIdentifiers": [result["modelSha256"]] if conversion else [],
+                    "modelIdentifiers": [result["modelSha256"]] if conversion else [result["model"]] if foley and result.get("model") else [],
                     "loraVersions": [], "seed": seed, "createdAt": utc_now(),
                     "sourceAssetIds": list(source_hashes), "sourceHashes": source_hashes,
                     "humanReviewStatus": "PENDING", "previewUrl": asset["previewUrl"], "thumbnailUrl": None,

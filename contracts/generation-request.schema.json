@@ -65,7 +65,8 @@
     "reviewApproval": {"const": true},
     "presetId": {"enum": ["narrador", "locutor", "grave", "entusiasmado"]},
     "voiceProfileId": {"type": ["string", "null"], "format": "uuid"},
-    "sourceAssetId": {"type": "string", "format": "uuid"},
+    "sourceAssetId": {"type": ["string", "null"], "format": "uuid"},
+    "negativePrompt": {"type": "string", "maxLength": 300},
     "audioTrack": {"type": "integer", "minimum": 0, "maximum": 255},
     "preserveBackground": {"type": "boolean"},
     "engineSelection": {
@@ -328,8 +329,29 @@
         }
       },
       "else": {
-        "if": {"properties": {"intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "music"]}}}},
+        "if": {"properties": {"intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "sfx", "video_foley", "music"]}}}},
         "then": {"required": ["prompt"]}
+      }
+    },
+    {
+      "if": {"properties": {"intent": {"enum": ["sfx", "video_foley"]}}},
+      "then": {
+        "required": ["profileId", "prompt", "durationSeconds"],
+        "properties": {
+          "mediaType": {"const": "audio"},
+          "profileId": {"const": "sonus_foley_v1"},
+          "durationSeconds": {"type": "integer", "minimum": 1, "maximum": 15}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"intent": {"const": "video_foley"}}},
+            "then": {"required": ["sourceAssetId"], "properties": {"sourceAssetId": {"type": "string"}}}
+          },
+          {
+            "if": {"properties": {"intent": {"const": "sfx"}}},
+            "then": {"properties": {"sourceAssetId": {"type": "null"}}}
+          }
+        ]
       }
     },
     {
@@ -389,7 +411,7 @@
         "required": ["firstFrameAssetId", "lastFrameAssetId", "contentKind", "automaticRetakes"]
       },
       "else": {
-        "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration", "voice_clone", "voice_conversion", "music"]}}}},
+        "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration", "voice_clone", "voice_conversion", "sfx", "video_foley", "music"]}}}},
         "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_singularity_v2","h3_pika_native_v1","h3_choreography_v1"]}}}},
                  "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}}
       }
@@ -437,7 +459,7 @@
           "mediaType": {
             "const": "audio"
           },
-          "intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "music"]}}
+          "intent": {"not": {"enum": ["narration", "voice_clone", "voice_conversion", "sfx", "video_foley", "music"]}}
         },
         "required": [
           "mediaType"

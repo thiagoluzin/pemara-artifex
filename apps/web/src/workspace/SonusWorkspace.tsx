@@ -2,11 +2,11 @@ import { useRef, useState } from 'react'
 import { useCapabilities } from '../useCapabilities'
 import { useCodexConversation } from '../useCodexConversation'
 import { useWorkspaceResource } from './api'
-import type { ConversionConsent, NarrationConsent, SonusPreset } from './generation'
+import type { ConversionConsent, FoleyConsent, NarrationConsent, SonusPreset } from './generation'
 import { ActiveGeneration, ProjectGenerations } from './GenerationJobs'
 import { Feedback } from './Shared'
-import { ConversionForm, VoiceLibrary } from './SonusMedia'
-import type { ConversionCapability, VoiceProfile } from './SonusMedia'
+import { ConversionForm, FoleyForm, VoiceLibrary } from './SonusMedia'
+import type { ConversionCapability, FoleyCapability, VoiceProfile } from './SonusMedia'
 import type { Page, Project, ProjectCard, ProjectDetail } from './types'
 import './sonus.css'
 
@@ -25,7 +25,7 @@ interface NarrationCapability {
   presets: { id: SonusPreset; label: string; description: string }[]
 }
 
-interface SonusCapabilities { narration: NarrationCapability; convert: ConversionCapability }
+interface SonusCapabilities { narration: NarrationCapability; convert: ConversionCapability; sfx?: FoleyCapability }
 interface ScriptDraft { title: string; text: string; preset: SonusPreset }
 
 const EMPTY_DRAFT: ScriptDraft = { title: 'Nova narração', text: '', preset: 'narrador' }
@@ -136,9 +136,12 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
   const voices = profiles.data?.items ?? []
   const ready = !project.archivedAt && bridge.state.status === 'available' && !chat.active && latest?.status !== 'unconfirmed'
 
-  function submit(value: NarrationConsent | ConversionConsent) {
-    const prompt = 'audioTrack' in value ? 'Troque a voz da gravação confirmada no Sonus e preserve o tempo da fala.'
-      : 'Gere a narração local com o texto e a interpretação confirmados no Sonus.'
+  function submit(value: NarrationConsent | ConversionConsent | FoleyConsent) {
+    const prompt = 'audioTrack' in value
+      ? 'Troque a voz da gravação confirmada no Sonus e preserve o tempo da fala.'
+      : 'durationSeconds' in value
+        ? (value.sourceAssetId ? 'Gere o áudio Foley sincronizado ao vídeo confirmado no Sonus.' : 'Gere o efeito sonoro SFX confirmado no Sonus.')
+        : 'Gere a narração local com o texto e a interpretação confirmados no Sonus.'
     chat.send('sonus', prompt, {}, value)
   }
 
@@ -154,11 +157,14 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
       setVoice(id); setMode('narration')
     }} />}
     {mode === 'history' && <ProjectGenerations key={latest?.jobId ?? project.id} projectId={project.id} mediaType="audio" />}
-    {mode === 'video_sound' && <section className="workspace-panel">
-      <h2>Sonorizar vídeo</h2><p className="item-meta">Posicione voz, música e efeitos por quadro. A exportação mixa as trilhas.</p>
-      <div><a className="workspace-button" href={'#projetos/' + project.id + '/timeline'}>Abrir montagem e trilhas</a></div>
-    </section>}
-    {(mode === 'narration' || mode === 'convert') && <>
+    {mode === 'video_sound' && <>
+      <FoleyForm project={project} capability={capability?.sfx} ready={ready} submit={submit} />
+      <section className="workspace-panel">
+        <h2>Montagem e trilhas</h2><p className="item-meta">Posicione voz, música e efeitos gerados por quadro. A exportação mixa as trilhas.</p>
+        <div><a className="workspace-button" href={'#projetos/' + project.id + '/timeline'}>Abrir montagem e trilhas</a></div>
+      </section>
+    </>}
+    {(mode === 'narration' || mode === 'convert' || mode === 'video_sound') && <>
       <Feedback loading={bridge.state.status === 'checking'} error={['unavailable', 'error'].includes(bridge.state.status) ? 'A ponte do Codex está indisponível.' : undefined} onRetry={bridge.retry} />
       {bridge.state.status === 'available' && <p className="item-meta">Texto e mídia ficam no computador. A autorização enviada ao Codex pode consumir cota da conta.</p>}
       {chat.active && <p className="item-meta" role="status">Registrando o pedido no Codex…</p>}
@@ -215,8 +221,8 @@ export function SonusWorkspace({ projectId }: { projectId?: string }) {
               <p className="item-meta">Biblioteca local por projeto com registro explícito de autorização para cada referência.</p>
             </article>
             <article className="workspace-panel flow-engine-card">
-              <div className="flow-engine-head"><h2>Sonorizar vídeo · Mixagem por quadro</h2><span className="flow-engine-tag">Timeline</span></div>
-              <p className="item-meta">Posiciona falas, trilha e efeitos na montagem de 24 fps com exportação integrada.</p>
+              <div className="flow-engine-head"><h2>Sonorizar vídeo · Foley e SFX</h2><span className="flow-engine-tag">MMAudio</span></div>
+              <p className="item-meta">Gera efeitos sonoros e Foley sincronizado com MMAudio local e posiciona trilhas a 24 fps.</p>
             </article>
           </div>
           {!!projects.data?.items.some(item => !item.project.archivedAt) && (

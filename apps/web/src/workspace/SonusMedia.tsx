@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
-import type { ConversionConsent } from './generation'
+import type { ConversionConsent, FoleyConsent } from './generation'
 import { Feedback } from './Shared'
 import type { Asset, Page, Project } from './types'
 
@@ -24,6 +24,18 @@ export interface ConversionCapability {
   reason: string
   profile: { id: ConversionConsent['profileId']; maxDurationSeconds: number }
   backgroundReady: boolean
+}
+
+export interface FoleyCapability {
+  status: 'available' | 'unavailable'
+  reason: string
+  profile?: {
+    id: FoleyConsent['profileId']
+    maxPromptCharacters: number
+    minDurationSeconds: number
+    maxDurationSeconds: number
+    sampleRate: number
+  }
 }
 
 interface MediaDetails {
@@ -222,6 +234,76 @@ export function ConversionForm({ project, profiles, capability, ready, submit }:
       <button type="submit" className="btn-primary" disabled={!canSubmit}>Trocar voz e sincronizar</button>
     </form>
   </div>
+}
+
+const FOLEY_PRESETS = [
+  'Chuva forte e trovão distante',
+  'Passos em cascalho molhado',
+  'Impacto metálico cinematográfico',
+  'Ambiente noturno com vento',
+] as const
+
+export function FoleyForm({ project, capability, ready, submit }: {
+  project: Project; capability?: FoleyCapability; ready: boolean; submit: (value: FoleyConsent) => void
+}) {
+  const [sourceId, setSourceId] = useState('')
+  const [title, setTitle] = useState('Efeito sonoro')
+  const [prompt, setPrompt] = useState('')
+  const [negativePrompt, setNegativePrompt] = useState('')
+  const [durationSeconds, setDurationSeconds] = useState(8)
+  const available = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, kind: 'video', limit: 100 }))
+  const videos = available.data?.items ?? []
+  const selected = videos.find(item => item.id === sourceId)
+  const limit = capability?.profile?.maxPromptCharacters ?? 600
+  const minDuration = capability?.profile?.minDurationSeconds ?? 1
+  const maxDuration = capability?.profile?.maxDurationSeconds ?? 15
+  const validDuration = Number.isInteger(durationSeconds) && durationSeconds >= minDuration && durationSeconds <= maxDuration
+  const canSubmit = ready && capability?.status === 'available' && !!title.trim() && !!prompt.trim() && prompt.length <= limit && validDuration
+
+  return <form className="sonus-editor-grid" aria-label="Foley e efeitos sonoros" onSubmit={event => {
+    event.preventDefault()
+    if (!canSubmit) return
+    submit({
+      projectId: project.id,
+      profileId: 'sonus_foley_v1',
+      ...(selected ? { sourceAssetId: selected.id } : {}),
+      durationSeconds,
+      title: title.trim(),
+      prompt: prompt.trim(),
+      negativePrompt: negativePrompt.trim(),
+      userApproval: true,
+    })
+  }}>
+    <section className="workspace-panel sonus-script">
+      <h2>Descrição do efeito ou Foley</h2>
+      <label className="field">Nome do áudio<input value={title} maxLength={120} required onChange={event => setTitle(event.target.value)} /></label>
+      <label className="field">Descrição sonora<textarea rows={5} value={prompt} maxLength={limit} required
+        onChange={event => setPrompt(event.target.value)} placeholder="Descreva os sons esperados (ex.: chuva batendo em telhado de zinco e trovão distante)." /></label>
+      <div className="workspace-header"><span className="item-meta">{prompt.length} / {limit} caracteres</span><span className="item-meta">WAV estéreo · 44,1 kHz</span></div>
+      <div className="workspace-actions" aria-label="Sugestões de Foley">
+        {FOLEY_PRESETS.map(sample => (
+          <button key={sample} type="button" className="workspace-button" onClick={() => setPrompt(sample)}>{sample}</button>
+        ))}
+      </div>
+      <label className="field">Evitar no som (opcional)<input value={negativePrompt} maxLength={300} onChange={event => setNegativePrompt(event.target.value)} placeholder="Ex.: speech, vocals, distortion" /></label>
+      <div className="workspace-actions">
+        <button type="submit" className="btn-primary" disabled={!canSubmit}>Gerar Foley / SFX</button>
+      </div>
+    </section>
+    <aside className="workspace-panel sonus-settings" aria-label="Sincronização e duração">
+      <h2>Vídeo e duração</h2>
+      <label className="field">Vídeo do projeto (opcional)<select value={sourceId} onChange={event => setSourceId(event.target.value)}>
+        <option value="">Sem vídeo · apenas efeito SFX por texto</option>
+        {videos.map(item => <option key={item.id} value={item.id}>{item.filename}</option>)}
+      </select></label>
+      {selected?.previewUrl && <video className="generation-preview" controls playsInline preload="metadata" src={selected.previewUrl} aria-label="Vídeo selecionado para Foley" />}
+      <label className="field">Duração (segundos)<input type="number" min={minDuration} max={maxDuration} step={1} required
+        value={Number.isNaN(durationSeconds) ? '' : durationSeconds} onChange={event => setDurationSeconds(event.target.valueAsNumber)} /></label>
+      <p className="item-meta">De {minDuration} a {maxDuration} segundos. Com vídeo selecionado, o som é sincronizado à ação visual.</p>
+      <div className="sonus-engine"><strong>MMAudio local</strong><span>Foley e SFX · 44,1 kHz WAV</span></div>
+      {capability?.status === 'unavailable' && <Feedback error="O gerador local de Foley/SFX está indisponível nesta sessão." />}
+    </aside>
+  </form>
 }
 
 export type { VoiceProfile }

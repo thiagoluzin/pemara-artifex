@@ -12,7 +12,7 @@ from pathlib import Path
 from time import monotonic
 from uuid import UUID
 
-from app.generation.contracts import AuthorizedCinema, AuthorizedConversion, AuthorizedMusic, LocalGeneration
+from app.generation.contracts import AuthorizedCinema, AuthorizedConversion, AuthorizedFoley, AuthorizedMusic, LocalGeneration
 from app.generation.service import GenerationService
 from app.persistence.database import Database
 from app.timeline.assistant import TimelineAgent
@@ -591,6 +591,8 @@ def _turn_text(payload: TurnRequest) -> str:
             if isinstance(payload.audioGeneration, AuthorizedMusic)
             else "uma troca de voz com Seed-VC, com fonte, faixa e referência confirmadas localmente"
             if isinstance(payload.audioGeneration, AuthorizedConversion)
+            else "efeitos sonoros ou Foley sincronizado com MMAudio local, com descrição e duração confirmadas localmente"
+            if isinstance(payload.audioGeneration, AuthorizedFoley)
             else "uma leitura com Drama 3, com texto, interpretação e eventual referência de voz confirmados localmente"
             if payload.audioGeneration
             else "uma imagem local com o gerador e o perfil autorizados pelo usuário"

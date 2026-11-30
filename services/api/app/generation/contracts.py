@@ -26,6 +26,9 @@ SONUS_PROFILE_ID = "sonus_drama3_ptbr_v1"
 SONUS_TEXT_LIMIT = 600
 SEEDVC_ENGINE_ID = "seed_vc_local"
 SEEDVC_PROFILE_ID = "sonus_seed_vc_v1"
+FOLEY_ENGINE_ID = "mmaudio_local"
+FOLEY_PROFILE_ID = "sonus_foley_v1"
+FOLEY_PROMPT_LIMIT = 600
 SonusPreset = Literal["narrador", "locutor", "grave", "entusiasmado"]
 AudioTitle = Annotated[str, StringConstraints(min_length=1, max_length=120)]
 
@@ -400,8 +403,35 @@ class ConversionRequest(ConversionConsent):
     intent: Literal["voice_conversion"] = "voice_conversion"
 
 
+class FoleyConsent(StrictModel):
+    projectId: UUID4
+    profileId: Literal["sonus_foley_v1"] = FOLEY_PROFILE_ID
+    sourceAssetId: UUID4 | None = None
+    durationSeconds: Annotated[int, Field(strict=True, ge=1, le=15)] = 8
+    title: AudioTitle = "Efeito sonoro"
+    prompt: Annotated[str, StringConstraints(min_length=1, max_length=FOLEY_PROMPT_LIMIT)]
+    negativePrompt: Annotated[str, StringConstraints(max_length=300)] = ""
+
+
+class AuthorizedFoley(FoleyConsent, AudioApproval):
+    pass
+
+
+class FoleyRequest(FoleyConsent):
+    schemaVersion: Literal["1.0"] = "1.0"
+    requestId: UUID4
+    mediaType: Literal["audio"] = "audio"
+    intent: Literal["sfx", "video_foley"] = "sfx"
+
+    @model_validator(mode="after")
+    def check_source(self) -> FoleyRequest:
+        if (self.sourceAssetId is not None) != (self.intent == "video_foley"):
+            raise ValueError("O modo Foley de vídeo exige selecionar um vídeo do projeto.")
+        return self
+
+
 LocalGeneration = (
-    GenerationRequest | TextVideoRequest | CinemaRequest | AutomaticBackgroundRequest | NarrationRequest | ConversionRequest | MusicRequest
+    GenerationRequest | TextVideoRequest | CinemaRequest | AutomaticBackgroundRequest | NarrationRequest | ConversionRequest | FoleyRequest | MusicRequest
 )
 
 

@@ -18,6 +18,7 @@ from app.assistant.contracts import TurnRequest
 from app.generation.contracts import NarrationRequest
 from app.generation.registry import EngineRegistry
 from app.generation.service import GenerationService
+from app.generation.sonus_foley import FoleyRegistry
 from app.generation.sonus_profile import SELECTION, SonusRegistry
 from app.generation.sonus_references import require_voice_reference
 from app.generation.sonus_seedvc import MODEL_SHA, SeedVCRegistry
@@ -366,3 +367,171 @@ def test_unavailable_voice_and_corrupt_output_do_not_publish_audio(
         ]
         == []
     )
+
+
+class FixtureFoley(FoleyRegistry):
+    @property
+    def configured(self):
+        return True
+
+    def check(self):
+        return {
+            "schemaVersion": "1.0",
+            "id": "mmaudio_local",
+            "displayName": "MMAudio local · Foley e SFX",
+            "mediaTypes": ["audio"],
+            "modes": ["sfx", "video_foley"],
+            "checkedAt": "2026-11-30T00:00:00Z",
+            "status": "available",
+            "reasons": [],
+            "workflowId": "sonus_foley_v1",
+            "license": "MIT License · MMAudio / Synchformer e Apache-2.0 · DFN5B-CLIP",
+            "capabilities": {
+                "nativeMaxDurationSeconds": 15,
+                "nativeResolutions": [],
+                "aspectRatios": [],
+                "maxReferences": 1,
+                "supportsLora": False,
+                "supportsNativeAudio": True,
+            },
+        }
+
+    def synthesize(self, request, output, keep_running, *, seed, source=None):
+        assert keep_running()
+        write_fixture_wave(output, 2, samples=int(request.durationSeconds) * 44100)
+        return {
+            "version": "large_44k_v2",
+            "model": "mmaudio_large_44k_v2.pth",
+            "durationSeconds": float(request.durationSeconds),
+            "wavSha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        }
+
+
+def test_sonus_foley_sfx_and_video_foley_flow(tmp_path, monkeypatch):
+    from pydantic import ValidationError
+    from app.generation.contracts import FoleyRequest
+
+    unconfigured = FoleyRegistry()
+    monkeypatch.setattr("app.config.settings.foley_root", None)
+    monkeypatch.setattr("app.config.settings.foley_clip", None)
+    unconfigured.root = None
+    unconfigured.clip = None
+    assert unconfigured.check()["status"] == "disabled"
+    assert unconfigured.check()["reasons"] == ["SONUS_SFX_ENGINE_UNAVAILABLE"]
+
+    foley = FixtureFoley()
+    database = Database(tmp_path / "foley-data")
+    database.initialize()
+    service = GenerationService(database, EngineRegistry(None), foley=foley)
+    worker = Worker(database, None, foley_registry=foley, gpu_probe=lambda _: 29000)
+    worker.tick()
+    with serve_artifex(database, service, monkeypatch) as http:
+        project_id = create_project(http, "Foley Studio")["id"]
+        sonus_caps = http.get("/v1/sonus").json()
+        assert sonus_caps["sfx"]["status"] == "available"
+        assert sonus_caps["sfx"]["reason"] == "LOCAL_FOLEY_READY"
+        assert sonus_caps["sfx"]["profile"]["id"] == "sonus_foley_v1"
+
+        engines = http.get("/v1/engines", params={"mediaType": "audio"}).json()["items"]
+        foley_engine = next(item for item in engines if "sfx" in item["modes"])
+        _validate_contract("engine-manifest.schema.json", foley_engine)
+
+        # Pure text SFX
+        req_sfx = new_request(
+            conversationId=str(uuid4()),
+            module="sonus",
+            prompt="Gere chuva forte em telhado metálico.",
+            audioGeneration={
+                "projectId": project_id,
+                "profileId": "sonus_foley_v1",
+                "durationSeconds": 3,
+                "title": "Chuva em zinco",
+                "prompt": "Heavy rain on metal roof with distant thunder",
+                "negativePrompt": "speech, music",
+                "userApproval": True,
+            },
+        )
+        turn = http.post("/v1/codex/turns", json=req_sfx)
+        assert turn.status_code == 202, turn.text
+        for _ in range(100):
+            snapshot = http.get(
+                f"/v1/codex/turns/{req_sfx['conversationId']}/{req_sfx['requestId']}"
+            ).json()
+            if snapshot["status"] in {"completed", "failed"}:
+                break
+            sleep(0.05)
+        assert snapshot["status"] == "completed" and snapshot["jobId"], snapshot
+        worker.tick()
+        job_sfx = http.get(f"/v1/generations/{snapshot['jobId']}").json()
+        assert job_sfx["status"] == "COMPLETED", job_sfx
+        assert job_sfx["engineId"] == "mmaudio_local"
+        assert job_sfx["receipt"]["audio"]["channels"] == 2
+        assert job_sfx["receipt"]["audio"]["sampleRate"] == 44100
+        assert job_sfx["receipt"]["audio"]["intent"] == "sfx"
+
+        # Synchronized video_foley
+        clip = tmp_path / "foley_src.mp4"
+        subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-y", "-f", "lavfi",
+                "-i", "testsrc2=size=320x180:rate=24", "-t", "2",
+                "-c:v", "libx264", "-preset", "ultrafast", str(clip),
+            ],
+            check=True,
+            timeout=20,
+        )
+        up = upload(http, project_id, "foley_src.mp4", clip.read_bytes(), "video/mp4")
+        assert up.status_code == 201, up.text
+        video_asset = up.json()
+        req_vid = new_request(
+            conversationId=str(uuid4()),
+            module="sonus",
+            prompt="Sincronize passos no vídeo selecionado.",
+            audioGeneration={
+                "projectId": project_id,
+                "profileId": "sonus_foley_v1",
+                "sourceAssetId": video_asset["id"],
+                "durationSeconds": 2,
+                "title": "Passos sincronizados",
+                "prompt": "Footsteps on wet gravel",
+                "negativePrompt": "",
+                "userApproval": True,
+            },
+        )
+        turn2 = http.post("/v1/codex/turns", json=req_vid)
+        assert turn2.status_code == 202, turn2.text
+        for _ in range(100):
+            snap2 = http.get(
+                f"/v1/codex/turns/{req_vid['conversationId']}/{req_vid['requestId']}"
+            ).json()
+            if snap2["status"] in {"completed", "failed"}:
+                break
+            sleep(0.05)
+        assert snap2["status"] == "completed" and snap2["jobId"], snap2
+        worker.tick()
+        job_vid = http.get(f"/v1/generations/{snap2['jobId']}").json()
+        assert job_vid["status"] == "COMPLETED", job_vid
+        assert job_vid["receipt"]["audio"]["intent"] == "video_foley"
+        assert job_vid["receipt"]["audio"]["sourceAssetId"] == video_asset["id"]
+        assert job_vid["receipt"]["sourceAssetIds"] == [video_asset["id"]]
+
+        with pytest.raises(ValidationError):
+            FoleyRequest.model_validate(
+                {
+                    "requestId": str(uuid4()),
+                    "projectId": project_id,
+                    "intent": "video_foley",
+                    "durationSeconds": 4,
+                    "prompt": "Sem video",
+                }
+            )
+        with pytest.raises(ValidationError):
+            FoleyRequest.model_validate(
+                {
+                    "requestId": str(uuid4()),
+                    "projectId": project_id,
+                    "intent": "sfx",
+                    "durationSeconds": 20,
+                    "prompt": "Muito longo",
+                }
+            )

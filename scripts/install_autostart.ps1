@@ -8,6 +8,8 @@ param(
     [string]$SeedVcAdapter = $env:ARTIFEX_SEEDVC_ADAPTER,
     [string]$SeedVcCli = $env:ARTIFEX_SEEDVC_CLI,
     [string]$SeedVcModels = $env:ARTIFEX_SEEDVC_MODELS,
+    [string]$FoleyRoot = $env:ARTIFEX_FOLEY_ROOT,
+    [string]$FoleyClip = $env:ARTIFEX_FOLEY_CLIP,
     [string]$TunnelConfig = $env:ARTIFEX_TUNNEL_CONFIG,
     [double]$SessionCacheTtl = 5,
     [switch]$PrintOnly
@@ -53,6 +55,8 @@ $stringParams = [ordered]@{
     SeedVcAdapter = $SeedVcAdapter
     SeedVcCli = $SeedVcCli
     SeedVcModels = $SeedVcModels
+    FoleyRoot = $FoleyRoot
+    FoleyClip = $FoleyClip
     TunnelConfig = $TunnelConfig
 }
 foreach ($entry in $stringParams.GetEnumerator()) {

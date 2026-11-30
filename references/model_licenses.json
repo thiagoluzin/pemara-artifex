@@ -82,6 +82,12 @@
       "seed-vc-mlx-f16.gguf",
       "htdemucs-f16.gguf"
     ],
+    "mmaudio_local": [
+      "mmaudio_large_44k_v2.pth",
+      "v1-44.pth",
+      "synchformer_state_dict.pth",
+      "open_clip_pytorch_model.bin"
+    ],
     "yue2_local": [
       "yue2_3b_int8_convrot.safetensors",
       "Compositor textual local (Ollama)"
@@ -275,6 +281,42 @@
       "note": "SHA-256 conferido contra o recibo de instalação e o publicador.",
       "sha256": "f8c54ba35df95aafea7881eac214b58ec18a73cbcb6ff5a90f4b762631a286b6"
     },
+    "mmaudio_large_44k_v2.pth": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/hkchengrex/MMAudio/blob/eb13a1a98fdbec91753775c57b074ccdfc60587c/weights/mmaudio_large_44k_v2.pth",
+      "terms": [
+        "mmaudio-mit"
+      ],
+      "note": "SHA-256 conferido contra o recibo local mmaudio_weights_verified.json e repositório oficial.",
+      "sha256": "a6bf693424fbd4ce0244fff8c412347714d5ac586e28dbeffadfa0f2b647af74"
+    },
+    "v1-44.pth": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/hkchengrex/MMAudio/blob/eb13a1a98fdbec91753775c57b074ccdfc60587c/ext_weights/v1-44.pth",
+      "terms": [
+        "mmaudio-mit"
+      ],
+      "note": "SHA-256 conferido contra o recibo local mmaudio_weights_verified.json e repositório oficial.",
+      "sha256": "ab6cc15dc31947675f75c950c41f4dcfd0d6d1817555ac871f809ec388e4651a"
+    },
+    "synchformer_state_dict.pth": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/hkchengrex/MMAudio/blob/eb13a1a98fdbec91753775c57b074ccdfc60587c/ext_weights/synchformer_state_dict.pth",
+      "terms": [
+        "mmaudio-mit"
+      ],
+      "note": "SHA-256 conferido contra o recibo local mmaudio_weights_verified.json e repositório oficial.",
+      "sha256": "8aff082f2df5c3bc52759db0c865c7ee772ae6400b860d1b7e90413f2defb67c"
+    },
+    "open_clip_pytorch_model.bin": {
+      "status": "matched",
+      "sourceUrl": "https://huggingface.co/apple/DFN5B-CLIP-ViT-H-14-384/blob/01b771ed0d1395ca5ffdd279897d665ebe00dfd2/open_clip_pytorch_model.bin",
+      "terms": [
+        "dfn5b-clip"
+      ],
+      "note": "SHA-256 conferido contra o recibo local mmaudio_weights_verified.json.",
+      "sha256": "c07a17b547d461c60a3cce5062b26bf8545b13de602c4c59d8490361eb716033"
+    },
     "Drama 3 · checkpoint do pacote Windows": {
       "status": "declared",
       "sourceUrl": "https://github.com/Eng-Ahmd/drama-3-windows/blob/main/NOTICE.md",
@@ -376,6 +418,16 @@
       "name": "Permissões de ICY Realism H3 no Civitai",
       "url": "https://civitai.com/api/v1/models/2924293",
       "note": "Permissões declaradas pelo autor dessa LoRA. Os termos da base MiniMax H3 continuam pertinentes."
+    },
+    "mmaudio-mit": {
+      "name": "MIT License · MMAudio / Synchformer",
+      "url": "https://github.com/hkchengrex/MMAudio/blob/main/LICENSE",
+      "note": "Licença MIT declarada para os pesos e código do MMAudio e componente Synchformer."
+    },
+    "dfn5b-clip": {
+      "name": "Apache-2.0 · Apple DFN5B-CLIP",
+      "url": "https://huggingface.co/apple/DFN5B-CLIP-ViT-H-14-384",
+      "note": "Codificador visual CLIP usado offline pelo MMAudio sob licença Apache-2.0."
     }
   }
 }

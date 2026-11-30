@@ -106,6 +106,17 @@ export interface ConversionConsent {
   userApproval: true
 }
 
+export interface FoleyConsent {
+  projectId: string
+  profileId: 'sonus_foley_v1'
+  sourceAssetId?: string
+  durationSeconds: number
+  title: string
+  prompt: string
+  negativePrompt?: string
+  userApproval: true
+}
+
 export interface MusicConsent {
   projectId: string
   profileId: 'music_yue2_v1' | 'music_ace_turbo_v1'
@@ -119,7 +130,7 @@ export interface MusicConsent {
   userApproval: true
 }
 
-export type GenerationConsent = TextVideoConsent | MusicConsent | ImageGenerationConsent | CinemaConsent | NarrationConsent | ConversionConsent
+export type GenerationConsent = TextVideoConsent | MusicConsent | ImageGenerationConsent | CinemaConsent | NarrationConsent | ConversionConsent | FoleyConsent
 
 export type FrameSpan = [number, number]
 
@@ -168,7 +179,7 @@ export interface GenerationJob {
   live?: { step?: number; total?: number; preview?: string }
   mediaType: 'image' | 'video' | 'audio'
   title?: string
-  intent?: 'music' | 'narration' | 'voice_clone' | 'voice_conversion'
+  intent?: 'music' | 'narration' | 'voice_clone' | 'voice_conversion' | 'sfx' | 'video_foley'
   engineId: string
   backgroundRepair?: BackgroundRepairScope
   attempt?: number
@@ -236,6 +247,9 @@ export const STAGE_MESSAGES: Record<string, string> = {
   SONUS_GPU_BUSY: 'Aguardando memória livre na GPU para o áudio local.',
   SONUS_RUNTIME_NOT_CONFIGURED: 'Aguardando o runtime do Drama 3.',
   SONUS_RUNTIME_MISSING: 'Aguardando os arquivos do Drama 3.',
+  SONUS_SFX_ENGINE_UNAVAILABLE: 'Aguardando o runtime local do MMAudio (Foley/SFX).',
+  SONUS_FOLEY_RUNTIME_MISSING: 'Aguardando os pesos locais do MMAudio (Foley/SFX).',
+  SONUS_FOLEY_GENERATING: 'Gerando Foley / SFX no MMAudio.',
   SEEDVC_RUNTIME_NOT_CONFIGURED: 'Aguardando o runtime do Seed-VC.',
   SEEDVC_RUNTIME_UNVERIFIED: 'Aguardando a verificação do runtime Seed-VC.',
   VOICE_CONSENT_REVOKED: 'A autorização da voz foi revogada.',

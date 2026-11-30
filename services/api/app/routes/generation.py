@@ -12,11 +12,12 @@ from app.generation.cinema_profile import (
     ENGINE_ID as VIDEO_ENGINE,
     PROFILE as VIDEO_PROFILE,
 )
-from app.generation.contracts import SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
+from app.generation.contracts import FOLEY_ENGINE_ID, SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
 from app.generation import model_licenses, quick_video
 from app.generation.music import ACE, ACE_PROFILE, GENRES, ENGINE as MUSIC_ENGINE, PROFILE as MUSIC_PROFILE
 from app.generation.registry import ENGINE_ID, PROFILES
+from app.generation.sonus_foley import PROFILE as FOLEY_PROFILE
 from app.generation.sonus_profile import PROFILE as SONUS_PROFILE
 from app.generation.sonus_seedvc import PROFILE as SEEDVC_PROFILE
 from app.persistence.projects import QUICK_COLLECTION
@@ -68,7 +69,7 @@ def list_engines(
         items.append(service.cinema.check())
         items.extend(quick_video.manifest(service.cinema, profile) for profile in quick_video.VARIANTS)
     if mediaType in (None, "audio"):
-        items.extend((service.sonus.check(), service.seedvc.check(), service.music.check(), service.music.check(ACE)))
+        items.extend((service.sonus.check(), service.seedvc.check(), service.foley.check(), service.music.check(), service.music.check(ACE)))
     return {"items": items, "licenseInventory": model_licenses.inventory()}
 
 
@@ -82,6 +83,8 @@ def get_engine(request: Request, engine_id: str) -> dict:
         return request.app.state.generation.sonus.check()
     if engine_id == SEEDVC_ENGINE_ID:
         return request.app.state.generation.seedvc.check()
+    if engine_id == FOLEY_ENGINE_ID:
+        return request.app.state.generation.foley.check()
     for profile, (engine, _, _) in quick_video.VARIANTS.items():
         if engine_id == engine:
             return quick_video.manifest(request.app.state.generation.cinema, profile)
@@ -118,6 +121,8 @@ def list_profiles(request: Request, engineId: str | None = None) -> dict:
         items.append(SONUS_PROFILE)
     if engineId in (None, SEEDVC_ENGINE_ID) and service.seedvc.check()["status"] == "available":
         items.append(SEEDVC_PROFILE)
+    if engineId in (None, FOLEY_ENGINE_ID) and service.foley.check()["status"] == "available":
+        items.append(FOLEY_PROFILE)
     if engineId in (None, MUSIC_ENGINE) and service.music.check()["status"] == "available":
         items.append(MUSIC_PROFILE)
     if engineId in (None, ACE) and service.music.check(ACE)["status"] == "available":
