@@ -36,3 +36,5 @@ python -m pytest -q services/api/tests/test_film.py
 O primeiro comando cria um projeto com identificador novo em uma base temporária. Restaure o ZIP em **Projetos** e selecione cada revisão em **Continuação e edição** para adicioná-la ao filme. O segundo cobre ordem fixada, conflitos de edição, repetição de pedidos, pausa, validação do checkpoint por hash, regeneração de parte danificada e recuperação de um pedido encontrado em execução na inicialização.
 
 A regressão local completa terminou com 144 testes de API aprovados e um ignorado. A jornada web no Edge passou nos 30 testes. O ZIP do piloto anterior, O último trem, também foi restaurado em uma base temporária com suas seis mídias e zero sequências de filme, como esperado para um pacote anterior à migração.
+
+No primeiro CI desta fase, o Edge voltou a acusar perda da posição de 1,02 s ao retornar aos resultados do Cinema. A prévia iniciada ao passar o mouse agora respeita um posicionamento explícito na barra de tempo. A regressão posiciona o vídeo, passa o ponteiro sobre ele e confere que o quadro continua pausado antes de extrair a âncora.

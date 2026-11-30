@@ -358,6 +358,12 @@ def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversat
     player.evaluate("element => element.play()")
     page.wait_for_function("document.querySelector('.cinema-result video').currentTime > 0")
     player.evaluate("element => { element.pause(); element.currentTime = 1.02 }")
+    page.wait_for_function("""() => {
+        const video = document.querySelector('.cinema-result video')
+        return video.paused && !video.seeking && Math.abs(video.currentTime - 1.02) < 0.01
+    }""")
+    player.hover()
+    assert player.evaluate("video => video.paused")
     expect(results.get_by_role("button", name="Usar quadro exibido")).to_be_visible()
     extend = results.get_by_role("button", name="Continuar do último quadro")
     expect(extend).to_be_disabled()

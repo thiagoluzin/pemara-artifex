@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { CinemaOptions, ShotDraft } from '../components/CinemaControls'
 import { MediaLightbox } from '../components/MediaLightbox'
@@ -56,6 +56,7 @@ function CinemaResult({ video, projectId, engines, profileId, disabled, onContin
 }) {
   const [engineChoice, setEngineChoice] = useState('')
   const [displayedFrame, setDisplayedFrame] = useState<number>()
+  const positionedByEditor = useRef(false)
   const currentEngine = engines.find(engine => engine.profileId === profileId)
   const selected = currentEngine ?? engines.find(engine => engine.profileId === engineChoice)
   const lastFrame = lastFrameOf(video)
@@ -75,8 +76,9 @@ function CinemaResult({ video, projectId, engines, profileId, disabled, onContin
     <div className="hf-shot-media">
       <video controls playsInline preload="none" src={video.previewUrl} poster={video.thumbnailUrl ?? undefined}
         aria-label="Prévia do vídeo gerado"
-        onMouseEnter={event => { if (event.currentTarget.paused) void event.currentTarget.play().catch(() => undefined) }}
-        onMouseLeave={event => { if (!event.currentTarget.paused) event.currentTarget.pause() }}
+        onMouseEnter={event => { if (!positionedByEditor.current && event.currentTarget.paused) void event.currentTarget.play().catch(() => undefined) }}
+        onMouseLeave={event => { if (!positionedByEditor.current && !event.currentTarget.paused) event.currentTarget.pause() }}
+        onSeeking={() => { positionedByEditor.current = true }}
         onPause={event => rememberFrame(event.currentTarget.currentTime)}
         onSeeked={event => rememberFrame(event.currentTarget.currentTime)} />
       {video.width && video.height && (
