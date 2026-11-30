@@ -263,7 +263,11 @@ class Exports:
             if self._cancel_requested(export_id):
                 raise ExportCanceled
             receipt = render(
-                temporary, state, assets, lambda: self._cancel_requested(export_id)
+                temporary,
+                state,
+                assets,
+                lambda: self._cancel_requested(export_id),
+                content_kind=job["content_kind"],
             )
             receipt.update(
                 contentKind=job["content_kind"],

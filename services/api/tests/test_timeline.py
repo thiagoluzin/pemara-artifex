@@ -18,6 +18,7 @@ from app.persistence.database import Database
 from app.timeline.assistant import TimelineAgent
 from app.timeline.contracts import TimelineApproval, TimelineProposalInput
 from app.timeline.exports import Exports
+from app.timeline.render import MediaInput, _command
 from app.workspace.errors import WorkspaceError
 
 from .test_generation import serve_artifex
@@ -210,7 +211,7 @@ def test_timeline_prompt_routes_through_mcp_and_exports_revision(
             http.post(f"{path}/exports", json=new_request(revision=3)).status_code
             == 422
         )
-        commands = new_request(revision=3, contentKind="live_action")
+        commands = new_request(revision=3, contentKind="animation")
         result = http.post(f"{path}/exports", json=commands)
         assert result.status_code == 202, result.text
         assert (
@@ -243,6 +244,61 @@ def test_timeline_prompt_routes_through_mcp_and_exports_revision(
         assert recovered["timelineResult"] == view["timelineResult"]
         assert http.post("/v1/codex/turns", json=request).json() == recovered
         assert http.get(path).json()["timeline"]["revision"] == 4
+
+
+@pytest.mark.parametrize(
+    ("source_size", "active_bounds"),
+    [
+        ((160, 90), (0, 0, 320, 180)),
+        ((272, 152), (0, 0, 320, 180)),
+        ((120, 90), (40, 0, 280, 180)),
+        ((90, 160), (108, 0, 210, 180)),
+    ],
+)
+def test_export_scales_picture_to_canvas(tmp_path, source_size, active_bounds):
+    source = tmp_path / "white.png"
+    Image.new("RGB", source_size, "white").save(source)
+    output = tmp_path / "revision.mp4"
+    state = dict(
+        width=320,
+        height=180,
+        durationFrames=1,
+        tracks=[dict(id="v", kind="video")],
+        clips=[
+            dict(
+                assetId="a",
+                trackId="v",
+                startFrame=0,
+                sourceInFrame=0,
+                sourceOutFrame=1,
+                volume=1,
+            )
+        ],
+    )
+    args, _ = _command(state, {"a": MediaInput(source, "image/png", False, "")}, output)
+    subprocess.run(args, check=True, timeout=15)
+    frame = subprocess.check_output(
+        [
+            args[0],
+            "-loglevel",
+            "error",
+            "-i",
+            str(output),
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "gray",
+            "-",
+        ]
+    )
+    bounds = (
+        Image.frombytes("L", (320, 180), frame)
+        .point(lambda x: 255 if x > 128 else 0)
+        .getbbox()
+    )
+    assert bounds == active_bounds
 
 
 def test_timeline_scope_overlap_and_export_cancel(workspace, media):

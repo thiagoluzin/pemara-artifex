@@ -16,7 +16,7 @@ function Get-ArtifexDevSession {
 
 function Get-ArtifexDevProcess($entry) {
     $process = Get-Process -Id ([int]$entry.id) -ErrorAction SilentlyContinue
-    if ($process -and $process.StartTime.ToFileTimeUtc().ToString() -eq $entry.startedAt) {
+    if ($process -and $process.StartTime -and $process.StartTime.ToFileTimeUtc().ToString() -eq $entry.startedAt) {
         $process
     }
 }

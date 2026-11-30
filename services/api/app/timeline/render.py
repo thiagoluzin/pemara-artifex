@@ -34,7 +34,12 @@ class MediaInput:
 
 
 def _command(
-    state: dict, assets: dict[str, MediaInput], output: Path, *, seek_near_trim: bool = False
+    state: dict,
+    assets: dict[str, MediaInput],
+    output: Path,
+    *,
+    seek_near_trim: bool = False,
+    encoder: str = "libx264",
 ) -> tuple[list[str], bool]:
     ffmpeg = shutil.which("ffmpeg.exe" if platform == "win32" else "ffmpeg")
     if not ffmpeg:
@@ -60,9 +65,14 @@ def _command(
     ]
     filters, picture, audio = [], [], []
     last = 0
+    aspect = f"({width}/{height})"
+    # Native video sizes round to model block boundaries (e.g. 1088x608 for 16:9).
+    # Cover within 1% of the target aspect. Fit wider aspect changes without cropping.
+    fit_width = f"if(lte(abs(dar/{aspect}-1),0.01),lte(dar,{aspect}),gte(dar,{aspect}))"
     format_video = (
-        f"scale=w='min(iw,{width})':h='min(ih,{height})':"
-        "force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,"
+        f"scale=w='if({fit_width},{width},-2)':h='if({fit_width},-2,{height})':"
+        "reset_sar=1:flags=lanczos,"
+        f"crop=w='min(iw,{width})':h='min(ih,{height})',"
         f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
     )
 
@@ -147,13 +157,12 @@ def _command(
             "-r",
             str(FPS),
             "-c:v",
-            "libx264",
-            "-threads",
-            "2",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "18",
+            encoder,
+            *(
+                ["-preset", "p6", "-rc", "vbr", "-cq", "18", "-b:v", "0"]
+                if encoder == "h264_nvenc"
+                else ["-threads", "2", "-preset", "veryfast", "-crf", "18"]
+            ),
             "-pix_fmt",
             "yuv420p",
             "-movflags",
@@ -217,8 +226,16 @@ def inspect_output(output: Path, state: dict, has_audio: bool) -> dict:
     }
 
 
-def render(output: Path, state: dict, assets: dict[str, MediaInput], canceled) -> dict:
-    args, audio = _command(state, assets, output)
+def render(
+    output: Path,
+    state: dict,
+    assets: dict[str, MediaInput],
+    canceled,
+    *,
+    content_kind: str,
+) -> dict:
+    encoder = "h264_nvenc" if content_kind in ("live_action", "mixed") else "libx264"
+    args, audio = _command(state, assets, output, encoder=encoder)
     with subprocess.Popen(
         args,
         stdin=subprocess.DEVNULL,
@@ -248,4 +265,4 @@ def render(output: Path, state: dict, assets: dict[str, MediaInput], canceled) -
             "EXPORT_FFMPEG_FAILED",
             "O FFmpeg não conseguiu montar os clipes desta revisão.",
         )
-    return inspect_output(output, state, audio)
+    return {**inspect_output(output, state, audio), "videoEncoder": encoder}

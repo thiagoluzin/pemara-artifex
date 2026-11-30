@@ -116,6 +116,16 @@ No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens d
 Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
 O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.
 
+## Estado do take no Cinema
+
+O Cinema registra a mídia depois de conferir o histórico do prompt e validar o arquivo do motor. Pode haver um intervalo entre a saída da fila do ComfyUI e a leitura do histórico. Nesse intervalo, o worker consulta novamente o mesmo prompt. A primeira ausência observada inicia uma janela de 120 segundos. Uma consulta que falha por perda de conexão mantém o pedido pendente de confirmação. O worker só registra execução incerta depois de voltar a consultar o motor e confirmar que o prompt continua ausente ao fim da janela.
+
+## Enquadramento da exportação
+
+Em **Projetos → Continuação e edição → Prévia e exportação da revisão**, o MP4 usa as dimensões da montagem. O exportador dimensiona cada clipe com Lanczos considerando a proporção de exibição. Para diferenças de até 1%, ele preenche o quadro e recorta o pequeno excedente de forma centralizada. Assim, um take H3 de 1088 × 608 ocupa todo o quadro Full HD. Quando as proporções diferem mais, o exportador mantém a imagem inteira e centraliza as barras no eixo necessário. A prévia da emenda usa a mesma regra de enquadramento.
+
+O tipo de produção **Live action** ou **Mista** seleciona o codificador H.264 NVENC para a exportação. O recibo informa o codificador em `videoEncoder`. Uma nova exportação da mesma revisão recebe seu próprio arquivo e preserva a montagem e as exportações anteriores.
+
 ## Corte por oclusão
 
 Na revisão atual de **Projetos → Continuação e edição**, escolha dois vídeos contíguos da mesma faixa no seletor **Par de takes**. **Sugerir corte** examina até dois segundos no final aparado de A e no início aparado de B. Por exemplo, uma coluna clara pode cobrir o primeiro plano pela direita e revelar o segundo no mesmo sentido.

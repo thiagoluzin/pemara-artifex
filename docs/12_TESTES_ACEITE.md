@@ -88,3 +88,5 @@ Cada fase gera `evidence/fase_NN.md` com commit SHA, máquina/versões relevante
 - Somente módulos prontos aparecem como operacionais.
 
 O [ensaio Nilo na oficina](../evidence/producao_nilo_20261124.md) registra a jornada executada, os arquivos e o limite entre verificação técnica e revisão humana.
+
+O [piloto O último trem](../evidence/fase_24_cinema_exportacao.md) registra o teste de reconciliação do Cinema e a comparação de duas exportações da mesma revisão pelo domínio. Para repetir a comparação, decodifique o mesmo quadro nos dois MP4, meça a área de imagem ativa e compare o hash da faixa de áudio.

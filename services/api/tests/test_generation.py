@@ -15,7 +15,7 @@ import uvicorn
 
 from app.assistant.bridge import CodexBridge
 from app.config import settings
-from app.generation.comfy import ComfyClient
+from app.generation.comfy import ComfyClient, ComfyError
 from app.generation.contracts import GenerationRequest, ManualEngine
 from app.generation.registry import (
     ENGINE_ID,
@@ -187,6 +187,52 @@ def test_worker_reconciles_lost_ack_without_resubmitting(local_generation):
     assert (
         database.files.root / verified["receipt"]["localRelativePath"]
     ).read_bytes() == fake.png
+
+
+def test_long_render_waits_for_history_without_resubmission(local_generation, monkeypatch):
+    fake, database, service, worker = local_generation
+    request = make_request(database)
+    job_id = service.jobs.submit(request, service.registry.select(request))["jobId"]
+    worker.tick()
+    worker.tick()
+    with database.transaction(write=True) as conn:
+        conn.execute(
+            "UPDATE jobs SET updated_at='2020-01-01T00:00:00Z' WHERE id=?", (job_id,)
+        )
+
+    def finish_between_reads(prompt_id):
+        fake.succeed(prompt_id)
+        return None
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker.client, "history", finish_between_reads)
+        worker.tick()
+    assert service.jobs.get(job_id)["stage"] == "RECONCILING"
+    with monkeypatch.context() as patch:
+
+        def offline():
+            raise ComfyError("COMFY_UNREACHABLE")
+
+        patch.setattr(worker.client, "runtime", offline)
+        patch.setattr("app.generation.worker.RECONCILE_SECONDS", 0)
+        worker.tick()
+        assert service.jobs.get(job_id)["status"] == "RUNNING"
+    worker.tick()
+    assert service.jobs.get(job_id)["status"] == "COMPLETED"
+    assert len(fake.submissions) == 1
+
+
+def test_confirmed_missing_prompt_expires_after_grace(local_generation, monkeypatch):
+    fake, database, service, worker = local_generation
+    request = make_request(database)
+    job_id = service.jobs.submit(request, service.registry.select(request))["jobId"]
+    worker.tick()
+    fake.queue.clear()
+    monkeypatch.setattr("app.generation.worker.RECONCILE_SECONDS", 0)
+    worker.tick()
+    assert service.jobs.get(job_id)["stage"] == "RECONCILING"
+    worker.tick()
+    assert service.jobs.get(job_id)["error"]["code"] == "COMFY_SUBMISSION_UNCONFIRMED"
 
 
 def test_worker_rejects_output_outside_owned_subfolder(local_generation):

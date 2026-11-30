@@ -347,7 +347,13 @@ class Worker:
                 self.jobs.transition(
                     identifier, ACTIVE, "INTERRUPTED", "INTERRUPTED", error=exc.code
                 )
-                return
+            # An unavailable runtime cannot confirm the absence of a submitted prompt.
+            return
+        # History and queue are separate reads. The prompt may finish between them.
+        # Start the grace period on its first confirmed absence, even for a long render.
+        if job["stage"] != "RECONCILING":
+            self.jobs.transition(identifier, ACTIVE, "RUNNING", "RECONCILING")
+            return
         elapsed = (
             datetime.now(timezone.utc) - datetime.fromisoformat(job["updated_at"])
         ).total_seconds()
