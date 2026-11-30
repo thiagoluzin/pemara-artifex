@@ -865,10 +865,10 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
     filters.get_by_role("button", name="Todos", exact=True).click()
     expect(page.get_by_text("Filme Capa Real")).to_be_visible()
 
-    # 2. #cinema: gatilho e popover Higgsfield Camera Motion
+    # 2. #cinema: gatilho e popover Direção de câmera
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
     page.get_by_role("button", name="Câmera: Livre", exact=True).click()
-    cam_dialog = page.get_by_role("dialog", name="Direção de câmera Higgsfield")
+    cam_dialog = page.get_by_role("dialog", name="Direção de câmera")
     expect(cam_dialog).to_be_visible()
     cam_dialog.get_by_role("button", name=re.compile(r"Push-in$")).click()
     expect(cam_dialog).to_have_count(0)

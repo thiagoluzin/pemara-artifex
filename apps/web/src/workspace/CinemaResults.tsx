@@ -167,7 +167,7 @@ export function CinemaResults({ projectId, latestJobId, catalog, profileId, work
         {onPickCameraPreset && (
           <div className="hf-showcase-block">
             <div className="hf-showcase-head">
-              <strong>Higgsfield Motion Presets</strong>
+              <strong>Presets de Câmera · Cinema</strong>
               <span>Clique em um movimento para aplicá-lo ao próximo take</span>
             </div>
             <div className="hf-showcase-grid">

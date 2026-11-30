@@ -407,10 +407,10 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
       }}>
         <div className="hf-dock-controls-col flow-capsule-controls">
           {standaloneCinema && cameraMenuOpen && (
-            <div className="flow-camera-popover" role="dialog" aria-label="Direção de câmera Higgsfield">
+            <div className="flow-camera-popover" role="dialog" aria-label="Direção de câmera">
               <div className="flow-camera-popover-head">
                 <div>
-                  <strong>Direção de Câmera · Higgsfield Motion</strong>
+                  <strong>Direção de Câmera · Movimentos</strong>
                   <span>Passe o mouse para pré-visualizar o movimento físico da câmera</span>
                 </div>
                 <button type="button" className="sidebar-drawer-close" aria-label="Fechar movimentos de câmera" onClick={() => setCameraMenuOpen(false)}>✕</button>

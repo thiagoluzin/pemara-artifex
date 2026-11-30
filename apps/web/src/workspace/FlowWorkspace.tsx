@@ -33,7 +33,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
         <div>
           <div className="hf-hero-kicker">
             <span className="flow-pill-dot" aria-hidden="true" />
-            <span>GOOGLE FLOW · SCENEBUILDER</span>
+            <span>ARTIFEX · SCENEBUILDER</span>
           </div>
           <h1>Flow Scenebuilder</h1>
           <p className="item-meta">Monte, encadeie e exporte cenas contínuas em 24 fps com prévia em sequência.</p>
