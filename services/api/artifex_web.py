@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import os
 import re
@@ -10,6 +11,7 @@ from contextlib import asynccontextmanager
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from http.cookies import CookieError, Morsel, SimpleCookie
 from pathlib import Path
+from time import monotonic
 
 import httpx
 import uvicorn
@@ -39,6 +41,7 @@ LOGIN_CSP = (
 )
 AUTH_COOKIE_VALUE = re.compile(r"[A-Za-z0-9_.~+/=-]{1,2048}\Z")
 SESSION = re.compile(r"[A-Za-z0-9_-]{43}\Z")
+SESSION_CACHE_MAX = 256
 API = re.compile(
     r"/v1/(?:health|capabilities|sonus(?:/.*)?|music|quick|cinema/options|"
     r"(?:codex/(?:turns|projects/[0-9a-f-]+/drafts)|projects|assets|engines|profiles|loras|generations)(?:/.*)?)\Z"
@@ -121,17 +124,40 @@ async def _check_maestro_session(token: str, client: httpx.AsyncClient) -> bool:
     return True
 
 
+def _session_key(token: str) -> str:
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
 async def _valid_session(request: Request, client: httpx.AsyncClient) -> bool:
     token = request.cookies.get("maestro_session", "")
     if not SESSION.fullmatch(token):
         return False
+    key = _session_key(token)
+    cache: dict[str, float] = request.app.state.session_cache
+    ttl: float = request.app.state.session_cache_ttl
+    if ttl > 0 and request.method in ("GET", "HEAD") and cache.get(key, 0.0) > monotonic():
+        return True
     inflight: dict[str, asyncio.Task[bool]] = request.app.state.session_checks
-    task = inflight.get(token)
+    task = inflight.get(key)
     if task is None:
         task = asyncio.create_task(_check_maestro_session(token, client))
-        inflight[token] = task
-        task.add_done_callback(lambda _: inflight.pop(token, None))
-    return await asyncio.shield(task)
+        inflight[key] = task
+        task.add_done_callback(lambda _: inflight.pop(key, None))
+    valid = await asyncio.shield(task)
+    if valid:
+        if ttl > 0:
+            now = monotonic()
+            if len(cache) >= SESSION_CACHE_MAX:
+                expired = [entry for entry, exp in cache.items() if exp <= now]
+                for entry in expired:
+                    cache.pop(entry, None)
+                if len(cache) >= SESSION_CACHE_MAX:
+                    oldest = min(cache, key=cache.__getitem__)
+                    cache.pop(oldest, None)
+            cache[key] = now + ttl
+    else:
+        cache.pop(key, None)
+    return valid
 
 
 def _auth_cookies(response: httpx.Response) -> list[tuple[str, Morsel]]:
@@ -151,6 +177,10 @@ def _auth_cookies(response: httpx.Response) -> list[tuple[str, Morsel]]:
 
 async def _login(request: Request, client: httpx.AsyncClient) -> Response:
     path = request.url.path
+    if path == "/logout":
+        token = request.cookies.get("maestro_session", "")
+        if SESSION.fullmatch(token):
+            request.app.state.session_cache.pop(_session_key(token), None)
     body = None
     headers = _login_headers(request)
     if request.method == "POST":
@@ -274,6 +304,7 @@ def create_web(
     upstream_url: str | None = None,
     bridge_origin: str | None = None,
     bridge_token: str | None = None,
+    session_cache_ttl: float | None = None,
 ) -> FastAPI:
     resolved_upstream = upstream_url or os.environ.get("ARTIFEX_UPSTREAM_URL") or BRIDGE
     resolved_token = (
@@ -286,10 +317,18 @@ def create_web(
         or os.environ.get("ARTIFEX_BRIDGE_ORIGIN")
         or resolved_upstream
     )
+    raw_ttl = (
+        session_cache_ttl
+        if session_cache_ttl is not None
+        else float(os.environ.get("ARTIFEX_SESSION_CACHE_TTL", "0") or 0)
+    )
+    resolved_ttl = max(0.0, float(raw_ttl))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.session_checks = {}
+        app.state.session_cache = {}
+        app.state.session_cache_ttl = resolved_ttl
         async with httpx.AsyncClient(
             transport=transport,
             trust_env=False,

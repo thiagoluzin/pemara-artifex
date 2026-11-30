@@ -66,17 +66,22 @@ export function CinemaControls({ options, draft, change, destination, destinatio
     }}>{options.engines.map(e => <option key={e.profileId} value={e.profileId} disabled={!Object.values(e.modes).some(m => m.available)}>
       {e.name}{Object.values(e.modes).some(m => m.available) ? '' : ' · indisponível'}
     </option>)}</select></label>
+  const tierSelect = !fixed && <label className="field flow-pill-field"><span>Perfil do vídeo</span><select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => changeFormat({tier:e.target.value as Tier})}>
+    {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
+  </select></label>
+  const hasNativeAudio = draft.profileId === 'h3_omni_willian_v1' || draft.profileId === 'h3_singularity_v2'
   return <>
     <div className="cinema-basic-controls flow-capsule-pills">
     <label className="field flow-pill-field"><span>Modo de vídeo</span><select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
       {Object.entries(modes).map(([id, row]) => <option key={id} value={id} disabled={!row.available}>{directed ? 'Quatro poses na timeline' : modeLabels[id as Mode]}{row.available ? '' : ' · indisponível'}</option>)}
     </select></label>
+    {tierSelect}
     <label className="field flow-pill-field"><span>Tipo de produção</span><select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => changeFormat({contentKind:e.target.value as ShotDraft['contentKind']})}>
       <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
     </select></label>
     {destinationField && <div className="flow-pill-slot">{destinationField}</div>}
     {capsuleExtras}
-    {tier && <span className="flow-spec-badge">124q · 24fps · 5s{draft.profileId === 'h3_omni_willian_v1' ? ' · áudio' : ''}</span>}
+    {tier && <span className="flow-spec-badge">{draft.orientation === 'portrait' ? `${tier.height}×${tier.width}` : `${tier.width}×${tier.height}`} · {engine?.fixedSteps ?? tier.steps}p · 24fps{hasNativeAudio ? ' · áudio' : ''}</span>}
     </div>
     {(!options.workerReady || (fixed ? !fixedReady : !modeState?.available)) && <p className="panel-note" role="status">
       {options.workerReady ? 'Confira o motor e o modo de vídeo disponíveis.' : 'A geração de vídeo está temporariamente indisponível.'}
@@ -120,11 +125,8 @@ export function CinemaControls({ options, draft, change, destination, destinatio
         </div><figcaption>{label}</figcaption>
       </figure>)}
     </div>}
-      {!fixed && <><label className="field">Perfil do vídeo<select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => changeFormat({tier:e.target.value as Tier})}>
-      {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
-      </select></label>
-      <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => changeFormat({orientation:e.target.value as ShotDraft['orientation']})}>
-        <option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label></>}
+      {!fixed && <label className="field">Orientação do vídeo<select aria-label="Orientação do vídeo" value={draft.orientation} onChange={e => changeFormat({orientation:e.target.value as ShotDraft['orientation']})}>
+        <option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label>}
     {!fixed && <details onToggle={e=>setShowAdapters(e.currentTarget.open)}><summary>Compatibilidade de LoRAs deste modo</summary>
       {adapters.loading && <p role="status">Consultando arquivos locais…</p>}
       {adapters.error && <button type="button" onClick={adapters.reload}>Consultar LoRAs novamente</button>}

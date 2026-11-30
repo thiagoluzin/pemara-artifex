@@ -155,7 +155,7 @@ class SavedCameraPlanSource(StrictModel):
 
 class TextVideoConsent(StrictModel):
     projectId: UUID4
-    profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_omni_willian_v1", "h3_pika_native_v1", "h3_choreography_v1"]
+    profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2", "h3_pika_native_v1", "h3_choreography_v1"]
     clipMode: Literal["text", "first", "pair", "reference"] = "text"
     videoTier: Literal["draft", "production", "hero", "master"] = "production"
     orientation: Literal["landscape", "portrait"] = "landscape"
@@ -175,8 +175,8 @@ class TextVideoConsent(StrictModel):
             raise ValueError("O zoom do plano salvo exige animação H3 Base Draft horizontal com uma âncora inicial.")
         if self.profileId == "fasth3_text_video_v1" and self.clipMode != "text":
             raise ValueError("FastH3 V2 aceita texto.")
-        if self.profileId in ("h3_omni_native_v1", "h3_omni_willian_v1") and self.clipMode != "reference":
-            raise ValueError("Omni exige referência de imagem.")
+        if self.profileId in ("h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2") and self.clipMode != "reference":
+            raise ValueError("Este perfil exige referência de imagem.")
         count = len(self.referenceAssetIds)
         expected = {"text": (0,), "first": (1,), "pair": (2,), "reference": (1, 2, 3)}
         if self.profileId == "h3_choreography_v1":

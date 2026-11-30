@@ -12,6 +12,7 @@ param(
     [string]$SeedVcCli = $env:ARTIFEX_SEEDVC_CLI,
     [string]$SeedVcModels = $env:ARTIFEX_SEEDVC_MODELS,
     [string]$TunnelConfig = $env:ARTIFEX_TUNNEL_CONFIG,
+    [double]$SessionCacheTtl = 5,
     [switch]$SkipCodex,
     [switch]$SkipImago,
     [switch]$SkipCinema,
@@ -138,6 +139,7 @@ if (-not $SkipWeb) {
         UpstreamUrl = "http://127.0.0.1:$ApiPort"
         BridgeOrigin = "http://127.0.0.1:$WebPort"
         BridgeToken = $sharedToken
+        SessionCacheTtl = $SessionCacheTtl
     }
     if ($TunnelConfig) { $webArgs['TunnelConfig'] = $TunnelConfig }
     & (Join-Path $PSScriptRoot 'start_web.ps1') @webArgs

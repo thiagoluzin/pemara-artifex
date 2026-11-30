@@ -245,3 +245,62 @@ def test_web_direct_api_token_injection_and_singleflight_session_check(tmp_path)
             read_bounded_zip_entry(zf, "catalogo.json", 64 * 1024)
     with pytest.raises(ValueError, match="limite"):
         _pump(io.BytesIO(b"x" * (128 * 1024)), limit=32 * 1024)
+
+
+def test_web_session_cache_coalesces_reads_invalidates_logout_and_bypasses_writes(tmp_path):
+    (tmp_path / "index.html").write_text("<h1>ARTIFEX</h1>", encoding="utf-8")
+    token = "c" * 43
+    active = True
+    maestro_calls = 0
+
+    async def upstream(request: httpx.Request) -> httpx.Response:
+        nonlocal active, maestro_calls
+        if request.url.port == 9501:
+            maestro_calls += 1
+            if request.url.path == "/logout":
+                active = False
+                return httpx.Response(
+                    302,
+                    headers={
+                        "Location": "/login",
+                        "Set-Cookie": "maestro_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict; Secure",
+                    },
+                )
+            assert request.url.path == "/api/maestro/tool-link"
+            if active and request.headers.get("cookie") == f"maestro_session={token}":
+                return httpx.Response(404, json={"ok": False, "erro": "Ferramenta desconhecida"})
+            return httpx.Response(401)
+        return httpx.Response(200, json={"ok": True})
+
+    app = create_web(
+        tmp_path,
+        transport=httpx.MockTransport(upstream),
+        session_cache_ttl=5.0,
+    )
+    with TestClient(
+        app,
+        base_url=ORIGIN,
+        headers={"X-Forwarded-Proto": "https", "Cookie": f"maestro_session={token}"},
+        client=("127.0.0.1", 41002),
+    ) as client:
+        for _ in range(4):
+            assert client.get("/v1/projects").status_code == 200
+        assert maestro_calls == 1
+
+        # Writes bypass the read cache and always verify with Maestro.
+        assert client.post("/v1/projects", json={}, headers={"Origin": ORIGIN}).status_code == 200
+        assert maestro_calls == 2
+
+        # Logout clears cached token immediately even before Maestro TTL expires.
+        out = client.post("/logout", headers={"Origin": ORIGIN}, follow_redirects=False)
+        assert out.status_code == 303
+        assert client.get("/v1/projects", headers={"Cookie": f"maestro_session={token}"}).status_code == 401
+
+        # Reset active session, prime cache, revoke upstream, then confirm write failure evicts cache.
+        active = True
+        calls_before = maestro_calls
+        assert client.get("/v1/projects", headers={"Cookie": f"maestro_session={token}"}).status_code == 200
+        assert maestro_calls == calls_before + 1
+        active = False
+        assert client.post("/v1/projects", json={}, headers={"Origin": ORIGIN, "Cookie": f"maestro_session={token}"}).status_code == 401
+        assert client.get("/v1/projects", headers={"Cookie": f"maestro_session={token}"}).status_code == 401

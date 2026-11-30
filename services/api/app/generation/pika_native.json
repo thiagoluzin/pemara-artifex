@@ -149,7 +149,9 @@
       ],
       "filename_prefix": "result",
       "format": "mp4",
-      "format.codec": "h264"
+      "format.codec": "h264",
+      "format.codec.encoding": "re-encode",
+      "format.codec.encoding.crf": 16.0
     }
   },
   "8": {

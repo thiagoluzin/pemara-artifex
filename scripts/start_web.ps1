@@ -3,7 +3,8 @@ param(
     [string]$TunnelConfig,
     [string]$UpstreamUrl,
     [string]$BridgeOrigin,
-    [string]$BridgeToken
+    [string]$BridgeToken,
+    [double]$SessionCacheTtl = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +18,7 @@ $lock = [IO.File]::Open((Join-Path $state 'start.lock'), 'OpenOrCreate', 'ReadWr
 $previousUpstreamUrl = $env:ARTIFEX_UPSTREAM_URL
 $previousBridgeOrigin = $env:ARTIFEX_BRIDGE_ORIGIN
 $previousBridgeToken = $env:ARTIFEX_BRIDGE_TOKEN
+$previousSessionCacheTtl = $env:ARTIFEX_SESSION_CACHE_TTL
 
 function Get-OwnedProcess($record) {
     if ($null -eq $record) { return }
@@ -32,6 +34,9 @@ try {
     if ($UpstreamUrl) { $env:ARTIFEX_UPSTREAM_URL = $UpstreamUrl }
     if ($BridgeOrigin) { $env:ARTIFEX_BRIDGE_ORIGIN = $BridgeOrigin }
     if ($BridgeToken) { $env:ARTIFEX_BRIDGE_TOKEN = $BridgeToken }
+    if ($SessionCacheTtl -gt 0) {
+        $env:ARTIFEX_SESSION_CACHE_TTL = $SessionCacheTtl.ToString([Globalization.CultureInfo]::InvariantCulture)
+    }
     $session = @{}
     if (Test-Path -LiteralPath $sessionFile) {
         $parsed = Get-Content -LiteralPath $sessionFile -Raw | ConvertFrom-Json
@@ -91,5 +96,6 @@ try {
     $env:ARTIFEX_UPSTREAM_URL = $previousUpstreamUrl
     $env:ARTIFEX_BRIDGE_ORIGIN = $previousBridgeOrigin
     $env:ARTIFEX_BRIDGE_TOKEN = $previousBridgeToken
+    $env:ARTIFEX_SESSION_CACHE_TTL = $previousSessionCacheTtl
     $lock.Dispose()
 }

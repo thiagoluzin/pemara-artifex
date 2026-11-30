@@ -53,6 +53,12 @@
       "minimax_h3_audio_vae_fp32.safetensors",
       "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors"
     ],
+    "h3_singularity_v2": [
+      "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "minimax_h3_video_vae_int8_convrot.safetensors",
+      "minimax_h3_audio_vae_fp32.safetensors"
+    ],
     "pika_flex": [
       "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
       "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
@@ -118,6 +124,15 @@
         "h3-video"
       ],
       "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+    },
+    "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors": {
+      "status": "unverified",
+      "sourceUrl": "https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/blob/baa9498dc89231cc1577482ad329c8f39d5ca7d6/Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors",
+      "terms": [
+        "h3-video"
+      ],
+      "note": "Derivado comunitário Ref2VA sobre MiniMax H3; SHA-256 conferido no disco local e termos da base aplicáveis.",
+      "sha256": "d7637c2c35cd30facd9e93778c491f6d82f91c4a441aecbdb4c384a62a5f3d9f"
     },
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": {
       "status": "matched",

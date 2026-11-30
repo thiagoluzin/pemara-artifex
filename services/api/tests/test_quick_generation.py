@@ -207,6 +207,7 @@ def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adap
     (quick_video.BASE, "first", 1), (quick_video.BASE, "pair", 2),
     (quick_video.OMNI, "reference", 3), (quick_video.PIKA, "reference", 2),
     (quick_video.OMNI_WILLIAN, "reference", 2),
+    (quick_video.SINGULARITY, "reference", 2),
     (quick_video.PIKA, "pair", 2),
 ])
 def test_native_anchors_bind_contract_and_workflow(profile, mode, count):
@@ -256,3 +257,47 @@ def test_willian_omni_binds_exact_lora_and_native_audio_without_changing_omni(mo
     assert registry.native_mode(profile, "reference") == (
         "incompatible_runtime", ["OMNI_WILLIAN_LORA_HASH_MISMATCH"], (),
     )
+
+
+def test_video_quality_defaults_disable_spectrum_on_short_schedules_and_enable_singularity():
+    from pathlib import Path
+    from app.generation import cinema_profile
+
+    gen_dir = Path(quick_video.__file__).resolve().parent
+    for workflow_name, save_node in (("quick_h3.json", "20"), ("pika_native.json", "17"), ("h3_fl2va.json", "20")):
+        wf = json.loads((gen_dir / workflow_name).read_text("utf-8"))
+        save_inputs = wf[save_node]["inputs"]
+        assert save_inputs["format.codec.encoding"] == "re-encode"
+        assert save_inputs["format.codec.encoding.crf"] == 16.0
+    assert "format.codec.encoding" not in cinema_profile.GRAPH["20"]["inputs"] or cinema_profile.GRAPH["20"]["inputs"]["format.codec.encoding.crf"] == 16.0
+
+    for tier, expected_enabled in (("draft", False), ("production", False), ("hero", False), ("master", True)):
+        g = quick_video.native_graph(
+            {"profileId": quick_video.BASE, "clipMode": "text", "videoTier": tier, "prompt": "Teste.", "contentKind": "live_action"},
+            12, "job-tier",
+        )
+        assert g["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is expected_enabled
+        assert g["2"]["inputs"]["shift_video"] == 12.0
+        assert g["6"]["inputs"]["prompt"].startswith("Teste.\nPhotorealistic live-action cinematography")
+
+    g_fast = quick_video.native_graph({"profileId": quick_video.PROFILE, "clipMode": "text", "prompt": "Barco.", "contentKind": "animation"}, 1, "job-fast")
+    assert g_fast["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is False
+    assert g_fast["2"]["inputs"]["shift_video"] == 10.0
+
+    req = {"profileId": quick_video.SINGULARITY, "clipMode": "reference", "referenceAssetIds": ["a", "b"], "prompt": "Luta na chuva.", "contentKind": "live_action"}
+    g_sing = quick_video.native_graph(req, 77, "job-sing")
+    assert g_sing["1"]["inputs"]["unet_name"] == "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors"
+    assert g_sing["2"]["inputs"]["shift_video"] == 12.0
+    assert g_sing["8"]["inputs"]["steps"] == 8
+    assert g_sing["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is False
+    assert g_sing["6"]["inputs"]["ref_image_size"] == "max"
+    assert g_sing["omni_audio"]["inputs"]["samples"] == ["12", 1]
+    assert g_sing["15"]["inputs"]["audio"] == ["omni_audio", 0]
+    assert "Preserve the exact subject appearance" in g_sing["6"]["inputs"]["prompt"]
+
+    with pytest.raises(ValidationError):
+        TextVideoRequest.model_validate({
+            "projectId": QUICK_COLLECTION, "requestId": str(uuid4()),
+            "profileId": quick_video.SINGULARITY, "clipMode": "text",
+            "contentKind": "live_action", "prompt": "Sem ref",
+        })

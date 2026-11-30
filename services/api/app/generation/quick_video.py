@@ -75,7 +75,7 @@ def manifest(registry, profile=PROFILE):
             "aspectRatios": ["16:9", "9:16"],
             "maxReferences": max((max(counts, default=0) for _, _, _, counts in checked), default=0),
             "supportsLora": False,
-            **({"supportsNativeAudio": True} if profile == OMNI_WILLIAN else {}),
+            **({"supportsNativeAudio": True} if profile in (OMNI_WILLIAN, SINGULARITY) else {}),
         },
     }
 
@@ -85,19 +85,21 @@ ZOOM = "center_zoom_125"
 CHOREO = "h3_choreography_v1"
 OMNI = "h3_omni_native_v1"
 OMNI_WILLIAN = "h3_omni_willian_v1"
+SINGULARITY = "h3_singularity_v2"
 PIKA = "h3_pika_native_v1"
 VARIANTS = {
     PROFILE: (ENGINE, "FastH3 8-Step V2", ("text",)),
     BASE: ("h3_base_native", "MiniMax H3 Base", ("text", "first", "pair", "reference")),
     OMNI: ("fasth3_omni", "FastH3-Omni", ("reference",)),
     OMNI_WILLIAN: ("fasth3_omni_willian", "FastH3-Omni · Willian (+ LoRA)", ("reference",)),
+    SINGULARITY: ("h3_singularity_v2", "MiniMax H3 Singularity V2 (+ Áudio)", ("reference",)),
     PIKA: ("pika_flex", "Pika Flex", ("text", "first", "pair", "reference")),
     CHOREO: ("h3_choreography", "MiniMax H3 Ref2VA · Coreografia", ("reference",)),
 }
 MODE_INTENTS = {"text":"text_to_video","first":"image_to_video","pair":"first_last_frame","reference":"reference_to_video"}
 ENGINE_IDS = {values[0] for values in VARIANTS.values()}
-TIERS = {"draft": (1024, 576, 6), "production": (1088, 608, 10),
-         "hero": (1344, 768, 14), "master": (1344, 768, 20)}
+TIERS = {"draft": (1024, 576, 10), "production": (1088, 608, 14),
+         "hero": (1344, 768, 18), "master": (1344, 768, 20)}
 PIKA_GRAPH = json.loads(Path(__file__).with_name("pika_native.json").read_text("utf-8"))
 AUDIO_VAE = ("vae", "minimax_h3_audio_vae_fp32.safetensors", 605254808, "VAELoader", "vae_name")
 
@@ -120,12 +122,33 @@ def files_for(profile, mode):
     if profile in (OMNI, OMNI_WILLIAN):
         diffusion = ("diffusion_models", "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
                      22213723064, "UNETLoader", "unet_name")
+    elif profile == SINGULARITY:
+        diffusion = ("diffusion_models", "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors",
+                     20967647456, "UNETLoader", "unet_name")
     files = (diffusion, *MODEL_FILES[2:])
     if profile == PIKA:
         return (*files, AUDIO_VAE, ("loras", f"pika_h3_flex_{family}_v1_bf16.safetensors", 1956172304, "LoraLoaderModelOnly", "lora_name"))
     if profile == OMNI_WILLIAN:
         return (*files, AUDIO_VAE, ("loras", WILLIAN_OMNI_LORA, 620278400, "LoraLoaderModelOnly", "lora_name"))
     return (*files, AUDIO_VAE) if mode == "reference" else files
+
+
+def _compose_prompt(request: dict) -> str:
+    base = (request.get("prompt") or "").strip()
+    if not base:
+        return ""
+    if "coherent continuous motion" in base.lower():
+        return base
+    kind = request.get("contentKind")
+    if kind == "live_action":
+        cues = "Photorealistic live-action cinematography, natural motivated lighting, crisp textures, consistent facial identity and wardrobe, smooth coherent continuous motion at 24fps with no flickering or warping."
+    elif kind == "animation":
+        cues = "Consistent illustrated animation style, clean stable linework and palette, coherent continuous motion at 24fps with no flickering or ghosting."
+    else:
+        cues = "Coherent continuous motion at 24fps, stable lighting and subject proportions across every frame with no flickering or warping."
+    if request.get("clipMode") in ("first", "pair", "reference"):
+        cues += " Preserve the exact subject appearance, lighting, and environment from the reference frame(s)."
+    return f"{base}\n{cues}"
 
 
 def native_graph(request, seed, job_id):
@@ -138,22 +161,26 @@ def native_graph(request, seed, job_id):
     if pika:
         graph["2"]["inputs"]["lora_name"] = files[-1][1]
     else:
-        graph["8"]["inputs"]["steps"] = TIERS[request.get("videoTier", "production")][2] if profile in (BASE, CHOREO) else 8
+        steps = TIERS[request.get("videoTier", "production")][2] if profile in (BASE, CHOREO) else 8
+        graph["8"]["inputs"]["steps"] = steps
+        # Disable Spectrum spectral forecasting on short step schedules so distilled/low-step schedules execute 100% real UNet steps.
+        graph["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] = steps >= 20
+        if profile != PROFILE:
+            graph["2"]["inputs"]["shift_video"] = 12.0
     cond = graph["8" if pika else "6"]
     args = cond["inputs"]
     args["width"], args["height"] = dimensions(request)
-    args["prompt"] = request.get("prompt", "")
+    args["prompt"] = _compose_prompt(request)
     if mode == "reference":
         cond["class_type"] = "MiniMaxH3ReferenceToVideo"
         if not pika:
             graph["audio_vae"] = {"class_type":"VAELoader", "inputs":{"vae_name":AUDIO_VAE[1]}}
-        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile in (OMNI, OMNI_WILLIAN) else "match")
-    if profile in (OMNI, OMNI_WILLIAN):
-        graph["2"]["inputs"]["shift_video"] = 12.0
+        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile in (OMNI, OMNI_WILLIAN, SINGULARITY) else "match")
     if profile == OMNI_WILLIAN:
         graph["willian_lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
             "model": ["1", 0], "lora_name": WILLIAN_OMNI_LORA, "strength_model": 1.0}}
         graph["2"]["inputs"]["model"] = ["willian_lora", 0]
+    if profile in (OMNI_WILLIAN, SINGULARITY):
         graph["omni_audio"] = {"class_type": "LTXVAudioVAEDecode", "inputs": {
             "samples": ["12", 1], "audio_vae": ["audio_vae", 0]}}
         graph["15"]["inputs"]["audio"] = ["omni_audio", 0]
@@ -243,10 +270,10 @@ def finish(worker, job, runtime, history):
             or Fraction(video.get("avg_frame_rate", "0")) != 24
         ):
             raise ValueError("Vídeo FastH3 fora do perfil solicitado.")
-        if req["profileId"] == OMNI_WILLIAN and not any(
+        if req["profileId"] in (OMNI_WILLIAN, SINGULARITY) and not any(
             stream.get("codec_type") == "audio" for stream in streams
         ):
-            raise ValueError("O vídeo do perfil Willian chegou sem o áudio nativo.")
+            raise ValueError("O vídeo deste perfil chegou sem o áudio nativo.")
         sha = hashlib.sha256(content).hexdigest()
 
         def finalize(conn, asset):
