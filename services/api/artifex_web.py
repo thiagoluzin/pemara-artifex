@@ -423,9 +423,19 @@ def create_web(
     @app.get("/sair", include_in_schema=False)
     async def sign_out():
         return Response(
-            '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Sair do ARTIFEX</title>'
-            '<h1>Sair do ARTIFEX</h1><form method="post" action="/logout"><button>Sair</button></form>'
-            '<p><a href="/">Voltar ao estúdio</a></p></html>',
+            '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Sair do ARTIFEX</title>'
+            '<link rel="stylesheet" href="/assets/artifex-login.css"></head><body>'
+            '<main class="card" aria-labelledby="logout-heading">'
+            '<div class="brand"><span class="mark" aria-hidden="true">A</span>'
+            '<span>ARTIFEX</span><span class="studio-pill">Estúdio</span></div>'
+            '<h1 id="logout-heading">Sair do ARTIFEX</h1>'
+            '<p>Encerre sua sessão web neste navegador mantendo os trabalhos na GPU local.</p>'
+            '<form method="post" action="/logout"><button type="submit">Sair</button></form>'
+            '<a class="secondary-link" href="/">Voltar ao estúdio</a>'
+            '<p class="meta-note">Sessão protegida pelo Maestro · GPU local</p>'
+            '</main></body></html>',
             media_type="text/html",
         )
 

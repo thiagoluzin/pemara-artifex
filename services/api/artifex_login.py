@@ -22,9 +22,9 @@ def render_login(csrf: str, status: int) -> str:
         <form method="post" action="/login">
           <input type="hidden" name="csrf_token" value="{escape(csrf, quote=True)}">
           <label for="usuario">Usuário</label>
-          <input id="usuario" name="usuario" autocomplete="username" required>
+          <input id="usuario" name="usuario" autocomplete="username" placeholder="Seu usuário do Maestro" required>
           <label for="senha">Senha</label>
-          <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+          <input id="senha" name="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
           <button type="submit">Entrar no ARTIFEX</button>
         </form>
     """
@@ -41,11 +41,16 @@ def render_login(csrf: str, status: int) -> str:
 </head>
 <body>
   <main class="card" aria-labelledby="login-heading">
-    <div class="brand"><span class="mark" aria-hidden="true">A</span><span>ARTIFEX</span></div>
+    <div class="brand">
+      <span class="mark" aria-hidden="true">A</span>
+      <span>ARTIFEX</span>
+      <span class="studio-pill">Estúdio</span>
+    </div>
     <h1 id="login-heading">Entre no estúdio</h1>
-    <p>Acesse com sua conta do Maestro.</p>
+    <p>Acesse com sua conta do Maestro para criar e continuar filmes.</p>
     {feedback}
     {form}
+    <p class="meta-note">Sessão protegida pelo Maestro · GPU local</p>
   </main>
 </body>
 </html>"""
