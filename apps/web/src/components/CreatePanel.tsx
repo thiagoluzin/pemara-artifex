@@ -38,12 +38,6 @@ const sides = { left: 'Esquerda', right: 'Direita', top: 'Superior', bottom: 'In
 const REQUEST_LIMIT = 24000
 const CAMERA_NUMBER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 
-const CINEMA_LOOK_PRESETS = [
-  { label: 'Livre', value: '' },
-  { label: 'Realismo', value: 'Tratamento fotorrealista, materiais e iluminação naturais.' },
-  { label: 'Desenho', value: 'Desenho animado em 2D, contornos definidos e cor plana.' },
-  { label: 'Videogame', value: 'Visual de videogame 3D, personagens e cenários estilizados em tempo real.' },
-] as const
 
 function describePose(pose: CameraPose) {
   const format = (value: number) => CAMERA_NUMBER.format(value)
@@ -302,9 +296,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     busyHere && latest.status === 'unconfirmed' ? 'Consultando o pedido…'
       : latest.error ? MESSAGES[latest.error] ?? TURN_MESSAGES.failed : TURN_MESSAGES[latest.status]
   )
-  const engineReady = standaloneCinema
-    ? !!catalog.data?.workerReady
-    : state.status === 'available' || state.status === 'unavailable' ? state.generationReady : false
   const activeCapsuleCamera = CAPSULE_CAMERA_PRESETS.find(item => item.prompt === direction) ?? CAPSULE_CAMERA_PRESETS[0]
 
   const destinationField = (
@@ -321,7 +312,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           ...(current.useSavedCameraPlan ? { cameraProfile: undefined, useSavedCameraPlan: false } : {}),
         }))
       }}>
-        <option value="">Galeria avulsa · sem projeto</option>
+        <option value="">Galeria de criações · sem projeto</option>
         {projectList.data?.items.map(({ project }) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </select>
     </label>
@@ -334,13 +325,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           <h2 id="panel-title" ref={headingRef} tabIndex={-1}>
             {standalone ? (module === 'imago' ? 'Imago' : 'Cinema') : 'Conversa com o Codex'}
           </h2>
-          {standalone && (
-            <p className="item-meta">
-              {module === 'imago'
-                ? 'Stills 2K/4K, máscara e referência'
-                : 'Direção física de shots em 16:9'}
-            </p>
-          )}
         </div>
         {standalone && (
           <StudioModeBar
@@ -349,8 +333,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             isQuickCollection={isQuickDestination}
             ingredientsOpen={ingredientsOpen}
             onToggleIngredients={() => setIngredientsOpen(open => !open)}
-            codexReady={state.status === 'available'}
-            engineReady={engineReady}
+            referencesReady={!!destination}
           />
         )}
         {module !== 'sonus' && (
@@ -363,7 +346,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                 Ver resultados
               </button>
             )}
-            {!standaloneCinema && <a className="text-button" href="#avulsos">Galeria avulsa</a>}
+            {!standaloneCinema && <a className="text-button" href="#avulsos">Galeria de criações</a>}
           </div>
         )}
       </div>
@@ -387,6 +370,8 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           projectId: destination, firstFrameAssetId: shot.refs[0], lastFrameAssetId: shot.refs[1], guide: { assetId: shot.guide, frame: 62 },
           automaticRetakes: 0, contentKind: shot.contentKind, userApproval: true,
         } : { projectId: destination, profileId: shot.profileId, clipMode: shot.mode as Exclude<ShotDraft['mode'], 'fixed'>,
+          ...(['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(shot.profileId) ? {fifteenSeconds:!!shot.fifteenSeconds,spectrum:shot.spectrum!==false} : {}),
+          ...(shot.mode==='reference' && shot.lightingAnchorAssetIds?.length && shot.lightingAnchorAssetIds.every(id=>shot.refs.includes(id)) ? {lightingAnchorAssetIds:shot.lightingAnchorAssetIds} : {}),
           referenceAssetIds: shot.refs, orientation: shot.orientation, videoTier: shot.tier, contentKind: shot.contentKind, ...(shot.motion ? { motion: shot.motion } : {}), ...(shot.cameraProfile ? { cameraProfile: shot.cameraProfile } : {}),
           ...(shot.useSavedCameraPlan && compatiblePlan ? { cameraPlanSource: compatiblePlan } : {}), userApproval: true }
         : profile ? { projectId: destination, profileId: profile.id, aspectRatio: profile.aspectRatio, imageMode, ...(imageMode === 'mask' ? { maskAssetId: maskId } : {}),
@@ -405,6 +390,31 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           setVideoApproved(false)
         }
       }}>
+          <div className="field hf-prompt-box">
+            <div className="hf-prompt-label-row">
+              <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
+              <kbd className="hf-shortcut-hint" aria-hidden="true">Ctrl + Enter</kbd>
+            </div>
+            <textarea
+              ref={promptField}
+              id="creation-request"
+              value={draft}
+              onChange={(event) => setDrafts((current) => ({ ...current, [module]: event.target.value }))}
+              placeholder={mode?.example}
+              maxLength={REQUEST_LIMIT}
+              rows={4}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+            {standaloneCinema && continued && shot.refs[0] === continued.anchor && (
+              <p className="panel-note hf-anchor-pill" role="status">Quadro {continued.frame + 1} como âncora inicial. Descreva o que acontece a seguir.</p>
+            )}
+            {prompt.length > REQUEST_LIMIT && <p className="panel-note" role="status">Encurte o pedido para incluir as opções de direção.</p>}
+          </div>
         <div className="hf-dock-controls-col flow-capsule-controls">
           {standaloneCinema && cameraMenuOpen && (
             <div className="flow-camera-popover" role="dialog" aria-label="Direção de câmera">
@@ -445,9 +455,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           {module === 'imago' && <fieldset className="generation-options hf-control-deck" disabled={!!chat.active}>
             <legend>Configuração da imagem</legend>
             <div className="hf-control-grid flow-capsule-pills">
-              <label className="field flow-pill-field"><span>Gerador de imagem</span><select aria-label="Gerador de imagem" value={chosenEngine} onChange={e => { setImageEngine(e.target.value); setImageApproved(false); const engine = engines.find(item => item.id === e.target.value); if (!engine?.maxReferences) setImageMode('text'); else if (expanding && !engine.supportsExpansion) setImageMode('reference') }}>
-                {engines.map(engine => <option key={engine.id} value={engine.id} disabled={!engine.available}>{engine.name}{engine.available ? '' : ' · indisponível'}</option>)}
-              </select></label>
               {standalone && <label className="field flow-pill-field"><span>Modo de imagem</span><select aria-label="Modo de imagem" value={imageMode} onChange={e => { setMaskId(''); setImageMode(e.target.value as ImageMode); if (e.target.value === 'expand' && expansionEngine) setImageEngine(expansionEngine.id) }}>
                 <option value="text">Texto para imagem</option><option value="reference" disabled={!refSupport}>Foto por referência</option>
                 <option value="expand" disabled={!expansionEngine}>Expandir bordas · Qwen</option>
@@ -456,13 +463,21 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
               <label className="field flow-pill-field"><span>Orientação</span><select aria-label="Orientação" value={imageRatio} onChange={e => { setImageRatio(e.target.value as ImageProfile['aspectRatio']); setImageApproved(false) }}>
                 <option value="16:9">Horizontal · 16:9</option><option value="9:16">Vertical · 9:16</option>
               </select></label>
+              {standalone && destinationField}
+
+            </div>
+            <details className="cinema-options">
+              <summary>Opções de imagem · {engines.find(item => item.id === chosenEngine)?.name ?? 'Gerador'} · {imageTier}</summary>
+              <div className="cinema-options-fields">
+              <label className="field flow-pill-field"><span>Gerador de imagem</span><select aria-label="Gerador de imagem" value={chosenEngine} onChange={e => { setImageEngine(e.target.value); setImageApproved(false); const engine = engines.find(item => item.id === e.target.value); if (!engine?.maxReferences) setImageMode('text'); else if (expanding && !engine.supportsExpansion) setImageMode('reference') }}>
+                {engines.map(engine => <option key={engine.id} value={engine.id} disabled={!engine.available}>{engine.name}{engine.available ? '' : ' · indisponível'}</option>)}
+              </select></label>
               <label className="field flow-pill-field"><span>{expanding ? 'Resolução do perfil' : 'Resolução de saída'}</span><select aria-label={expanding ? 'Resolução do perfil' : 'Resolução de saída'} value={imageTier} onChange={e => { setImageTier(e.target.value); setImageApproved(false) }}>
                 {['720p', '1080p', '2K', '4K'].map(tier => {
                   const match = outputs.find(p => p.aspectRatio === imageRatio && (p.tier ?? '2K') === tier)
                   return <option key={tier} value={tier} disabled={!match}>{tier}{match ? ` · ${match.width} × ${match.height}` : ' · indisponível'}</option>
                 })}
               </select></label>
-              {standalone && destinationField}
               {standalone && (
                 <label className="field flow-pill-field"><span>Perfil visual</span>
                   <select aria-label="Perfil visual" value={imageLook} onChange={e => setImageLook(e.target.value)}>
@@ -477,7 +492,8 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                   </select>
                 </label>
               )}
-            </div>
+              </div>
+            </details>
             {standalone && <>
               {imageMode !== 'text' && destination && <ReferencePicker key={destination} projectId={destination} label="Imagem de referência" value={reference} onChange={id => { setMaskId(''); setReference(id) }} />}
               {expanding && <fieldset className="hf-subfieldset"><legend>Margens em pixels</legend>
@@ -535,12 +551,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                       <option value="Visual de videogame 3D, personagens e cenários estilizados em tempo real.">Videogame</option>
                     </select>
                   </label>
-                  <div className="hf-look-pills" aria-hidden="true">
-                    {CINEMA_LOOK_PRESETS.map(preset => (
-                      <button key={preset.label} type="button" className={`hf-look-pill${cinemaLook === preset.value ? ' active' : ''}`}
-                        onClick={() => setCinemaLook(preset.value)}>{preset.label}</button>
-                    ))}
-                  </div>
                 </div>
                 {!fixed && !shot.cameraProfile && <CameraDirection reference={shot.refs[0]} value={direction}
                   onChange={value => setCamera(value === savedDirection ? undefined : value)} savedDirection={savedDirection}
@@ -550,7 +560,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
             {catalog.loading && <p role="status">Consultando os motores de vídeo…</p>}
             {catalog.error && <button type="button" onClick={catalog.reload}>Recarregar motores de vídeo</button>}
           </fieldset>}
-          {standalone && !standaloneCinema && <p className="panel-note">A geração usa a GPU local e salva {destinationProject && destinationProject !== quick.data?.collectionId ? 'no projeto selecionado' : 'na Galeria avulsa'}.</p>}
+          {standalone && !standaloneCinema && <p className="panel-note">A geração usa a GPU local e salva {destinationProject && destinationProject !== quick.data?.collectionId ? 'no projeto selecionado' : 'na Galeria de criações'}.</p>}
           {standalone && quick.error && <button type="button" className="text-button" onClick={quick.reload}>Reconectar gerador</button>}
           {!standalone && cinemaProfile && <fieldset className="generation-options hf-control-deck" disabled={!!chat.active}>
             <label className="archive-filter"><input type="checkbox" checked={videoApproved} onChange={(event) => setVideoApproved(event.target.checked)} /> Autorizar vídeo e até uma nova tentativa local</label>
@@ -573,31 +583,6 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
         </div>
 
         <div className="hf-dock-composer-col flow-capsule-composer">
-          <div className="field hf-prompt-box">
-            <div className="hf-prompt-label-row">
-              <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
-              <kbd className="hf-shortcut-hint" aria-hidden="true">Ctrl + Enter</kbd>
-            </div>
-            <textarea
-              ref={promptField}
-              id="creation-request"
-              value={draft}
-              onChange={(event) => setDrafts((current) => ({ ...current, [module]: event.target.value }))}
-              placeholder={mode?.example}
-              maxLength={REQUEST_LIMIT}
-              rows={standalone ? 2 : 4}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
-                }
-              }}
-            />
-            {standaloneCinema && continued && shot.refs[0] === continued.anchor && (
-              <p className="panel-note hf-anchor-pill" role="status">Quadro {continued.frame + 1} como âncora inicial. Descreva o que acontece a seguir.</p>
-            )}
-            {prompt.length > REQUEST_LIMIT && <p className="panel-note" role="status">Encurte o pedido para incluir as opções de direção.</p>}
-          </div>
           <div className="hf-dock-submit-row flow-capsule-footer">
             <div className="creation-status">
               <p className="panel-note" id="assistant-status" role="status">{statusMessage}</p>

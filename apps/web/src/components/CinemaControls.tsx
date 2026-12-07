@@ -23,6 +23,9 @@ export interface ShotDraft {
   profileId: TextVideoConsent['profileId']; mode: Mode; tier: Tier; orientation: 'landscape' | 'portrait'
   motion?: TextVideoConsent['motion']
   cameraProfile?: TextVideoConsent['cameraProfile']
+  lightingAnchorAssetIds?: string[]
+  fifteenSeconds?: boolean
+  spectrum?: boolean
   useSavedCameraPlan?: boolean
   refs: string[]; guide: string; contentKind: TextVideoConsent['contentKind'] | ''
 }
@@ -69,13 +72,15 @@ export function CinemaControls({ options, draft, change, destination, destinatio
   const tierSelect = !fixed && <label className="field flow-pill-field"><span>Perfil do vídeo</span><select aria-label="Perfil do vídeo" value={draft.tier} onChange={e => changeFormat({tier:e.target.value as Tier})}>
     {Object.entries(options.tiers).map(([id,t])=> <option key={id} value={id}>{tierLabels[id as Tier]} · {draft.orientation === 'portrait' ? t.height+' × '+t.width : t.width+' × '+t.height} · {engine?.fixedSteps ?? t.steps} passos</option>)}
   </select></label>
-  const hasNativeAudio = draft.profileId === 'h3_omni_willian_v1' || draft.profileId === 'h3_singularity_v2'
+  const hasNativeAudio = draft.profileId === 'h3_omni_willian_v1' || ['h3_singularity_v2', 'h3_singularity_abiray_int8', 'h3_singularity_abiray_turbo4'].includes(draft.profileId)
   return <>
     <div className="cinema-basic-controls flow-capsule-pills">
     <label className="field flow-pill-field"><span>Modo de vídeo</span><select aria-label="Modo de vídeo" value={draft.mode} onChange={e => switchMode(e.target.value as Mode)}>
       {Object.entries(modes).map(([id, row]) => <option key={id} value={id} disabled={!row.available}>{directed ? 'Quatro poses na timeline' : modeLabels[id as Mode]}{row.available ? '' : ' · indisponível'}</option>)}
     </select></label>
-    {tierSelect}
+    {['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(draft.profileId) && <label className="field flow-pill-field"><span>Duração do take</span>
+      <select value={draft.fifteenSeconds ? 'long' : 'short'} onChange={e=>change({...draft,fifteenSeconds:e.target.value==='long'})}>
+        <option value="short">124 quadros · 5,17 s</option><option value="long">15 s · {draft.profileId==='h3_singularity_abiray_turbo4' && draft.tier==='draft' ? (draft.orientation==='portrait'?'576 × 1024':'1024 × 576') : (draft.orientation==='portrait'?'864 × 1536':'1536 × 864')}</option></select></label>}
     <label className="field flow-pill-field"><span>Tipo de produção</span><select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => changeFormat({contentKind:e.target.value as ShotDraft['contentKind']})}>
       <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
     </select></label>
@@ -101,12 +106,25 @@ export function CinemaControls({ options, draft, change, destination, destinatio
         {draft.refs.length > (referenceCounts[0] ?? 1) && <button type="button" onClick={() => change({...draft, refs:draft.refs.slice(0,-1)})}>Remover última referência</button>}
       </div>
     </>}
+    {draft.mode === 'reference' && draft.refs.filter(Boolean).length >= 2 && <details><summary>Função das imagens na continuidade</summary>
+      {['Âncora inicial','Âncora final','Guia do meio'].map((label,i)=>{
+        const chosen=draft.lightingAnchorAssetIds ?? []
+        return <label key={label} className="field">{label}<select value={draft.refs.includes(chosen[i]) ? chosen[i] : ''}
+          disabled={i>0 && !draft.refs.includes(chosen[i-1])}
+          onChange={e=>change({...draft,lightingAnchorAssetIds:e.target.value ? [...chosen.slice(0,i),e.target.value] : chosen.slice(0,i)})}>
+          <option value="">Sem vínculo</option>{draft.refs.map((id,n)=>id && !chosen.slice(0,i).includes(id) && <option key={id} value={id}>Imagem {n+1}</option>)}</select></label>})}
+      {draft.profileId === 'h3_singularity_abiray_turbo4' && <p className="panel-note">O H3 recebe as âncoras nos quadros de abertura, encerramento e meio do take.</p>}
+    </details>}
     {fixed && <><p className="panel-note">Use três quadros 16:9 alinhados do mesmo plano. O guia entra no meio do take.</p>
       <ReferencePicker key={destination} projectId={destination} label="Quadro-guia" value={draft.guide} exclude={draft.refs} onChange={guide => change({...draft,guide})} /></>}
     <details className="cinema-options">
       <summary>Opções de vídeo {engine && <span>· {engine.name}</span>}</summary>
       <div className="cinema-options-fields">
       {engineSelect}
+    {['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(draft.profileId) && <label className="field flow-pill-field"><span>Aceleração com realismo 1,5</span>
+      <select value={draft.spectrum === false ? 'sage' : 'both'} onChange={e=>change({...draft,spectrum:e.target.value==='both'})}>
+        <option value="both">Sage + Spectrum</option><option value="sage">Sage</option></select></label>}
+    {!(['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(draft.profileId) && draft.fifteenSeconds) && tierSelect}
       {direction}
       {draft.profileId === 'h3_base_native_v1' && draft.mode === 'first' && <label className="field">Enquadramento final
       <select aria-label="Enquadramento final" value={draft.useSavedCameraPlan ? 'saved' : draft.cameraProfile ?? ''} onChange={e => change({...draft,

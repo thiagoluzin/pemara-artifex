@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from app.assistant.contracts import TurnRequest
 from app.generation import quick_video
-from app.generation.cinema_loras import PIKA_HASHES, WILLIAN_OMNI_LORA, WILLIAN_OMNI_SHA256, binding
+from app.generation.cinema_loras import PIKA_HASHES
 from app.generation.cinema_profile import CinemaRegistry, _reference_bounds
 from app.generation.contracts import TextVideoRequest, generation_payload
 from app.generation.jobs import Jobs
@@ -188,8 +188,8 @@ def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adap
     assert choices[quick_video.CHOREO]["modes"]["reference"]["referenceCounts"] == [4]
     assert choices[quick_video.BASE]["cameraProfiles"][quick_video.ZOOM]["available"]
     assert not choices[quick_video.PIKA]["cameraProfiles"]
-    assert registry.native_status(quick_video.OMNI, "reference", reference_count=2) == ("available", [])
-    assert registry.native_status(quick_video.OMNI, "reference", reference_count=3) == (
+    assert registry.native_status(quick_video.BASE, "reference", reference_count=2) == ("available", [])
+    assert registry.native_status(quick_video.BASE, "reference", reference_count=3) == (
         "incompatible_runtime", ["VIDEO_REFERENCE_COUNT_UNAVAILABLE"],
     )
 
@@ -199,15 +199,13 @@ def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adap
         "incompatible_runtime", ["PIKA_LORA_HASH_MISMATCH"], (),
     )
     template["prefix"] = "different_slot_"
-    assert registry.native_mode(quick_video.OMNI, "reference") == (
+    assert registry.native_mode(quick_video.BASE, "reference") == (
         "incompatible_runtime", ["VIDEO_REFERENCE_INPUTS_UNVERIFIED"], (),
     )
 
 @pytest.mark.parametrize("profile,mode,count", [
     (quick_video.BASE, "first", 1), (quick_video.BASE, "pair", 2),
-    (quick_video.OMNI, "reference", 3), (quick_video.PIKA, "reference", 2),
-    (quick_video.OMNI_WILLIAN, "reference", 2),
-    (quick_video.SINGULARITY, "reference", 2),
+    (quick_video.BASE, "reference", 3), (quick_video.PIKA, "reference", 2),
     (quick_video.PIKA, "pair", 2),
 ])
 def test_native_anchors_bind_contract_and_workflow(profile, mode, count):
@@ -233,33 +231,19 @@ def test_native_anchors_bind_contract_and_workflow(profile, mode, count):
             TextVideoRequest.model_validate({**data, "referenceAssetIds": [ids[0]] * count})
 
 
-def test_willian_omni_binds_exact_lora_and_native_audio_without_changing_omni(monkeypatch):
-    profile = quick_video.OMNI_WILLIAN
-    request = {"profileId": profile, "clipMode": "reference", "referenceAssetIds": ["image"]}
-    graph = quick_video.native_graph(request, 0, "check")
-    original = quick_video.native_graph({**request, "profileId": quick_video.OMNI}, 0, "check")
-    assert graph["willian_lora"]["inputs"] == {
-        "model": ["1", 0], "lora_name": WILLIAN_OMNI_LORA, "strength_model": 1.0,
-    }
-    assert graph["2"]["inputs"] == {"model": ["willian_lora", 0], "shift_video": 12.0, "shift_audio": 3.0}
-    assert graph["8"]["inputs"]["steps"] == 8
-    assert graph["15"]["inputs"]["audio"] == ["omni_audio", 0]
-    assert "willian_lora" not in original and "audio" not in original["15"]["inputs"]
-
+@pytest.mark.parametrize("profile", sorted(quick_video.RETIRED_PROFILES))
+def test_removed_video_profiles_fail_before_building_or_replacing_engine(profile):
+    from app.workspace.errors import WorkspaceError
+    with pytest.raises(WorkspaceError) as caught:
+        quick_video.native_graph({"profileId": profile, "clipMode": "reference"}, 0, "retired")
+    assert caught.value.code == "MODEL_REMOVED_BY_OWNER"
     registry = CinemaRegistry(None)
-    monkeypatch.setattr(registry, "_status", lambda *_: ("available", [], (1, 3)))
-    record = {"filename": WILLIAN_OMNI_LORA, "sha256": WILLIAN_OMNI_SHA256}
-    monkeypatch.setattr(registry.loras, "list", lambda: [record])
-    assert binding(record, None) == "other_profile"
-    assert registry.native_mode(profile, "reference") == ("available", [], (1, 2, 3))
-    registry._native_cache.clear()
-    record["sha256"] = "0" * 64
-    assert registry.native_mode(profile, "reference") == (
-        "incompatible_runtime", ["OMNI_WILLIAN_LORA_HASH_MISMATCH"], (),
-    )
+    assert registry.native_mode(profile, "reference") == ("removed", ["MODEL_REMOVED_BY_OWNER"], ())
+    assert profile not in quick_video.ACTIVE_VARIANTS
+    assert profile not in [p["id"] for p in quick_video.descriptions()]
 
 
-def test_video_quality_defaults_disable_spectrum_on_short_schedules_and_enable_singularity():
+def test_retained_video_quality_defaults_and_historical_contract_validation():
     from pathlib import Path
     from app.generation import cinema_profile
 
@@ -279,21 +263,6 @@ def test_video_quality_defaults_disable_spectrum_on_short_schedules_and_enable_s
         assert g["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is expected_enabled
         assert g["2"]["inputs"]["shift_video"] == 12.0
         assert g["6"]["inputs"]["prompt"].startswith("Teste.\nPhotorealistic live-action cinematography")
-
-    g_fast = quick_video.native_graph({"profileId": quick_video.PROFILE, "clipMode": "text", "prompt": "Barco.", "contentKind": "animation"}, 1, "job-fast")
-    assert g_fast["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is False
-    assert g_fast["2"]["inputs"]["shift_video"] == 10.0
-
-    req = {"profileId": quick_video.SINGULARITY, "clipMode": "reference", "referenceAssetIds": ["a", "b"], "prompt": "Luta na chuva.", "contentKind": "live_action"}
-    g_sing = quick_video.native_graph(req, 77, "job-sing")
-    assert g_sing["1"]["inputs"]["unet_name"] == "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors"
-    assert g_sing["2"]["inputs"]["shift_video"] == 12.0
-    assert g_sing["8"]["inputs"]["steps"] == 8
-    assert g_sing["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]["enabled"] is False
-    assert g_sing["6"]["inputs"]["ref_image_size"] == "max"
-    assert g_sing["omni_audio"]["inputs"]["samples"] == ["12", 1]
-    assert g_sing["15"]["inputs"]["audio"] == ["omni_audio", 0]
-    assert "Preserve the exact subject appearance" in g_sing["6"]["inputs"]["prompt"]
 
     with pytest.raises(ValidationError):
         TextVideoRequest.model_validate({

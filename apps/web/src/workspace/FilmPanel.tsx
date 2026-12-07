@@ -38,7 +38,7 @@ export function FilmPanel({ projectId, revision, hasPicture, currentRevision, ar
     void save(items)
   }
   return <section className="workspace-panel" aria-label="Montagem do filme">
-    <h2>Montagem do filme</h2>
+    <details className="studio-disclosure"><summary>Organizar sequências do filme</summary>
     <p className="item-meta">Filme · revisão {film.revision} · {sequences.length} sequências · {formatTime(sequences.reduce((sum, s) => sum + s.frames, 0), 24)}</p>
     <form className="cinema-form" onSubmit={async e => {
       e.preventDefault()
@@ -64,6 +64,7 @@ export function FilmPanel({ projectId, revision, hasPicture, currentRevision, ar
         if (await action.json(url + '/exports', 'POST', { revision: film.revision, contentKind: kind })) data.reload()
       }}>Exportar filme inteiro</button>
     </div>
+    </details>
     {film.exports.map(job => <div className="cinema-export-item" key={job.id}>
       <p role="status">Filme · {status[job.status]} · revisão {job.revision} · {job.done} {job.done === 1 ? 'sequência concluída' : 'sequências concluídas'} · {job.reused} {job.reused === 1 ? 'reaproveitada' : 'reaproveitadas'}{job.error ? ` · ${job.error}` : ''}</p>
       {['QUEUED', 'RUNNING', 'PAUSED', 'FAILED'].includes(job.status) && <button className="workspace-button" disabled={archived || action.busy} onClick={async () => {

@@ -4,8 +4,7 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZon
 
 export function RecentProjects({ projects }: { projects: DemoProject[] }) {
   return (
-    <section id="projetos" className="recent-projects" tabIndex={-1} aria-labelledby="recent-title">
-      <div className="recent-heading"><h2 id="recent-title">Projetos recentes</h2><a href="#projetos">Criar projeto</a></div>
+    <div className="example-projects">
       {projects.length === 0 && <p className="project-meta" role="status">Nenhum projeto de exemplo encontrado.</p>}
       <div className="projects">
         {projects.map((project) => (
@@ -23,6 +22,6 @@ export function RecentProjects({ projects }: { projects: DemoProject[] }) {
           </details>
         ))}
       </div>
-    </section>
+    </div>
   )
 }

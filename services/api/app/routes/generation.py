@@ -14,6 +14,7 @@ from app.generation.cinema_profile import (
 )
 from app.generation.contracts import FOLEY_ENGINE_ID, SEEDVC_ENGINE_ID, SONUS_ENGINE_ID
 from app.generation.mcp_stdio import TOOLS, EmptyInput, ToolCall
+from app.generation.owner_retirement import require_allowed
 from app.generation import model_licenses, quick_video
 from app.generation.music import ACE, ACE_PROFILE, GENRES, ENGINE as MUSIC_ENGINE, PROFILE as MUSIC_PROFILE
 from app.generation.registry import ENGINE_ID, PROFILES
@@ -34,7 +35,7 @@ def quick_options(request: Request) -> dict:
     service = request.app.state.generation
     status, reasons = service.quick_video_status()
     return {"collectionId": QUICK_COLLECTION, "videoReady": status == "available" and service.jobs.worker_ready(),
-            "reasons": reasons, "videoProfileId": quick_video.PROFILE}
+            "reasons": reasons, "videoProfileId": None, "requiresEngineSelection": True}
 
 
 @router.get("/cinema/options")
@@ -67,7 +68,7 @@ def list_engines(
         items.extend(registry.check() for registry in service.image_registries.values())
     if mediaType in (None, "video"):
         items.append(service.cinema.check())
-        items.extend(quick_video.manifest(service.cinema, profile) for profile in quick_video.VARIANTS)
+        items.extend(quick_video.manifest(service.cinema, profile) for profile in quick_video.ACTIVE_VARIANTS)
     if mediaType in (None, "audio"):
         items.extend((service.sonus.check(), service.seedvc.check(), service.foley.check(), service.music.check(), service.music.check(ACE)))
     return {"items": items, "licenseInventory": model_licenses.inventory()}
@@ -75,6 +76,7 @@ def list_engines(
 
 @router.get("/engines/{engine_id}")
 def get_engine(request: Request, engine_id: str) -> dict:
+    require_allowed(engine=engine_id)
     if engine_id == ACE:
         return request.app.state.generation.music.check(ACE)
     if engine_id == MUSIC_ENGINE:
@@ -135,7 +137,8 @@ def list_loras(request: Request, engineId: str | None = None, profileId: str | N
     if profileId is not None or clipMode is not None:
         from app.generation.cinema_loras import binding
 
-        variant = quick_video.VARIANTS.get(profileId)
+        require_allowed(profile=profileId, engine=engineId)
+        variant = quick_video.ACTIVE_VARIANTS.get(profileId)
         if not variant or clipMode not in variant[2] or engineId not in (None, variant[0]):
             raise WorkspaceError(422, "LORA_PROFILE_INVALID", "Escolha um perfil e um modo do Cinema.")
         required = next((name for folder, name, *_ in quick_video.files_for(profileId, clipMode) if folder == "loras"), None)

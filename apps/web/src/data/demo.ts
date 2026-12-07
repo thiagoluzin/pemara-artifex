@@ -7,18 +7,18 @@ import gardenThumbnail from '../assets/demo/jardim-de-pedra.webp'
 export const MODULES: ModuleInfo[] = [
   {
     id: 'cinema',
-    label: 'Cinema',
-    description: 'Vídeos por texto, âncoras e referências',
+    label: 'Criar vídeo',
+    description: 'Cinema · Cenas e takes',
   },
   {
     id: 'imago',
-    label: 'Imago',
-    description: 'Imagens, referências e identidade',
+    label: 'Criar imagem',
+    description: 'Imago · Imagens e referências',
   },
   {
     id: 'sonus',
-    label: 'Sonus',
-    description: 'Narração, vozes e sonorização',
+    label: 'Criar áudio',
+    description: 'Sonus · Vozes e efeitos',
   },
 ]
 

@@ -407,3 +407,18 @@ def test_sampler_progress_is_scoped_to_running_prompt(local_generation):
     result = jobs.get(identifier)
     assert result["status"] == "COMPLETED" and result["progress"] == 1
     assert "live" not in result
+
+
+def test_owner_removed_choices_never_prepare_or_submit_a_replacement(local_generation):
+    from app.generation.owner_retirement import RETIRED_PROFILES
+    fake, database, service, _ = local_generation
+    source = make_request(database)
+    for profile in [*RETIRED_PROFILES, "hidream_o1_2k_landscape_v1"]:
+        with pytest.raises(WorkspaceError) as caught:
+            service.prepare(source.model_copy(update={"profileId": profile}))
+        assert caught.value.code == "MODEL_REMOVED_BY_OWNER"
+    with pytest.raises(WorkspaceError) as caught:
+        service.prepare(source.model_copy(update={"engineSelection": ManualEngine(mode="manual", engineId="hidream_o1")}))
+    assert caught.value.code == "MODEL_REMOVED_BY_OWNER"
+    assert not fake.submissions
+    assert "hidream_o1" not in service.image_registries

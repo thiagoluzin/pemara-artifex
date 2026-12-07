@@ -223,6 +223,10 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
         })}>Inspecionar</button>
       </div>}
       {!!thumbnail.quality?.sourceReview.long_holds.length && <p className="item-meta">O Cinema encurtou as pausas e verificou o take editado.</p>}
+      {thumbnail.sceneLightingReview && <details className="generation-receipt"><summary>Continuidade de luz · {thumbnail.sceneLightingReview.intervals.length ? 'rever intervalos' : 'medições dentro da faixa'}</summary>
+        <p>{thumbnail.sceneLightingReview.frames} quadros · mestre {thumbnail.sceneLightingReview.masterSha256.slice(0,12)}</p>
+        <ul>{thumbnail.sceneLightingReview.intervals.map(i=><li key={i.startFrame}>{(i.startFrame/thumbnail.sceneLightingReview!.fps).toFixed(2)}–{((1+i.endFrame)/thumbnail.sceneLightingReview!.fps).toFixed(2)} s · {i.surfaces.join(', ')}</li>)}</ul>
+      </details>}
       {gallery && <CopyToProject assetId={thumbnail.artifactId} />}
       {thumbnail.music && <details className="generation-receipt"><summary>Composição do Qwen</summary>
         <p className="item-meta">{thumbnail.music.plan.bpm} BPM · {thumbnail.music.genre.replaceAll('_', ' ')}</p>
@@ -443,10 +447,7 @@ export function ImagoResults({ projectId, latestJobId, activeLook, onPickLook }:
           <p className="cinema-results-empty">Os quadros e edições gerados em Imago aparecem aqui prontos para animar no Cinema.</p>
           {onPickLook && (
             <section className="hf-camera-showcase" aria-label="Estilos Visuais · Imago">
-              <div className="hf-showcase-head">
-                <strong>Estilos Visuais · Imago</strong>
-                <span className="item-meta">Clique em um perfil para aplicar ao próximo still</span>
-              </div>
+              <details className="studio-disclosure"><summary>Explorar estilos de imagem</summary>
               <div className="hf-showcase-grid">
                 {IMAGO_LOOK_CARDS.map(item => {
                   const selected = activeLook === item.value
@@ -467,6 +468,7 @@ export function ImagoResults({ projectId, latestJobId, activeLook, onPickLook }:
                   )
                 })}
               </div>
+              </details>
             </section>
           )}
         </>
@@ -558,9 +560,11 @@ export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean })
               {engine.mediaTypes.map(type => <span key={type} className="flow-engine-tag">{MEDIA_TYPE_BADGES[type]}</span>)}
             </div>
             {engineProfiles.length > 0 ? (
+              <details className="studio-disclosure"><summary>Ver perfis ({engineProfiles.length})</summary>
               <ul className="flow-engine-profiles">{engineProfiles.map(profile => <li key={profile.id}>{profile.name}</li>)}</ul>
+              </details>
             ) : (
-              <p className="item-meta">Perfil padrão gerenciado pelo runtime do motor.</p>
+              <p className="item-meta">Perfil padrão</p>
             )}
           </section>
         )
@@ -605,10 +609,12 @@ export function ModelsView({ profilesOnly = false }: { profilesOnly?: boolean })
             <div className="flow-engine-tags">
               {engine.mediaTypes.map(type => <span key={type} className="flow-engine-tag">{MEDIA_TYPE_BADGES[type]}</span>)}
             </div>
+            <details className="studio-disclosure"><summary>Detalhes técnicos</summary>
             {engine.mediaTypes.includes('audio') ? <p className="item-meta">{['yue2_local', 'ace_step_local'].includes(engine.id) ? 'Música instrumental e com letra' : engine.id === 'seed_vc_local' ? 'Troca de voz de gravações' : ['Narração e clonagem', ...(engine.capabilities.modesInfo?.narration?.presets.map(item => item.label) ?? [])].join(' · ')}</p>
               : <p className="item-meta">{engine.modes.map(mode => modeNames[mode] ?? mode).join(' · ')} · {engine.capabilities.nativeResolutions.map(({ width, height }) => `${width} × ${height}`).join(', ')} nativo</p>}
             {engineProfiles.map((profile) => <p key={profile.id} className="item-meta">Perfil {profile.name}</p>)}
             {engine.reasons.length > 0 && <p className="item-meta">{engine.reasons.join(' · ')}</p>}
+            </details>
             {engines.data?.licenseInventory && <ModelLicenses engine={engine.id} inventory={engines.data.licenseInventory} />}
           </section>
         )

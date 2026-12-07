@@ -139,6 +139,8 @@ def test_layout_and_real_capability_response(page, width, height):
     assert page.evaluate("""() => [document.documentElement, ...document.querySelectorAll(
         '.content, .panel, .modules, .projects'
     )].every(element => element.scrollWidth <= element.clientWidth)""")
+    expect(page.locator(".project-card").first).to_be_hidden()
+    page.get_by_text("Ver projetos de exemplo", exact=True).click()
     expect(page.locator(".project-card .demo-badge")).to_have_count(3)
     assert page.locator(".project-thumb").evaluate_all(
         "images => images.length === 3 && images.every(img => img.complete && img.naturalWidth === 576)"
@@ -163,7 +165,7 @@ def test_context_changes_by_keyboard_and_preserves_each_draft(page):
     draft = page.get_by_label("O que você quer pedir ao Codex?")
     draft.fill("Crie uma cena de um farol.")
     draft.press("Enter")
-    page.get_by_role("button", name=re.compile(r"^Imago")).press("Enter")
+    page.get_by_role("button", name=re.compile(r"^Criar imagem")).press("Enter")
     expect(page.get_by_role("heading", name="Imago", exact=True)).to_be_focused()
     expect(page.get_by_role("button", name="Gerar imagem", exact=True)).to_be_visible()
     expect(page.get_by_label("Projeto da imagem")).to_have_count(0)
@@ -171,10 +173,10 @@ def test_context_changes_by_keyboard_and_preserves_each_draft(page):
     expect(draft).to_have_value("")
     draft.fill("Fotografe o farol ao amanhecer.")
     page.get_by_role("link", name="Voltar ao início").click()
-    page.get_by_role("button", name=re.compile(r"^Cinema")).click()
+    page.get_by_role("button", name=re.compile(r"^Criar vídeo")).click()
     expect(draft).to_have_value("Crie uma cena de um farol.\n")
     page.get_by_role("link", name="Voltar ao início").click()
-    page.get_by_role("button", name=re.compile(r"^Imago")).click()
+    page.get_by_role("button", name=re.compile(r"^Criar imagem")).click()
     expect(draft).to_have_value("Fotografe o farol ao amanhecer.")
     page.get_by_role("button", name="Conversar ou usar um projeto").click()
 
@@ -195,6 +197,7 @@ def test_search_focus_filter_and_demo_details(page):
     field.press("Enter")
     expect(page.get_by_role("region", name="Projetos recentes")).to_be_focused()
     expect(page.locator(".project-card")).to_have_count(1)
+    page.get_by_text("Ver projetos de exemplo", exact=True).click()
     page.locator(".project-card summary").press("Enter")
     expect(page.get_by_text(re.compile(r"Uma noite na cidade"))).to_be_visible()
     field.fill("sem resultados")
@@ -332,9 +335,9 @@ def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversat
         "error": {"code": "ASSET_DUPLICATE", "message": "Quadro já registrado.", "details": {"assetId": anchor_id}},
     }))
     open_home(page)
-    for label in ("Cinema", "Imago", "Sonus", "Musica"):
+    for label in ("Cinema", "Imago", "Sonus", "Música"):
         expect(page.locator(".module-card").filter(has_text=label)).to_be_visible()
-    page.get_by_role("button", name=re.compile(r"^Cinema")).click()
+    page.get_by_role("button", name=re.compile(r"^Criar vídeo")).click()
     url = page.url
     results = page.get_by_role("region", name="Resultados", exact=True)
     expect(results.get_by_text("Os vídeos da fila e os resultados aparecem aqui.")).to_be_visible()
@@ -466,9 +469,9 @@ def test_musica_generates_without_any_projects(page, conversation):
     page.route("**/v1/generations?*", lambda r: r.fulfill(json={"items": []}))
     open_home(page)
     with page.expect_request(f"**/v1/generations?projectId={collection_id}&mediaType=audio&intent=music"):
-        page.locator(".module-card").filter(has_text="Musica").click()
+        page.locator(".module-card").filter(has_text="Música").click()
     expect(page.get_by_label("Salvar em")).to_have_value("")
-    page.get_by_role("button", name="Death Metal").click()
+    page.get_by_label("Gênero musical").select_option(label="Death Metal")
     button = page.get_by_role("button", name="Gerar música")
     expect(button).to_be_disabled()
     page.get_by_role("checkbox").check()
@@ -528,7 +531,7 @@ def test_imago_requires_one_explicit_local_approval(page, conversation):
         ),
     )
     open_home(page)
-    page.get_by_role("button", name=re.compile(r"^Imago")).press("Enter")
+    page.get_by_role("button", name=re.compile(r"^Criar imagem")).press("Enter")
     page.get_by_role("button", name="Conversar ou usar um projeto").click()
     approve = page.get_by_role("checkbox", name="Autorizar uma imagem local")
     expect(approve).not_to_be_checked()
@@ -632,7 +635,7 @@ def test_chat_can_cancel_and_keep_draft(page, conversation):
     )
     assert state["canceled"] == [requests[0]["requestId"]]
     expect(draft).to_have_value("Rascunho que deve continuar disponível.")
-    page.get_by_role("button", name=re.compile(r"^Imago")).click()
+    page.get_by_role("button", name=re.compile(r"^Criar imagem")).click()
     expect(draft).to_have_value("")
     expect(page.get_by_role("list", name="Conversa de cinema")).to_have_count(0)
 
@@ -744,7 +747,7 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
     }))
 
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
-    ingredients_toggle = page.get_by_role("button", name="@Ingredientes", exact=True)
+    ingredients_toggle = page.get_by_role("button", name="Referências da cena", exact=True)
     ingredients_toggle.click()
     expect(page.get_by_role("region", name="Ingredientes da cena")).to_be_visible()
     ingredients_toggle.click()
@@ -761,8 +764,8 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
 
-    page.get_by_role("link", name="Scenebuilder · Flow", exact=True).click()
-    expect(page.get_by_role("heading", name="Flow Scenebuilder", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Montagem", exact=True).click()
+    expect(page.get_by_role("heading", name="Montagem do projeto", exact=True)).to_be_visible()
     expect(page.get_by_role("region", name="Monitor de sequência")).to_be_visible()
     expect(page.get_by_role("button", name="Estender último clipe no Cinema")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -871,6 +874,11 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
     filters.get_by_role("button", name="Todos", exact=True).click()
     expect(page.get_by_text("Filme Capa Real")).to_be_visible()
 
+    resume = page.locator(".flow-project-tile").filter(has_text="Filme Capa Real").get_by_role("link", name="Continuar edição")
+    expect(resume).to_have_attribute("href", f"#projetos/{film_id}/timeline")
+    resume.click()
+    expect(page.get_by_role("button", name="Continuação e edição", exact=True)).to_have_attribute("aria-pressed", "true")
+
     # 2. #cinema: gatilho e popover Direção de câmera
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
     page.get_by_role("button", name="Câmera: Livre", exact=True).click()
@@ -883,7 +891,9 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
     # 3. #imago: vitrine Estilos Visuais sincronizada com Perfil visual
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#imago")
     looks_region = page.get_by_role("region", name="Estilos Visuais · Imago")
+    looks_region.get_by_text("Explorar estilos de imagem").click()
     looks_region.get_by_role("button", name=re.compile(r"Cinema$")).click()
+    page.get_by_text(re.compile(r"^Opções de imagem")).click()
     expect(page.get_by_label("Perfil visual")).to_have_value(
         "Plano cinematográfico, iluminação motivada e profundidade de campo seletiva."
     )
@@ -905,7 +915,72 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
 
     # 6. #projetos/<id>: atalho direto Abrir no Flow -> e responsividade 390x844
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos/{film_id}")
-    expect(page.get_by_role("link", name="Abrir no Flow →", exact=True)).to_have_attribute("href", f"#flow/{film_id}")
+    expect(page.get_by_role("link", name="Abrir montagem", exact=True)).to_have_attribute("href", f"#flow/{film_id}")
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_simple_navigation_and_project_form(page, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    open_home(page)
+    if width == 390:
+        page.get_by_role("button", name="Menu principal").click()
+    nav = page.get_by_role("navigation", name="Navegação principal")
+    expect(nav.get_by_role("link")).to_have_count(3)
+    nav.get_by_text("Ferramentas", exact=True).press("Enter")
+    expect(nav.get_by_role("link", name="Cinema", exact=True)).to_be_visible()
+    nav.get_by_role("link", name="Modelos").press("Escape")
+    expect(nav.get_by_text("Ferramentas", exact=True)).to_be_focused()
+    if width == 390:
+        nav.get_by_role("button", name="Fechar navegação").click()
+    page.get_by_role("link", name="Novo projeto", exact=True).click()
+    expect(page.get_by_role("form", name="Novo projeto")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_internal_workspaces_navigation_and_layout(page, width):
+    page.set_viewport_size({"width": width, "height": 840})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    for route, heading in (
+        ("cinema", "Cinema"), ("imago", "Imago"), ("flow", "Montagem do projeto"),
+        ("projetos", "Projetos"), ("biblioteca", "Biblioteca"), ("avulsos", "Galeria de criações"),
+        ("sonus", "Estúdio de áudio"), ("musica", "Compor música"),
+        ("modelos", "Modelos"), ("perfis", "Perfis dos motores"),
+    ):
+        page.goto(f"http://127.0.0.1:{WEB_PORT}/#{route}")
+        main = page.get_by_role("main")
+        expect(main.get_by_role("heading", name=heading, exact=True).first).to_be_visible()
+        if route in ("cinema", "imago"):
+            prompt = main.locator("#creation-request")
+            expect(prompt).to_be_visible()
+            options = main.get_by_text(re.compile("^Opções de " + ("vídeo" if route == "cinema" else "imagem")))
+            expect(options).to_be_visible()
+            expect(options.locator("..")).not_to_have_attribute("open", "")
+            options.press("Enter")
+            expect(options.locator("..")).to_have_attribute("open", "")
+        assert main.evaluate("el => el.scrollWidth <= el.clientWidth"), route
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), route
+    assert not errors
+
+
+def test_open_project_and_start_empty_timeline(page):
+    title = "Estudo de montagem " + str(uuid4())[:8]
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos/novo")
+    form = page.get_by_role("form", name="Novo projeto", exact=True)
+    form.get_by_label("Nome do projeto", exact=True).fill(title)
+    form.get_by_role("button", name="Criar projeto", exact=True).click()
+    expect(page.get_by_role("heading", name=title)).to_be_visible()
+    page.get_by_role("link", name="Abrir montagem", exact=True).click()
+    expect(page.get_by_text("Dimensões personalizadas", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Apagar", exact=True)).to_be_hidden()
+    page.get_by_text("Ferramentas do projeto", exact=True).click()
+    expect(page.get_by_role("button", name="Apagar", exact=True)).to_be_visible()
+    page.get_by_text("Ferramentas do projeto", exact=True).click()
+    page.get_by_role("button", name="Criar montagem", exact=True).click()
+    montage = page.get_by_role("region", name="Montagem", exact=True)
+    expect(montage.get_by_role("button", name="Adicionar clipe")).to_be_disabled()
+    expect(page.get_by_role("region", name="Continuação e edição")).to_be_visible()

@@ -8,7 +8,8 @@ PIKA_HASHES = {
 }
 WILLIAN_OMNI_LORA = "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors"
 WILLIAN_OMNI_SHA256 = "0d9e1da8218780432b12f3651aa02a676fbd261bec05117585abe86997024b06"
-BOUND_HASHES = {**PIKA_HASHES, WILLIAN_OMNI_LORA: WILLIAN_OMNI_SHA256}
+BOUND_HASHES = {"minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors": "5b9ab5ade15d0775676d01a907268a69a1468dc6033b3b0d3ded5502f3ebb84c", **PIKA_HASHES, WILLIAN_OMNI_LORA: WILLIAN_OMNI_SHA256,
+                "H3-Icy-real-v1_000004200.safetensors": "c61dc1f0554f238d6303a552bc5d799d29d4a3efd58b230b6c894853d3bba0d1"}
 
 
 def tensor_family(header):

@@ -125,6 +125,13 @@
     "clipMode": {"enum":["text","first","pair","reference"]},
     "cameraProfile": {"enum":["center_zoom_125",null]},
     "cameraPlanSource": {"anyOf":[{"$ref":"#/$defs/cameraPlanSource"},{"type":"null"}]},
+    "seed": {"type":["integer","null"],"minimum":0,"maximum":281474976710655},
+    "lightingAnchorAssetIds": {"type":"array","maxItems":3,"items":{"type":"string","format":"uuid"}},
+    "fifteenSeconds": {"type":"boolean"},
+    "spectrum": {"type":"boolean"},
+    "realismStrength": {"type":["number","null"],"exclusiveMinimum":0,"maximum":1.5},
+    "timedAnchorsOnly": {"type":"boolean"},
+    "blockingGuideAssetId": {"type":["string","null"],"format":"uuid"},
     "videoTier": {"enum":["draft","production","hero","master"]},
     "orientation": {"enum":["landscape","portrait"]},
     "styleProfileId": {
@@ -412,7 +419,7 @@
       },
       "else": {
         "if": {"properties": {"intent": {"not": {"enum": ["background_repair", "narration", "voice_clone", "voice_conversion", "sfx", "video_foley", "music"]}}}},
-        "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_singularity_v2","h3_pika_native_v1","h3_choreography_v1"]}}}},
+        "then": {"if": {"not": {"required": ["profileId"], "properties": {"profileId": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_singularity_v2","h3_singularity_abiray_int8","h3_singularity_abiray_turbo4","h3_pika_native_v1","h3_choreography_v1"]}}}},
                  "then": {"required": ["engineSelection", "qualityTier"], "properties": {"guide": false}}}
       }
     },
@@ -423,7 +430,7 @@
             "const": "video"
           },
           "intent": {"not": {"enum": ["first_last_frame", "background_repair"]}},
-          "profileId": {"not": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_singularity_v2","h3_pika_native_v1","h3_choreography_v1"]}}
+          "profileId": {"not": {"enum": ["fasth3_text_video_v1","h3_base_native_v1","h3_omni_native_v1","h3_omni_willian_v1","h3_singularity_v2","h3_singularity_abiray_int8","h3_singularity_abiray_turbo4","h3_pika_native_v1","h3_choreography_v1"]}}
         },
         "required": [
           "mediaType"

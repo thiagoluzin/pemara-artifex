@@ -46,6 +46,7 @@ def require_camera_plan_source(conn: sqlite3.Connection, request: LocalGeneratio
 
 
 ERROR_MESSAGES = {
+    "MODEL_REMOVED_BY_OWNER": "Modelo removido pelo proprietario. Escolha explicitamente outro motor disponivel.",
     "EXPANSION_TOO_LARGE": "A tela expandida ultrapassa 40 megapixels.",
     "MASK_NO_CHANGE": "O motor não produziu alteração visível na área selecionada.",
     "MASK_COLOR_DEPTH": "Use um original RGB de até oito bits por canal para editar por máscara.",
@@ -128,7 +129,7 @@ class Jobs:
             "request": payload,
             "fingerprint": digest,
             "selection": selection,
-            "seed": secrets.randbits(48),
+            "seed": payload["seed"] if payload.get("seed") is not None else secrets.randbits(48),
         }
         conn.execute(
             """INSERT INTO jobs (id, request_id, project_id, media_type, engine_id, status,

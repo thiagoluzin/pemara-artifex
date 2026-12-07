@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.generation.cinema_loras import PIKA_HASHES
 from app.generation.model_licenses import describe_lora, inventory
+from app.generation.owner_retirement import RETIRED_ENGINES
 from app.main import create_app
 
 
@@ -20,7 +21,7 @@ def test_all_catalog_engines_expose_reviewed_or_pending_source_evidence(tmp_path
     assert catalog == inventory()
     articles = catalog["artifacts"]
     terms = catalog["terms"]
-    assert set(catalog["engines"]) == {item["id"] for item in payload["items"]}
+    assert set(catalog["engines"]) - RETIRED_ENGINES == {item["id"] for item in payload["items"]}
     assert all(files and set(files) <= articles.keys() for files in catalog["engines"].values())
     for record in articles.values():
         assert set(record["terms"]) <= terms.keys()

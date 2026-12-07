@@ -1,18 +1,14 @@
-export function Hero() {
+export function Hero({ chatOpen, toggleChat }: { chatOpen: boolean; toggleChat: () => void }) {
   return (
-    <section className="hero hf-hero" aria-labelledby="hero-title">
-      <div className="hf-hero-copy">
-        <div className="hf-hero-kicker">
-          <span className="flow-pill-dot" aria-hidden="true" />
-          <span>PEMARA ARTIFEX · Estúdio Cinematográfico Local</span>
-        </div>
-        <h1 id="hero-title">O que vamos criar?</h1>
-        <p>Gere stills e shots com direção física de câmera, consistência por @Ingredientes e montagem em 24 fps.</p>
-      </div>
+    <header className="hero hf-hero">
+      <h1 id="hero-title">O que vamos criar?</h1>
       <div className="hf-hero-actions">
-        <a className="flow-cta-pill" href="#cinema">Começar no Cinema →</a>
-        <a className="flow-ghost-pill" href="#flow">Abrir Flow Scenebuilder</a>
+        <button type="button" className="flow-cta-pill" aria-expanded={chatOpen}
+          aria-controls="creation-conversation" onClick={toggleChat}>
+          {chatOpen ? 'Fechar conversa' : 'Conversar com o Codex'}
+        </button>
+        <a className="flow-ghost-pill" href="#projetos/novo">Novo projeto</a>
       </div>
-    </section>
+    </header>
   )
 }

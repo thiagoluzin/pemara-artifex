@@ -1,3 +1,4 @@
+import { SceneLighting } from './SceneLighting'
 import { MotionStudio } from './MotionStudio'
 import { useRef, useState } from 'react'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
@@ -163,6 +164,7 @@ export function CinemaBoard({ detail, sceneId, initialTake, onChange }: { detail
 
   return <>
     <Feedback loading={board.loading} error={board.error ?? media.error} onRetry={() => { board.reload(); media.reload() }} />
+    {board.data && <SceneLighting key={projectId} projectId={projectId} assets={assets} writable={writable} />}
     {board.data && <Characters url={url} items={board.data.characters} assets={assets} writable={writable} changed={refresh}
       projectId={projectId} sceneId={sceneId} scenes={detail.scenes.filter(s=>!s.archivedAt && !detail.episodes.find(e=>e.id===s.episodeId)?.archivedAt)} />}
     <section className="workspace-panel" aria-label="Versões de takes">

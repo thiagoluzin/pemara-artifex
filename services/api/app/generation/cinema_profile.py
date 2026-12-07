@@ -248,6 +248,8 @@ class CinemaRegistry:
 
     def native_mode(self, profile, mode, camera_profile=None):
         from . import quick_video as video
+        if profile in video.RETIRED_PROFILES:
+            return "removed", ["MODEL_REMOVED_BY_OWNER"], ()
         if profile == video.PROFILE:
             return (*self.quick_status(), ())
         key = (profile, mode, camera_profile)
@@ -268,7 +270,8 @@ class CinemaRegistry:
                         if profile == video.CHOREO:
                             counts = (4,) if low <= 1 <= high else ()
                         else:
-                            counts = tuple(number for number in (1, 2, 3) if low <= number <= high)
+                            limit = 9 if profile in video.ABIRAY_PROFILES else 3
+                            counts = tuple(number for number in range(1, limit + 1) if low <= number <= high)
                     if not counts:
                         status, reasons = "incompatible_runtime", ["VIDEO_REFERENCE_INPUTS_UNVERIFIED"]
                 if profile in (video.PIKA, video.OMNI_WILLIAN) and status == "available":

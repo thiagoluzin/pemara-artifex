@@ -13,7 +13,9 @@ from app.timeline.media import probe
 from app.workspace.errors import WorkspaceError
 from app.workspace.media import MP4
 
+from . import lighting_project
 from .cinema_loras import WILLIAN_OMNI_LORA
+from .owner_retirement import RETIRED_PROFILES, require_allowed
 from .cinema_profile import MODEL_FILES, GUIDED_MODEL_FILES
 from .contracts import SAVED_CAMERA_ZOOM
 from .registry import graph_hash
@@ -70,12 +72,12 @@ def manifest(registry, profile=PROFILE):
         "license": "Consulte a licença dos pesos selecionados.",
         "nodeRequirements": sorted({n["class_type"] for n in graph.values()}),
         "capabilities": {
-            "nativeMaxDurationSeconds": 124 / 24,
+            "nativeMaxDurationSeconds": 15 if profile in ABIRAY_PROFILES else 124 / 24,
             "nativeResolutions": [{"width":w,"height":h} for w,h in dict.fromkeys((t[0],t[1]) for t in TIERS.values())],
             "aspectRatios": ["16:9", "9:16"],
             "maxReferences": max((max(counts, default=0) for _, _, _, counts in checked), default=0),
             "supportsLora": False,
-            **({"supportsNativeAudio": True} if profile in (OMNI_WILLIAN, SINGULARITY) else {}),
+            **({"supportsNativeAudio": True} if profile in (OMNI_WILLIAN, SINGULARITY, *ABIRAY_PROFILES) else {}),
         },
     }
 
@@ -86,6 +88,12 @@ CHOREO = "h3_choreography_v1"
 OMNI = "h3_omni_native_v1"
 OMNI_WILLIAN = "h3_omni_willian_v1"
 SINGULARITY = "h3_singularity_v2"
+ABIRAY = "h3_singularity_abiray_int8"
+ABIRAY_TURBO = "h3_singularity_abiray_turbo4"
+ABIRAY_PROFILES = (ABIRAY, ABIRAY_TURBO)
+REF_TURBO = "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+ABIRAY_MODEL = "Abiray-Singularity-V2-Pruned-INT8.safetensors"
+REALISM = "H3-Icy-real-v1_000004200.safetensors"
 PIKA = "h3_pika_native_v1"
 VARIANTS = {
     PROFILE: (ENGINE, "FastH3 8-Step V2", ("text",)),
@@ -93,10 +101,13 @@ VARIANTS = {
     OMNI: ("fasth3_omni", "FastH3-Omni", ("reference",)),
     OMNI_WILLIAN: ("fasth3_omni_willian", "FastH3-Omni · Willian (+ LoRA)", ("reference",)),
     SINGULARITY: ("h3_singularity_v2", "MiniMax H3 Singularity V2 (+ Áudio)", ("reference",)),
+    ABIRAY_TURBO: (ABIRAY_TURBO, "Singularity V2 · Abiray INT8 · Turbo Ref2V 4 passos", ("reference",)),
+    ABIRAY: (ABIRAY, "Singularity V2 · Abiray INT8", ("reference",)),
     PIKA: ("pika_flex", "Pika Flex", ("text", "first", "pair", "reference")),
     CHOREO: ("h3_choreography", "MiniMax H3 Ref2VA · Coreografia", ("reference",)),
 }
 MODE_INTENTS = {"text":"text_to_video","first":"image_to_video","pair":"first_last_frame","reference":"reference_to_video"}
+ACTIVE_VARIANTS = {key: value for key, value in VARIANTS.items() if key not in RETIRED_PROFILES}
 ENGINE_IDS = {values[0] for values in VARIANTS.values()}
 TIERS = {"draft": (1024, 576, 10), "production": (1088, 608, 14),
          "hero": (1344, 768, 18), "master": (1344, 768, 20)}
@@ -105,6 +116,10 @@ AUDIO_VAE = ("vae", "minimax_h3_audio_vae_fp32.safetensors", 605254808, "VAELoad
 
 
 def dimensions(request):
+    if request.get("fifteenSeconds") and request["profileId"] == ABIRAY_TURBO and request.get("videoTier") == "draft":
+        return (576, 1024) if request.get("orientation") == "portrait" else (1024, 576)
+    if request.get("fifteenSeconds") and request["profileId"] in ABIRAY_PROFILES:
+        return (864, 1536) if request.get("orientation") == "portrait" else (1536, 864)
     w, h, _ = TIERS[request.get("videoTier", "production")]
     return (h, w) if request.get("orientation") == "portrait" else (w, h)
 
@@ -122,12 +137,19 @@ def files_for(profile, mode):
     if profile in (OMNI, OMNI_WILLIAN):
         diffusion = ("diffusion_models", "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
                      22213723064, "UNETLoader", "unet_name")
+    elif profile in ABIRAY_PROFILES:
+        diffusion = ("diffusion_models", ABIRAY_MODEL, 20977345816, "UNETLoader", "unet_name")
     elif profile == SINGULARITY:
         diffusion = ("diffusion_models", "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors",
                      20967647456, "UNETLoader", "unet_name")
     files = (diffusion, *MODEL_FILES[2:])
     if profile == PIKA:
         return (*files, AUDIO_VAE, ("loras", f"pika_h3_flex_{family}_v1_bf16.safetensors", 1956172304, "LoraLoaderModelOnly", "lora_name"))
+    if profile in ABIRAY_PROFILES:
+        files = (*files, AUDIO_VAE, ("loras", REALISM, 155110288, "LoraLoaderModelOnly", "lora_name"))
+        if profile == ABIRAY_TURBO:
+            return (*files, ("loras", REF_TURBO, 1956193000, "LoraLoaderModelOnly", "lora_name"))
+        return files
     if profile == OMNI_WILLIAN:
         return (*files, AUDIO_VAE, ("loras", WILLIAN_OMNI_LORA, 620278400, "LoraLoaderModelOnly", "lora_name"))
     return (*files, AUDIO_VAE) if mode == "reference" else files
@@ -153,6 +175,7 @@ def _compose_prompt(request: dict) -> str:
 
 def native_graph(request, seed, job_id):
     profile = request["profileId"]
+    require_allowed(profile=profile)
     mode = request.get("clipMode", "text")
     pika = profile == PIKA
     graph = deepcopy(PIKA_GRAPH if pika else GRAPH)
@@ -171,25 +194,67 @@ def native_graph(request, seed, job_id):
     args = cond["inputs"]
     args["width"], args["height"] = dimensions(request)
     args["prompt"] = _compose_prompt(request)
+    if profile in ABIRAY_PROFILES:
+        graph["realism"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+            "model": ["1", 0], "lora_name": REALISM, "strength_model": request.get("realismStrength", 1.5)}}
+        graph["2"]["inputs"]["model"] = ["realism", 0]
+        spectrum = graph["pemara_h3_spectrum_pemara_spectrum_guard_17"]["inputs"]
+        spectrum["enabled"] = request.get("spectrum", True)
+        spectrum["debug"] = spectrum["enabled"]
+        if profile == ABIRAY_TURBO:
+            graph["turbo_ref2v"] = {"class_type":"LoraLoaderModelOnly","inputs":{
+                "model":["1",0],"lora_name":REF_TURBO,"strength_model":1.0}}
+            graph["realism"]["inputs"]["model"] = ["turbo_ref2v",0]
+            graph["8"]["inputs"]["steps"] = 4
+            graph["10"]["inputs"]["sampler_name"] = "euler"
+            spectrum.update(warmup_steps=2,tail_actual_steps=1,bootstrap_first_forecast=False,
+                            offline_smoothing_replay=False,blend_weight=0.20)
+        if request.get("fifteenSeconds"):
+            args["length"] = 362
+            graph["first_360"] = {"class_type": "ImageFromBatch", "inputs": {
+                "image": ["13", 0], "batch_index": 0, "length": 360}}
+            graph["15"]["inputs"]["images"] = ["first_360", 0]
     if mode == "reference":
         cond["class_type"] = "MiniMaxH3ReferenceToVideo"
         if not pika:
             graph["audio_vae"] = {"class_type":"VAELoader", "inputs":{"vae_name":AUDIO_VAE[1]}}
-        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile in (OMNI, OMNI_WILLIAN, SINGULARITY) else "match")
+        args.update(audio_vae=["7" if pika else "audio_vae", 0], ref_image_size="max" if profile in (OMNI, OMNI_WILLIAN, SINGULARITY, *ABIRAY_PROFILES) else "match")
     if profile == OMNI_WILLIAN:
         graph["willian_lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
             "model": ["1", 0], "lora_name": WILLIAN_OMNI_LORA, "strength_model": 1.0}}
         graph["2"]["inputs"]["model"] = ["willian_lora", 0]
-    if profile in (OMNI_WILLIAN, SINGULARITY):
+    if profile in (OMNI_WILLIAN, SINGULARITY, *ABIRAY_PROFILES):
         graph["omni_audio"] = {"class_type": "LTXVAudioVAEDecode", "inputs": {
             "samples": ["12", 1], "audio_vae": ["audio_vae", 0]}}
         graph["15"]["inputs"]["audio"] = ["omni_audio", 0]
-    for index, _ in enumerate(request.get("referenceAssetIds", [])):
+    global_ref_index = 0
+    for index, asset_id in enumerate(request.get("referenceAssetIds", [])):
         key = f"ref_{index}"
         graph[key] = {"class_type":"LoadImage", "inputs":{"image":f"artifex/{job_id}/{key}.png"}}
-        port = f"ref_images.ref_image_{index}" if mode == "reference" else ("first_frame", "last_frame")[index]
+        if request.get("timedAnchorsOnly") and asset_id in request["lightingAnchorAssetIds"]:
+            continue
+        port = f"ref_images.ref_image_{global_ref_index}" if mode == "reference" else ("first_frame", "last_frame")[index]
+        global_ref_index += 1
         if profile != CHOREO or index == 0:
             args[port] = [key, 0]
+    if profile == ABIRAY_TURBO and request.get("lightingAnchorAssetIds"):
+        positive = ["6", 0]
+        last_frame = 359 if request.get("fifteenSeconds") else 123
+        for order, asset_id in enumerate(request["lightingAnchorAssetIds"]):
+            index = request["referenceAssetIds"].index(asset_id)
+            key = f"timed_anchor_{order}"
+            graph[key] = {"class_type":"MiniMaxH3AddGuide","inputs":{
+                "positive":positive, "latent":["6",1], "vae":["4",0],
+                "image":[f"ref_{index}",0], "frame_idx": (0, last_frame, (last_frame+1)//2)[order]}}
+            positive = [key,0]
+        graph["7"]["inputs"]["conditioning"] = positive
+    if request.get("blockingGuideAssetId"):
+        graph["blocking_video"] = {"class_type": "LoadVideo", "inputs": {"file": f"artifex/{job_id}/blocking.mp4"}}
+        graph["blocking_frames"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["blocking_video", 0]}}
+        graph["blocking_guide"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
+            "positive": graph["7"]["inputs"]["conditioning"], "latent": ["6", 1], "vae": ["4", 0],
+            "image": ["blocking_frames", 0], "frame_idx": 0}}
+        graph["7"]["inputs"]["conditioning"] = ["blocking_guide", 0]
     if request.get("cameraProfile"):
         if request["cameraProfile"] != ZOOM or profile != BASE or mode != "first":
             raise ValueError("Perfil de câmera incompatível.")
@@ -220,17 +285,21 @@ def native_graph(request, seed, job_id):
 
 def workflow(job):
     data = json.loads(job["request_json"])
-    return native_graph(data["request"], data["seed"], job["id"])
+    recipe = dict(data["request"])
+    recipe["prompt"] = lighting_project.direction(recipe["prompt"], data.get("selection", {}))
+    return native_graph(recipe, data["seed"], job["id"])
 
 
 def descriptions():
     return [{**DESCRIPTION, "id": profile, "engineId": engine, "name": name}
-            for profile, (engine, name, _) in VARIANTS.items()]
+            for profile, (engine, name, _) in ACTIVE_VARIANTS.items()]
 
 
 def choices(registry):
     items = []
-    for profile, (engine, name, modes) in VARIANTS.items():
+    for profile, (engine, name, modes) in ACTIVE_VARIANTS.items():
+        if profile == SINGULARITY:
+            continue
         states = {}
         for mode in modes:
             status, reasons, counts = registry.native_mode(profile, mode)
@@ -245,7 +314,7 @@ def choices(registry):
                 "contentKind": "animation", "targetScale": SAVED_CAMERA_ZOOM,
             }}
         items.append({"profileId": profile, "engineId": engine, "name": name, "modes":states, "cameraProfiles":camera,
-                      "fixedSteps": None if profile in (BASE, CHOREO) else 6 if profile == PIKA else 8})
+                      "fixedSteps": None if profile in (BASE, CHOREO) else 6 if profile == PIKA else 4 if profile == ABIRAY_TURBO else 8})
     return items
 
 
@@ -254,6 +323,7 @@ def finish(worker, job, runtime, history):
     data = json.loads(job["request_json"])
     req = data["request"]
     w, h = dimensions(req)
+    frames = 360 if req.get("fifteenSeconds") and req["profileId"] in ABIRAY_PROFILES else 124
     files = files_for(req["profileId"], req.get("clipMode", "text"))
     content = worker.cinema.client.video(ident, history)
     stage = worker.assets.stage(
@@ -266,15 +336,17 @@ def finish(worker, job, runtime, history):
         if (
             (video.get("width"), video.get("height"), video.get("codec_name"))
             != (w, h, "h264")
-            or int(video.get("nb_frames", 0)) != 124
+            or int(video.get("nb_frames", 0)) != frames
             or Fraction(video.get("avg_frame_rate", "0")) != 24
         ):
             raise ValueError("Vídeo FastH3 fora do perfil solicitado.")
-        if req["profileId"] in (OMNI_WILLIAN, SINGULARITY) and not any(
+        if req["profileId"] in (OMNI_WILLIAN, SINGULARITY, *ABIRAY_PROFILES) and not any(
             stream.get("codec_type") == "audio" for stream in streams
         ):
             raise ValueError("O vídeo deste perfil chegou sem o áudio nativo.")
         sha = hashlib.sha256(content).hexdigest()
+
+        lighting_review = lighting_project.review(data.get("selection", {}), stage.source)
 
         def finalize(conn, asset):
             camera = None
@@ -284,6 +356,7 @@ def finish(worker, job, runtime, history):
                     anchor = require_asset(conn, req["referenceAssetIds"][0])
                     camera["savedPlan"] = {**source, "anchorSha256": anchor["sha256"]}
             receipt = {
+                **lighting_review,
                 "jobId": ident,
                 "artifactId": asset["id"],
                 "kind": "video",
@@ -295,8 +368,8 @@ def finish(worker, job, runtime, history):
                 "width": w,
                 "height": h,
                 "fps": 24,
-                "frames": 124,
-                "durationSeconds": 124 / 24,
+                "frames": frames,
+                "durationSeconds": frames / 24,
                 "workflowId": req["profileId"],
                 "workflowHash": graph_hash(workflow(job)),
                 "modelIdentifiers": [f[1] for f in files],
@@ -304,6 +377,7 @@ def finish(worker, job, runtime, history):
                 "seed": data["seed"],
                 "contentKind": data["request"]["contentKind"],
                 "sourceAssetIds": req.get("referenceAssetIds", []),
+                **({"blockingGuideAssetId": req["blockingGuideAssetId"]} if req.get("blockingGuideAssetId") else {}),
                 **({"camera": camera} if camera else {}),
                 **({"motion": req["motion"]} if req.get("motion") else {}),
                 "createdAt": utc_now(),

@@ -11,6 +11,7 @@ from time import monotonic
 from app.persistence.database import utc_now
 from app.workspace.errors import WorkspaceError
 
+from .owner_retirement import require_allowed, RETIRED_ENGINES
 from .comfy import ComfyClient, ComfyError
 from .cinema_loras import tensor_family
 from .contracts import AutoEngine, ImageConsent
@@ -57,6 +58,8 @@ SIZES = {
 def image_profiles():
     profiles = {}
     for engine, name in ENGINE_NAMES.items():
+        if engine == HIDREAM:
+            continue
         for tier, size in SIZES.items():
             for ratio in ("16:9", "9:16"):
                 horizontal = ratio == "16:9"
@@ -91,6 +94,7 @@ PROFILE = PROFILES[PROFILE_ID]
 
 
 def workflow(prompt: str, seed: int, job_id: str, profile_id: str = PROFILE_ID, image_mode: str = "text") -> dict:
+    require_allowed(profile=profile_id)
     profile = PROFILES[profile_id]
     if image_mode == "expand" and profile["engineId"] != QWEN:
         raise ValueError("A expansão requer o perfil Qwen qualificado.")
@@ -242,6 +246,7 @@ def _options(node: dict, name: str) -> list:
 
 class EngineRegistry:
     def __init__(self, client: ComfyClient | None, engine: str = ENGINE_ID):
+        require_allowed(engine=engine)
         self.engine = engine
         self.profiles = [p for p in PROFILES.values() if p["engineId"] == engine]
         self.files = ENGINE_FILES[engine]
@@ -261,6 +266,8 @@ class EngineRegistry:
             return self._cached
 
     def _status(self) -> tuple[str, list[str]]:
+        if self.engine in RETIRED_ENGINES:
+            return "removed", ["MODEL_REMOVED_BY_OWNER"]
         if self.client is None:
             return "disabled", ["ADAPTERS_NOT_CONFIGURED"]
         try:
@@ -384,6 +391,8 @@ class EngineRegistry:
         }
 
     def select(self, options: ImageConsent) -> dict:
+        require_allowed(profile=options.profileId, engine=getattr(options.engineSelection, "engineId", ""))
+        require_allowed(engine=self.engine)
         if (
             options.engineSelection.mode == "manual"
             and options.engineSelection.engineId != self.engine

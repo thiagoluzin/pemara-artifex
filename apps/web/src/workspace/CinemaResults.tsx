@@ -167,11 +167,7 @@ export function CinemaResults({ projectId, latestJobId, catalog, profileId, work
       <div className="flow-empty-stage">
         <p className="cinema-results-empty">Os vídeos da fila e os resultados aparecem aqui.</p>
         {onPickCameraPreset && (
-          <div className="hf-showcase-block">
-            <div className="hf-showcase-head">
-              <strong>Presets de Câmera · Cinema</strong>
-              <span>Clique em um movimento para aplicá-lo ao próximo take</span>
-            </div>
+          <details className="studio-disclosure hf-showcase-block"><summary>Explorar movimentos de câmera</summary>
             <div className="hf-showcase-grid">
               {MOTION_SHOWCASE.map(item => {
                 const selected = activeCamera === item.prompt
@@ -192,7 +188,7 @@ export function CinemaResults({ projectId, latestJobId, catalog, profileId, work
                 )
               })}
             </div>
-          </div>
+          </details>
         )}
       </div>
     )}

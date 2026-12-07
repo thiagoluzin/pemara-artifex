@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
+from importlib.util import module_from_spec, spec_from_file_location
 import os
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 from time import monotonic
-from urllib.request import ProxyHandler, build_opener
 
 from .contracts import MusicRequest
 from .jobs import ACTIVE
@@ -25,8 +25,6 @@ ACE_PYTHON = ACE_SOURCE / ".venv/Scripts/python.exe"
 ACE_CLI = ACE_ROOT / "ace_create_cli.py"
 ACE_MODELS = ACE_ROOT / "models/ace_step"
 ACE_REVISION = "ca1e85fe9430179831e6bc6be790c332190a3866"
-QWEN_MODEL = "qwen3.8-27b-uncensored-yarn-524k:latest"
-QWEN_URL = "http://127.0.0.1:11435"
 
 
 def composer_ready():
@@ -36,19 +34,19 @@ def composer_ready():
             "music_writer.py",
             "music_style_agents.py",
             "music_style_guard.py",
+            "music_strata.py",
             "music_qwen.py",
         )
     ):
         return False
+    spec = spec_from_file_location("maestro_music_strata", STUDIO / "music_strata.py")
+    if spec is None or spec.loader is None:
+        return False
     try:
-        with build_opener(ProxyHandler({})).open(
-            QWEN_URL + "/api/tags", timeout=2
-        ) as res:
-            return any(
-                row["name"] == QWEN_MODEL
-                for row in json.loads(res.read(1048576))["models"]
-            )
-    except (OSError, ValueError, KeyError, TypeError):
+        client = module_from_spec(spec)
+        spec.loader.exec_module(client)
+        return client.composer_ready()
+    except (OSError, ImportError):
         return False
 
 
@@ -103,8 +101,6 @@ def produce(worker, job):
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",
         "PYTHONIOENCODING": "utf-8",
-        "MAESTRO_MUSIC_WRITER_URL": QWEN_URL,
-        "MAESTRO_MUSIC_WRITER_MODEL": QWEN_MODEL,
     }
     jobs = worker.jobs
     code = "MUSIC_COMPOSITION_FAILED"

@@ -157,18 +157,33 @@ class SavedCameraPlanSource(StrictModel):
 
 
 class TextVideoConsent(StrictModel):
+    seed: Annotated[int, Field(strict=True, ge=0, le=2**48-1)] | None = None
+    fifteenSeconds: StrictBool = False
+    spectrum: StrictBool = True
+    realismStrength: Annotated[float, Field(strict=True, gt=0, le=1.5)] | None = None
+    timedAnchorsOnly: StrictBool = False
+    blockingGuideAssetId: UUID4 | None = None
     projectId: UUID4
-    profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2", "h3_pika_native_v1", "h3_choreography_v1"]
+    profileId: Literal["fasth3_text_video_v1", "h3_base_native_v1", "h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2", "h3_singularity_abiray_int8", "h3_singularity_abiray_turbo4", "h3_pika_native_v1", "h3_choreography_v1"]
     clipMode: Literal["text", "first", "pair", "reference"] = "text"
     videoTier: Literal["draft", "production", "hero", "master"] = "production"
     orientation: Literal["landscape", "portrait"] = "landscape"
-    referenceAssetIds: list[UUID4] = Field(default_factory=list, max_length=4)
+    referenceAssetIds: list[UUID4] = Field(default_factory=list, max_length=9)
+    lightingAnchorAssetIds: list[UUID4] = Field(default_factory=list, max_length=3)
     motion: MotionTiming | None = None
     cameraProfile: Literal["center_zoom_125"] | None = None
     cameraPlanSource: SavedCameraPlanSource | None = None
 
     @model_validator(mode="after")
     def check_mode(self):
+        if self.blockingGuideAssetId and (self.profileId != "h3_singularity_abiray_turbo4" or not self.fifteenSeconds or self.videoTier != "draft"):
+            raise ValueError("O guia integral de movimento exige Singularity Turbo 15 s no tamanho nativo de ensaio.")
+        if self.realismStrength is not None and self.profileId not in ("h3_singularity_abiray_int8", "h3_singularity_abiray_turbo4"):
+            raise ValueError("O ajuste de realismo exige um perfil Abiray com a LoRA instalada.")
+        if self.timedAnchorsOnly and (self.profileId != "h3_singularity_abiray_turbo4" or not self.lightingAnchorAssetIds or not set(self.referenceAssetIds).difference(self.lightingAnchorAssetIds)):
+            raise ValueError("As âncoras temporais exclusivas exigem Turbo Ref2V, âncoras e uma referência visual independente.")
+        if (self.fifteenSeconds or not self.spectrum) and self.profileId not in ("h3_singularity_abiray_int8", "h3_singularity_abiray_turbo4"):
+            raise ValueError("Esta configuração de duração ou Spectrum exige o perfil Abiray INT8.")
         if self.cameraProfile and (self.profileId != "h3_base_native_v1" or self.clipMode != "first"):
             raise ValueError("O zoom guiado requer o H3 Base com uma âncora inicial.")
         if self.cameraPlanSource and (
@@ -178,10 +193,14 @@ class TextVideoConsent(StrictModel):
             raise ValueError("O zoom do plano salvo exige animação H3 Base Draft horizontal com uma âncora inicial.")
         if self.profileId == "fasth3_text_video_v1" and self.clipMode != "text":
             raise ValueError("FastH3 V2 aceita texto.")
-        if self.profileId in ("h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2") and self.clipMode != "reference":
+        if self.profileId in ("h3_omni_native_v1", "h3_omni_willian_v1", "h3_singularity_v2", "h3_singularity_abiray_int8", "h3_singularity_abiray_turbo4") and self.clipMode != "reference":
             raise ValueError("Este perfil exige referência de imagem.")
         count = len(self.referenceAssetIds)
         expected = {"text": (0,), "first": (1,), "pair": (2,), "reference": (1, 2, 3)}
+        if self.lightingAnchorAssetIds and (self.clipMode != "reference" or not set(self.lightingAnchorAssetIds) <= set(self.referenceAssetIds)):
+            raise ValueError("Selecione as âncoras entre as referências enviadas ao modelo.")
+        if self.profileId in ("h3_singularity_abiray_int8", "h3_singularity_abiray_turbo4"):
+            expected["reference"] = tuple(range(1, 10))
         if self.profileId == "h3_choreography_v1":
             if self.clipMode != "reference" or not self.motion:
                 raise ValueError("A coreografia requer quatro guias e tempos de contato e separação.")
@@ -444,6 +463,20 @@ def generation_payload(request: LocalGeneration) -> dict:
     if isinstance(request, GenerationRequest) and request.imageMode == "text":
         payload.pop("imageMode")
     if isinstance(request, TextVideoRequest):
+        if request.realismStrength is None:
+            payload.pop("realismStrength")
+        if not request.timedAnchorsOnly:
+            payload.pop("timedAnchorsOnly")
+        if request.blockingGuideAssetId is None:
+            payload.pop("blockingGuideAssetId")
+        if not request.lightingAnchorAssetIds:
+            payload.pop("lightingAnchorAssetIds")
+        if request.seed is None:
+            payload.pop("seed")
+        if not request.fifteenSeconds:
+            payload.pop("fifteenSeconds")
+        if request.spectrum and request.profileId != "h3_singularity_abiray_int8":
+            payload.pop("spectrum")
         if request.cameraProfile is None:
             payload.pop("cameraProfile")
         if request.cameraPlanSource is None:

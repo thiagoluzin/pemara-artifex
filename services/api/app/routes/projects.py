@@ -81,6 +81,28 @@ async def _storage_operation(request: Request, operation, project_id: UUID4, pay
         return await run_in_threadpool(operation, str(project_id), payload)
 
 
+@router.get("/{project_id}/scene-lighting")
+def scene_lighting(request: Request, project_id: UUID4):
+    from app.generation import lighting_project
+    request.app.state.projects.get(str(project_id))
+    return {"profile": lighting_project.light.read_profile(lighting_project.folder(request.app.state.assets, project_id))}
+
+
+@router.post("/{project_id}/scene-lighting")
+def choose_scene_lighting(request: Request, project_id: UUID4, payload: dict):
+    from app.generation import lighting_project
+    from app.persistence.workspace_queries import require_active, require_project
+    assets = request.app.state.assets
+    with assets.database.transaction() as conn:
+        require_active(require_project(conn, str(project_id)))
+    if not isinstance(payload.get("assetId"), str):
+        raise WorkspaceError(422, "LIGHTING_MASTER_INVALID", "Escolha uma imagem da biblioteca.")
+    try:
+        return lighting_project.save(assets, project_id, payload)
+    except ValueError as exc:
+        raise WorkspaceError(422, "LIGHTING_MASTER_INVALID", str(exc)) from exc
+
+
 @router.get("/{project_id}/history")
 def project_history(
     request: Request,

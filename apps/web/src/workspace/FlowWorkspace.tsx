@@ -45,12 +45,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
     <div className="flow-workspace">
       <header className="flow-workspace-header">
         <div>
-          <div className="hf-hero-kicker">
-            <span className="flow-pill-dot" aria-hidden="true" />
-            <span>ARTIFEX · SCENEBUILDER</span>
-          </div>
-          <h1>Flow Scenebuilder</h1>
-          <p className="item-meta">Monte, encadeie e exporte cenas contínuas em 24 fps com prévia em sequência.</p>
+          <h1>Montagem do projeto</h1>
         </div>
 
         <div className="flow-workspace-controls">
@@ -75,12 +70,21 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
           )}
           <div className="workspace-actions">
             {activeId && (
-              <>
-                <a className="workspace-button hf-action-accent" href={`#cinema/${activeId}`}>Shots · Cinema</a>
-                <a className="workspace-button" href={`#imago/${activeId}`}>Stills · Imago</a>
+              <details className="studio-disclosure"><summary>Ferramentas do projeto</summary>
+                <div className="workspace-actions"><a className="workspace-button" href={`#cinema/${activeId}`}>Criar vídeo</a>
+                <a className="workspace-button" href={`#imago/${activeId}`}>Criar imagem</a>
                 <a className="workspace-button" href={`#projetos/${activeId}`}>Estrutura</a>
                 <a className="workspace-button" href={`#biblioteca/${activeId}`}>Biblioteca</a>
-              </>
+                </div>
+                {detail.data && (
+                  <ProjectStorageActions
+                    compact
+                    project={detail.data.project}
+                    onFinish={storageChanged}
+                    onRefresh={detail.reload}
+                  />
+                )}
+              </details>
             )}
             <button
               type="button"
@@ -90,14 +94,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
             >
               {creating ? 'Fechar' : 'Novo projeto Flow'}
             </button>
-            {detail.data && (
-              <ProjectStorageActions
-                compact
-                project={detail.data.project}
-                onFinish={storageChanged}
-                onRefresh={detail.reload}
-              />
-            )}
+
           </div>
         </div>
       </header>

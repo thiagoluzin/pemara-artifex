@@ -11,8 +11,8 @@ interface Artifact {
 export interface ModelLicenseInventory {
   checkedOn: string
   engines: Record<string, string[]>
-  artifacts: Record<string, Artifact>
-  terms: Record<string, Terms>
+  artifacts: Partial<Record<string, Artifact>>
+  terms: Partial<Record<string, Terms>>
 }
 
 export interface LoraLicenseEvidence {
@@ -50,18 +50,19 @@ export function ModelLicenses({ engine, inventory }: { engine: string; inventory
     <ul>
       {files.map(name => {
         const artifact = inventory.artifacts[name]
-        const artifactUrl = safeExternalUrl(artifact.sourceUrl)
+        const artifactUrl = safeExternalUrl(artifact?.sourceUrl)
         return <li key={name}>
           <strong>{name}</strong>
-          <p className="item-meta">{artifact.status === 'matched' ? 'Arquivo conferido por SHA-256'
-            : artifact.status === 'declared' ? 'Termos da versão de referência' : 'Licença ou origem a confirmar'}
+          <p className="item-meta">{artifact?.status === 'matched' ? 'Arquivo conferido por SHA-256'
+            : artifact?.status === 'declared' ? 'Termos da versão de referência' : 'Licença ou origem a confirmar'}
           {artifactUrl && <> · <a href={artifactUrl} target="_blank" rel="noopener noreferrer">Fonte do artefato</a></>}</p>
-          {artifact.terms.map(key => {
+          {artifact?.terms.map(key => {
             const terms = inventory.terms[key]
+            if (!terms) return <p key={key} className="item-meta">Termos de licença a confirmar.</p>
             const termsUrl = safeExternalUrl(terms.url)
             return <p key={key} className="item-meta">{termsUrl ? <a href={termsUrl} target="_blank" rel="noopener noreferrer">{terms.name}</a> : terms.name} · {terms.note}</p>
           })}
-          {artifact.note && <p className="item-meta">{artifact.note}</p>}
+          {artifact?.note && <p className="item-meta">{artifact.note}</p>}
         </li>
       })}
     </ul>

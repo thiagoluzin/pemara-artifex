@@ -53,6 +53,10 @@
       "minimax_h3_audio_vae_fp32.safetensors",
       "minimax_h3_turbo_v4_step600_ema_noadaln.safetensors"
     ],
+    "h3_singularity_abiray_int8": [
+      "Abiray-Singularity-V2-Pruned-INT8.safetensors", "H3-Icy-real-v1_000004200.safetensors",
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "minimax_h3_video_vae_int8_convrot.safetensors", "minimax_h3_audio_vae_fp32.safetensors"
+    ],
     "h3_singularity_v2": [
       "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors",
       "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
@@ -130,6 +134,11 @@
         "h3-video"
       ],
       "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+    },
+    "Abiray-Singularity-V2-Pruned-INT8.safetensors": {
+      "status": "unverified",
+      "terms": [],
+      "note": "Perfil retirado do catálogo ativo. Origem e licença do arquivo aguardam confirmação."
     },
     "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors": {
       "status": "unverified",

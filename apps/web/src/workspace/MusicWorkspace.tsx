@@ -22,30 +22,32 @@ export function MusicWorkspace({ projectId }: { projectId?: string }) {
   const chat = useCodexConversation(() => {}, bridge.markUnavailable, `musica-${projectId ?? 'avulsa'}`)
   const turn = chat.turns.music.at(-1)
   const [profileId, setEngine] = useState<MusicConsent['profileId']>()
-  const [genre, setGenre] = useState<MusicConsent['genre']>('heavy_metal')
+  const [selectedGenre, setGenre] = useState<MusicConsent['genre']>('heavy_metal')
   const [title, setTitle] = useState('Nova música')
   const [style, setStyle] = useState('')
   const [instrumental, setInstrumental] = useState(true)
   const [lyrics, setLyrics] = useState('')
   const [duration, setDuration] = useState('30')
   const [review, setReview] = useState(false)
+  const genres = options.data?.genres ?? []
+  const genre = genres.find(item => item.id === selectedGenre)?.id ?? genres[0]?.id
   const engines = options.data?.engines ?? []
   const engine = engines.find(item => item.id === profileId) ?? engines.find(item => item.available) ?? engines[0]
   const project = selected.data?.project
   const destination = projectId ?? options.data?.collectionId
   const seconds = Number(duration)
-  const canSend = destination && (!projectId || (project?.id === projectId && !project.archivedAt)) && engine?.available && bridge.state.status === 'available'
+  const canSend = genre && destination && (!projectId || (project?.id === projectId && !project.archivedAt)) && engine?.available && bridge.state.status === 'available'
     && !chat.active && turn?.status !== 'unconfirmed' && review && title.trim() && (genre !== 'from_prompt' || style.trim().length >= 8)
     && Number.isInteger(seconds) && seconds >= engine.minDurationSeconds && seconds <= engine.maxDurationSeconds
 
   return <>
-    <header className="workspace-header"><h1>Musica</h1>
+    <header className="workspace-header"><h1>Compor música</h1>
       {projectId ? <a className="workspace-button" href={'#biblioteca/' + projectId + '/audio'}>Biblioteca de áudio</a>
-        : <a className="workspace-button" href="#avulsos">Galeria avulsa</a>}
+        : <a className="workspace-button" href="#avulsos">Galeria de criações</a>}
     </header>
     <label className="workspace-panel field sonus-project">Salvar em<select value={projectId ?? ''} onChange={e => {
       window.location.hash = e.target.value ? '#musica/' + e.target.value : '#musica'
-    }}><option value="">Galeria avulsa · sem projeto</option>
+    }}><option value="">Galeria de criações · sem projeto</option>
       {project && !projects.data?.items.some(item => item.project.id === project.id) && <option value={project.id}>{project.name}</option>}
       {projects.data?.items.map(({ project: p }) => <option key={p.id} value={p.id}>{p.name}{p.archivedAt ? ' · Arquivado' : ''}</option>)}
     </select></label>
@@ -60,16 +62,16 @@ export function MusicWorkspace({ projectId }: { projectId?: string }) {
       })
     }}>
       <h2>Composição</h2>
+      <label className="field">Título da faixa<input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
+      <label className="field">Gênero musical<select value={genre ?? ''} onChange={e => setGenre(e.target.value as MusicConsent['genre'])}>
+        {genres.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>
+
       <label className="field">Motor de áudio<select value={engine?.id ?? ''} onChange={e => setEngine(e.target.value as MusicConsent['profileId'])}>
         {engines.map(item => <option key={item.id} value={item.id} disabled={!item.available}>{item.name}{item.available ? '' : ' · indisponível'}</option>)}
       </select></label>
       {engine && !engine.available && <p role="status">Dispositivos ou modelos indisponíveis · {engine.reasons.join(', ')}</p>}
       <p className="item-meta">{engine?.id === 'music_yue2_v1' ? 'Qwen compõe o arranjo. YuE2 cria a partitura e o áudio. Modelo YuE2 para uso não comercial (CC BY-NC 4.0).' : 'Qwen compõe o arranjo. ACE-Step gera o áudio a partir do plano, do andamento e da letra.'}</p>
-      <fieldset><legend>Perfil musical</legend><div className="workspace-tabs">
-        {options.data?.genres.map(item => <button type="button" className="workspace-tab" key={item.id}
-          aria-pressed={genre === item.id} onClick={() => setGenre(item.id)}>{item.name}</button>)}
-      </div></fieldset>
-      <label className="field">Título da faixa<input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label className="field">{genre === 'from_prompt' ? 'Direção musical' : 'Direção musical (opcional)'}<textarea rows={2} maxLength={1500}
         placeholder="Tema, instrumentos ou clima da faixa" value={style} onChange={e => setStyle(e.target.value)} /></label>
       <label className="field">Tipo de música<select value={instrumental ? 'instrumental' : 'vocals'}

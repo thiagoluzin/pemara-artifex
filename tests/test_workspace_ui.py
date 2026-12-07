@@ -357,6 +357,7 @@ def test_project_outline_import_history_backup_and_reload():
             == hashlib.sha256(source.read_bytes()).hexdigest()
         )
 
+        page.get_by_text("Gerenciar projeto", exact=True).click()
         page.get_by_role("button", name="Arquivar projeto", exact=True).press("Enter")
         expect(
             page.get_by_role("button", name="Restaurar projeto", exact=True)
@@ -365,6 +366,8 @@ def test_project_outline_import_history_backup_and_reload():
         page.get_by_role("button", name="Arquivados", exact=True).press("Enter")
         page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
         page.get_by_role("button", name="Restaurar projeto", exact=True).press("Enter")
+        expect(page.get_by_role("button", name="Estrutura", exact=True)).to_be_visible()
+        page.get_by_text("Gerenciar projeto", exact=True).click()
         expect(
             page.get_by_role("button", name="Arquivar projeto", exact=True)
         ).to_be_visible()
@@ -410,6 +413,7 @@ def test_archive_restore_and_delete_from_project_list():
 
         page.goto(f"{origin}/#projetos")
         row = page.get_by_role("listitem").filter(has_text=name)
+        row.get_by_text("Gerenciar projeto", exact=True).click()
         expect(row.get_by_role("button", name="Arquivar no G:")).to_be_visible()
         row.get_by_role("button", name="Arquivar no G:").click()
         expect(row).to_have_count(0)
@@ -430,6 +434,7 @@ def test_archive_restore_and_delete_from_project_list():
             assert not package.exists()
 
         page.get_by_role("button", name="Ativos", exact=True).click()
+        row.get_by_text("Gerenciar projeto", exact=True).click()
         row.get_by_role("button", name="Arquivar no G:").click()
         expect(row).to_have_count(0)
         page.get_by_role("button", name="Arquivados", exact=True).click()

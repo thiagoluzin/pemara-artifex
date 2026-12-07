@@ -6,7 +6,7 @@ import base64
 import io
 import json
 import struct
-from time import monotonic
+from time import monotonic, time
 
 from PIL import Image
 from websockets.exceptions import WebSocketException
@@ -71,7 +71,7 @@ class LivePreview:
         except (OSError, WebSocketException):
             self.close()
 
-    def read(self, node):
+    def read(self, node, timing_file=None):
         steps, image = None, None
         if not self.socket:
             return steps, image
@@ -83,6 +83,12 @@ class LivePreview:
                 else:
                     data = json.loads(msg)
                     payload = data.get("data") or {}
+                    if (timing_file and payload.get("prompt_id") == self.prompt_id
+                            and data.get("type") in {"execution_start", "executing", "execution_cached", "progress", "execution_success", "execution_error"}):
+                        event = {key: payload[key] for key in ("node", "value", "max", "timestamp") if key in payload}
+                        event.update(event=data["type"], observedAt=time())
+                        with timing_file.open("a", encoding="utf-8") as stream:
+                            stream.write(json.dumps(event) + "\n")
                     if (
                         data.get("type") == "progress"
                         and payload.get("prompt_id") == self.prompt_id

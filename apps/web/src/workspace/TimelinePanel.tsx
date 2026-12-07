@@ -254,7 +254,7 @@ function TimelineSetup({ initialWidth, initialHeight, busy, error, archived, onC
       <div className="flow-empty-setup-bar">
         <div>
           <h2>Montagem</h2>
-          <p className="item-meta">Crie a timeline de 24 fps e adicione as mídias da Biblioteca.</p>
+          <p className="item-meta">Escolha o formato da montagem. Depois, adicione os clipes da biblioteca.</p>
         </div>
         <div className="flow-ratio-presets" role="group" aria-label="Formatos sugeridos">
           {presets.map(preset => {
@@ -275,8 +275,10 @@ function TimelineSetup({ initialWidth, initialHeight, busy, error, archived, onC
       </div>
       {!archived && (
         <form className="cinema-form" onSubmit={onCreate}>
+          <details className="studio-disclosure"><summary>Dimensões personalizadas</summary>
           <label className="field">Largura<input name="width" type="number" min="2" max="3840" step="2" value={width} onChange={e => setWidth(Number(e.target.value) || 2)} required /></label>
           <label className="field">Altura<input name="height" type="number" min="2" max="3840" step="2" value={height} onChange={e => setHeight(Number(e.target.value) || 2)} required /></label>
+          </details>
           <button type="submit" className="btn-primary" disabled={busy}>Criar montagem</button>
         </form>
       )}
@@ -388,6 +390,9 @@ function ExportPanel({ url, revision, canExport }: { url: string; revision: numb
 
   return <details className="workspace-panel cinema-export">
     <summary>Prévia e exportação da revisão</summary>
+    <a className="workspace-button" download href={apiUrl(url + '/interchange', { revision })}>
+      Baixar revisão {revision} em OTIO com mídias
+    </a>
     <form className="cinema-form" onSubmit={(event) => void send(event)}>
       <label className="field">Tipo de produção
         <select aria-label="Tipo de produção" value={contentKind} onChange={(event) => setContentKind(event.target.value as ContentKind | '')}>
@@ -507,15 +512,13 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
     <div className="flow-scenebuilder-bar">
       <div className="flow-scenebuilder-title">
         <span className="flow-pill-dot" aria-hidden="true" />
-        <strong>Flow · Scenebuilder</strong>
+        <strong>Linha do tempo</strong>
         <span className="item-meta">Revisão {timeline.revision} · {timeline.clips.length} {timeline.clips.length === 1 ? 'clipe' : 'clipes'} · {formatTime(timeline.durationFrames, timeline.fps)}</span>
       </div>
       <div className="workspace-actions">
-        <a className="workspace-button hf-action-accent" href={`#cinema/${project.id}`}>+ Gerar novo Shot no Cinema</a>
-        <a className="workspace-button" href={`#imago/${project.id}`}>+ Gerar quadro em Imago</a>
-        <a className="workspace-button" download href={apiUrl(url + '/interchange', {revision: timeline.revision})}>
-          Exportar revisão {timeline.revision} em OTIO com mídias
-        </a>
+        <a className="workspace-button hf-action-accent" href={`#cinema/${project.id}`}>Criar vídeo</a>
+        <a className="workspace-button" href={`#imago/${project.id}`}>Criar imagem</a>
+
       </div>
     </div>
     <ProgramMonitor

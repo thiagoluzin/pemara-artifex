@@ -54,10 +54,16 @@ export interface TextVideoConsent {
   cameraProfile?: 'center_zoom_125'
   cameraPlanSource?: CameraPlanSource
   projectId: string
-  profileId: 'fasth3_text_video_v1' | 'h3_base_native_v1' | 'h3_pika_native_v1' | 'h3_omni_native_v1' | 'h3_omni_willian_v1' | 'h3_singularity_v2' | 'h3_choreography_v1'
+  profileId: 'fasth3_text_video_v1' | 'h3_base_native_v1' | 'h3_pika_native_v1' | 'h3_omni_native_v1' | 'h3_omni_willian_v1' | 'h3_singularity_v2' | 'h3_singularity_abiray_int8' | 'h3_singularity_abiray_turbo4' | 'h3_choreography_v1'
   motion?: MotionTiming
   clipMode?: 'text' | 'first' | 'pair' | 'reference'
   referenceAssetIds?: string[]
+  lightingAnchorAssetIds?: string[]
+  fifteenSeconds?: boolean
+  spectrum?: boolean
+  realismStrength?: number
+  timedAnchorsOnly?: boolean
+  blockingGuideAssetId?: string
   orientation?: 'landscape' | 'portrait'
   videoTier?: 'draft' | 'production' | 'hero' | 'master'
   contentKind: 'live_action' | 'mixed' | 'animation'
@@ -187,6 +193,7 @@ export interface GenerationJob {
   rejectedAttempts?: { attempt: number; review: CinemaQuality; correctionPrompt?: string; retryScheduled?: boolean }[]
   error: { message: string } | null
   receipt: {
+    sceneLightingReview?: {status: string; masterSha256: string; frames: number; fps: number; intervals: {startFrame:number;endFrame:number;surfaces:string[]}[]}
     artifactId: string
     camera?: {profile: 'center_zoom_125'; targetScale: number; lastFrameCrop: {x:number; y:number; width:number; height:number}
       savedPlan?: CameraPlanSource & {anchorSha256: string}}

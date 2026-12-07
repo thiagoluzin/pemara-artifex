@@ -20,6 +20,7 @@ from app.workspace.errors import WorkspaceError
 from app.workspace.media import PNG
 
 from . import cinema_profile, music, quick_video, visual_refs
+from .owner_retirement import RETIRED_ENGINES
 from .registry import FIX, HIDREAM, ENGINE_NAMES, ENGINE_FILES
 from .music_production import produce
 from .sonus_profile import SonusCanceled
@@ -93,7 +94,7 @@ class Worker:
         self.client = client
         self.registry = EngineRegistry(client)
         self.music = music.MusicRegistry(client)
-        self.extra_images = {e: EngineRegistry(client, e) for e in (FIX, HIDREAM)}
+        self.extra_images = {e: EngineRegistry(client, e) for e in (FIX,)}
         self.qwen = EngineRegistry(client, QWEN)
         self.jobs = Jobs(database)
         self.assets = Assets(database)
@@ -189,6 +190,9 @@ class Worker:
 
     def _dispatch(self, job: sqlite3.Row) -> None:
         identifier = job["id"]
+        if job["engine_id"] in RETIRED_ENGINES:
+            self.jobs.transition(identifier, QUEUED, "FAILED", "MODEL_REMOVED_BY_OWNER", error="MODEL_REMOVED_BY_OWNER")
+            return
         cinema = self.cinema if job["media_type"] == "video" else None
         client = cinema.client if cinema else self.client
         is_quick = job["engine_id"] in quick_video.ENGINE_IDS
@@ -251,6 +255,8 @@ class Worker:
 
         try:
             if is_quick:
+                from .lighting_project import verify
+                verify(self.assets, job["project_id"], recipe, json.loads(job["request_json"])["selection"].get("sceneLighting"))
                 visual_refs.stage(self.assets, client, job, recipe)
                 workflow = quick_video.workflow(job)
             elif cinema:
@@ -261,7 +267,7 @@ class Worker:
                 if job["media_type"] == "image":
                     visual_refs.stage(self.assets, client, job, json.loads(job["request_json"])["request"])
         except (ValueError, OSError, WorkspaceError) as exc:
-            code = exc.code if isinstance(exc, WorkspaceError) and exc.code.startswith(("MASK_", "EXPANSION_")) else "CINEMA_INPUT_INVALID"
+            code = exc.code if isinstance(exc, WorkspaceError) and exc.code.startswith(("MASK_", "EXPANSION_", "LIGHTING_")) else "CINEMA_INPUT_INVALID"
             self.jobs.transition(
                 identifier,
                 QUEUED,
@@ -313,7 +319,12 @@ class Worker:
                     sampler = "13" if job["engine_id"] == "pika_flex" else "11"
             else:
                 sampler = "9" if job["engine_id"] == HIDREAM else "5"
-            steps, image = self.live.read(sampler)
+            if job["engine_id"] in quick_video.ABIRAY_PROFILES:
+                timing = self.assets.files.path(f"projects/{job['project_id']}/timing/{identifier}.jsonl")
+                timing.parent.mkdir(parents=True, exist_ok=True)
+                steps, image = self.live.read(sampler, timing)
+            else:
+                steps, image = self.live.read(sampler)
             if steps or image:
                 self.jobs.update_live(identifier, prompt_id, steps, image)
             history = client.history(prompt_id)
@@ -411,7 +422,7 @@ class Worker:
                 identifier, ACTIVE, "FAILED", "FAILED", error="COMFY_OUTPUT_INVALID"
             )
         except WorkspaceError as exc:
-            code = exc.code if exc.code.startswith(("MASK_", "EXPANSION_")) else "ASSET_REGISTER_FAILED"
+            code = exc.code if exc.code.startswith(("MASK_", "EXPANSION_", "LIGHTING_")) else "ASSET_REGISTER_FAILED"
             self.jobs.transition(
                 identifier, ACTIVE, "FAILED", "FAILED", error=code
             )

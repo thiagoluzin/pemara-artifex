@@ -21,6 +21,7 @@ from app.timeline.store import (
 )
 from app.workspace.errors import WorkspaceError
 
+from . import lighting_project
 from .cinema_inputs import resolve_assets
 from .cinema_profile import (
     GUIDED_PROFILE,
@@ -47,7 +48,8 @@ from .contracts import (
 from .jobs import Jobs, require_camera_plan_source
 from . import image_expansion, image_masks, quick_video, visual_refs
 from app.persistence.projects import QUICK_COLLECTION, ensure_quick_collection
-from .registry import FIX, HIDREAM, PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
+from .owner_retirement import require_allowed
+from .registry import FIX, PROFILE, PROFILES, QWEN, EngineRegistry, LoraIndex
 from .music import MusicRegistry, ACE, ACE_PROFILE, PROFILE as MUSIC_PROFILE
 from .sonus_foley import PROFILE as FOLEY_PROFILE, FoleyRegistry, foley_video_source
 from .sonus_profile import PROFILE as SONUS_PROFILE, SonusRegistry
@@ -71,7 +73,7 @@ class GenerationService:
         self.registry = registry
         self.music = MusicRegistry(registry.client)
         self.qwen = EngineRegistry(registry.client, QWEN)
-        self.image_registries = {registry.engine: registry, QWEN: self.qwen, **{e: EngineRegistry(registry.client, e) for e in (FIX, HIDREAM)}}
+        self.image_registries = {registry.engine: registry, QWEN: self.qwen, **{e: EngineRegistry(registry.client, e) for e in (FIX,)}}
         self.cinema = cinema or CinemaRegistry(None)
         self.enabled = registry.client is not None or self.cinema.client is not None
         self.sonus = sonus or SonusRegistry()
@@ -121,7 +123,7 @@ class GenerationService:
         }
 
     def quick_video_status(self) -> tuple[str, list[str]]:
-        return self.cinema.quick_status()
+        return "removed", ["MODEL_REMOVED_BY_OWNER"]
 
     def cinema_availability(self) -> dict:
         manifest = self.cinema.check()
@@ -147,7 +149,10 @@ class GenerationService:
 
     def _select(self, request: LocalGeneration) -> dict:
         if isinstance(request, TextVideoRequest):
+            require_allowed(profile=request.profileId)
             visual_refs.resolve(Assets(self.database), request.projectId, request.referenceAssetIds)
+            if request.blockingGuideAssetId:
+                visual_refs.motion_guide(Assets(self.database), request.projectId, request.blockingGuideAssetId, request.orientation)
             status, reasons = self.cinema.native_status(
                 request.profileId, request.clipMode, request.cameraProfile,
                 reference_count=len(request.referenceAssetIds),
@@ -157,7 +162,7 @@ class GenerationService:
                                      "Esta quantidade de referências está indisponível no motor selecionado.")
             if status != "available":
                 raise WorkspaceError(409, "VIDEO_ENGINE_UNAVAILABLE", "O motor ou modo selecionado está indisponível.")
-            return {"profileId": request.profileId, "engineId": quick_video.VARIANTS[request.profileId][0], "selectionReason":"Motor e perfil selecionados no Cinema."}
+            return {**lighting_project.snapshot(Assets(self.database), request.projectId, request.model_dump(mode="json")), "profileId": request.profileId, "engineId": quick_video.VARIANTS[request.profileId][0], "selectionReason":"Motor e perfil selecionados no Cinema."}
         if isinstance(request, MusicRequest):
             return self.music.select(request)
         if isinstance(request, ConversionRequest):
@@ -167,6 +172,7 @@ class GenerationService:
         if isinstance(request, NarrationRequest):
             return self.sonus.select(request)
         if not isinstance(request, CinemaRequest):
+            require_allowed(profile=request.profileId, engine=getattr(request.engineSelection, "engineId", ""))
             engine = PROFILES.get(request.profileId, {}).get("engineId")
             visual_refs.resolve(Assets(self.database), request.projectId, request.referenceAssetIds)
             if request.maskAssetId:
@@ -181,7 +187,7 @@ class GenerationService:
                 "Configure a fila local de vídeo do ARTIFEX.",
             )
         resolve_assets(Assets(self.database), request)
-        return GUIDED_SELECTION if request.guide else CINEMA_SELECTION
+        return {**(GUIDED_SELECTION if request.guide else CINEMA_SELECTION), **lighting_project.snapshot(Assets(self.database), request.projectId, request.model_dump(mode="json"))}
 
     def prepare(self, request: LocalGeneration) -> None:
         self._select(request)
@@ -289,7 +295,7 @@ class GenerationService:
                 "items": [
                     *(registry.check() for registry in self.image_registries.values()),
                     self.cinema.check(),
-                    *(quick_video.manifest(self.cinema, profile) for profile in quick_video.VARIANTS),
+                    *(quick_video.manifest(self.cinema, profile) for profile in quick_video.ACTIVE_VARIANTS),
                     self.sonus.check(),
                     self.seedvc.check(),
                     self.foley.check(),

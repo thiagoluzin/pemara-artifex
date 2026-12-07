@@ -30,6 +30,7 @@ from services.worker.cinema_review import (
 from . import cinema_profile as profile
 from .cinema_inputs import prepare_background_repair, prepare_shot, resolve_assets
 from .comfy import ComfyClient, Runtime
+from . import lighting_project
 from .contracts import BACKGROUND_ENGINE_ID, AutomaticBackgroundRequest, CinemaRequest
 from .jobs import Jobs, prompt_identity
 from .registry import graph_hash
@@ -65,7 +66,7 @@ def _recipe(row) -> tuple[CinemaRequest, dict]:
 def graph(row) -> dict:
     request, detail = _recipe(row)
     return profile.workflow(
-        request.prompt,
+        lighting_project.direction(request.prompt, detail["selection"]),
         detail.get("correctionPrompt", ""),
         detail["seed"] + detail.get("attempt", 0),
         row["id"],
@@ -92,8 +93,9 @@ class CinemaRun:
     def prepare(self, row) -> None:
         if self.client is None:
             raise ValueError("O runtime local de geração de vídeo está indisponível.")
-        request, _ = _recipe(row)
+        request, detail = _recipe(row)
         inputs = resolve_assets(self.assets, request)
+        lighting_project.verify(self.assets, request.projectId, request.model_dump(mode="json"), detail["selection"].get("sceneLighting"))
         with TemporaryDirectory(
             prefix="artifex-cinema-prep-", dir=self.database.files.root
         ) as work:
@@ -120,6 +122,7 @@ class CinemaRun:
         identifier = row["id"]
         request, detail = _recipe(row)
         inputs = resolve_assets(self.assets, request)
+        lighting_project.verify(self.assets, request.projectId, request.model_dump(mode="json"), detail["selection"].get("sceneLighting"))
         candidate = inputs.candidate if initial_candidate(row) else None
         with TemporaryDirectory(
             prefix="artifex-cinema-", dir=self.database.files.root
@@ -468,6 +471,7 @@ class CinemaRun:
     ) -> dict:
         identifier, project = row["id"], str(request.projectId)
         label = "Fundo corrigido" if request.backgroundRepair else "Cinema"
+        lighting_review = lighting_project.review(detail["selection"], video)
         asset = self._store_video(project, identifier, video, sha, label)
         actual = review["review"]
         fps = Fraction(actual["fps"])
@@ -483,6 +487,7 @@ class CinemaRun:
             profile.GUIDED_MODEL_FILES if request.guide else profile.MODEL_FILES
         )
         return {
+            **lighting_review,
             "artifactId": asset["id"],
             "jobId": identifier,
             "kind": "video",

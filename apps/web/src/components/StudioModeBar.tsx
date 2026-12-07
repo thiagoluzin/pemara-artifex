@@ -4,8 +4,7 @@ interface StudioModeBarProps {
   isQuickCollection: boolean
   ingredientsOpen: boolean
   onToggleIngredients: () => void
-  codexReady: boolean
-  engineReady: boolean
+  referencesReady: boolean
 }
 
 export function StudioModeBar({
@@ -14,8 +13,7 @@ export function StudioModeBar({
   isQuickCollection,
   ingredientsOpen,
   onToggleIngredients,
-  codexReady,
-  engineReady,
+  referencesReady,
 }: StudioModeBarProps) {
   const scopedProject = projectId && !isQuickCollection ? projectId : undefined
   const cinemaHref = scopedProject ? `#cinema/${scopedProject}` : '#cinema'
@@ -30,37 +28,29 @@ export function StudioModeBar({
           className={`flow-mode-pill${activeStudio === 'cinema' ? ' active' : ''}`}
           aria-current={activeStudio === 'cinema' ? 'page' : undefined}
         >
-          <span className="flow-pill-dot" aria-hidden="true" />
-          Shots · Vídeo
+          Vídeo
         </a>
         <a
           href={imagoHref}
           className={`flow-mode-pill${activeStudio === 'imago' ? ' active' : ''}`}
           aria-current={activeStudio === 'imago' ? 'page' : undefined}
         >
-          Stills · Imagem
+          Imagem
         </a>
         <a href={flowHref} className="flow-mode-pill">
-          Scenebuilder · Flow
+          Montagem
         </a>
       </div>
       <div className="flow-bar-right">
         <button
           type="button"
           className={`flow-mode-pill flow-ingredients-pill${ingredientsOpen ? ' active' : ''}`}
+          disabled={!referencesReady}
           aria-expanded={ingredientsOpen}
           onClick={onToggleIngredients}
         >
-          @Ingredientes
+          Referências da cena
         </button>
-        <div className="flow-runtime-pills" aria-hidden="true">
-          <span className={`flow-status-pill${codexReady ? ' ok' : ''}`}>
-            <i />Codex {codexReady ? 'Ativo' : 'Offline'}
-          </span>
-          <span className={`flow-status-pill${engineReady ? ' ok' : ''}`}>
-            <i />GPU {engineReady ? 'Pronta' : 'Standby'}
-          </span>
-        </div>
       </div>
     </div>
   )

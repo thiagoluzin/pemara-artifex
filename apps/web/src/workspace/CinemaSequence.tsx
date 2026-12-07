@@ -36,7 +36,7 @@ export function CinemaSequence({ clips, move, remove, scenebuilderHref }: {
     <div className="cinema-sequence-header">
       <h4 id="cinema-sequence-heading">Prévia da sequência</h4>
       <div className="workspace-actions">
-        {scenebuilderHref && <a className="workspace-button" href={scenebuilderHref}>Abrir Scenebuilder completo</a>}
+        {scenebuilderHref && <a className="workspace-button" href={scenebuilderHref}>Abrir montagem do projeto</a>}
         <button type="button" className="workspace-button" onClick={() => play(clips[0], true)}>Reproduzir sequência</button>
       </div>
     </div>

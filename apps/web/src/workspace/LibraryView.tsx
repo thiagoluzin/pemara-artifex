@@ -140,7 +140,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
           {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
         </div>
         <div className="workspace-actions">
-          {!projectId && <a className="workspace-button" href="#avulsos">Galeria avulsa</a>}
+          {!projectId && <a className="workspace-button" href="#avulsos">Galeria de criações</a>}
           {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}
             onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
         </div>
@@ -157,17 +157,6 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
           <option value="">Todos os tipos</option>
           {Object.entries(ASSET_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <div className="flow-home-filters" aria-hidden="true">
-          {([
-            ['', 'Todos'],
-            ['image', 'Imagens'],
-            ['video', 'Vídeos'],
-            ['audio', 'Áudio'],
-          ] as const).map(([value, label]) => (
-            <button key={label} type="button" tabIndex={-1} className={`flow-home-filter${kind === value ? ' active' : ''}`}
-              onClick={() => { setKind(value); setCursor(undefined); setSelection(undefined) }}>{label}</button>
-          ))}
-        </div>
       </div>
       <Feedback loading={projects.loading || opened.loading} error={projects.error ?? opened.error} onRetry={() => { projects.reload(); opened.reload() }} />
       {showImport && currentProject && !currentProject.archivedAt && (

@@ -92,11 +92,6 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   if (gallery) {
     return (
       <div className="flow-projects-gallery">
-        <a className="flow-new-project-card" href="#projetos">
-          <span className="flow-new-plus" aria-hidden="true">+</span>
-          <strong>Novo projeto</strong>
-          <span>Criar timeline 24 fps e cápsula Cinema</span>
-        </a>
         <ul className="flow-gallery-list">
           {items.map(({ project, sceneCount, coverUrl }) => (
             <li key={project.id} className="flow-project-tile">
@@ -113,7 +108,7 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
               {onFinish && onRefresh ? (
                 <div className="flow-project-manage-footer">
                   {!project.archivedAt && !project.archivedOnDisk && (
-                    <a className="workspace-button flow-project-flow-btn" href={`#flow/${project.id}`}>Flow →</a>
+                    <a className="workspace-button flow-project-flow-btn" href={`#projetos/${project.id}/timeline`}>Continuar edição</a>
                   )}
                   <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
                 </div>
@@ -146,9 +141,12 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
             </a>
             <div className="flow-project-manage-footer">
               {!project.archivedAt && !project.archivedOnDisk && (
-                <a className="workspace-button flow-project-flow-btn" href={`#flow/${project.id}`}>Flow →</a>
+                <a className="workspace-button flow-project-flow-btn" href={`#flow/${project.id}`}>Abrir montagem</a>
               )}
-              <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+              {project.archivedOnDisk !== undefined && <details className="studio-disclosure" open={project.archivedAt || project.storageOperation ? true : undefined}>
+                <summary>Gerenciar projeto</summary>
+                <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+              </details>}
             </div>
           </li>
         ))}
@@ -170,9 +168,9 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   )
 }
 
-export function ProjectsView({ search, onChange }: { search: string; onChange: () => void }) {
+export function ProjectsView({ search, onChange, initialCreate = false }: { initialCreate?: boolean; search: string; onChange: () => void }) {
   const [archived, setArchived] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(initialCreate)
   const [page, setPage] = useState<{ search: string; cursor: string }>()
   const [notice, setNotice] = useState('')
   const cursor = page?.search === search ? page.cursor : undefined
