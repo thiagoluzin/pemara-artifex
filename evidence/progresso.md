@@ -1,5 +1,7 @@
 # ARTIFEX — Progresso
 
+**07/12/2026. Atualização para o GitHub.** Consolidadas a interface simplificada, a configuração do quadro-mestre de luz por projeto e a retirada dos motores desativados pelo proprietário. A passagem para publicação corrigiu a seleção do Cinema sem `profileId` e preservou os registros históricos de licença. A jornada isolada no Edge passou em 35 testes. O frontend, o Ruff, o blueprint e os manuais passaram nas verificações locais. A revisão de publicação conferiu 60 commits anteriores, cinco logs do Actions e os hashes dos seis anexos das releases técnicas. Os testes usaram fixtures locais para os motores.
+
 **27/11/2026. Fase 16.** O Cinema recebeu o zoom central ligado ao plano da Câmera 3D. A API e o worker foram atualizados, e o ensaio real aguarda RAM e VRAM. [Evidências da Fase 16](fase_16_camera.md)
 
 **26/11/2026. Fase 15.** A ponte do Codex voltou a funcionar após uma troca de versão do executável no Windows. O piloto de Nilo renderizou na RTX 5090, foi reproduzido em sequência e reabriu no take **O contraplano** com âncora e recibo. A revisão artística e o aceite com conta real do Maestro no domínio seguem pendentes. [Evidências da Fase 15](fase_15_aceite_cinema.md)

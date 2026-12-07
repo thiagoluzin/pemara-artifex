@@ -116,6 +116,10 @@ Todo pedido em linguagem natural de criação, continuação e edição no ARTIF
 
 Codex implementa, consolida e testa na sessão principal. O usuário dirige o produto e aprova as produções. O protocolo é Codex App Server + MCP ARTIFEX. O planejamento vigente está em `docs/13_ROADMAP_E_TAREFAS.md`.
 
+## Continuidade fotográfica em produções com múltiplos takes
+
+No Maestro e no ARTIFEX, use a skill pemara-continuidade-de-luz e a função de revisão do agente de continuidade. Registre o quadro-mestre escolhido para o cenário antes de gerar as âncoras e confira ambas contra a mesma referência. Calibre cada novo ângulo nos mesmos materiais, documente as fontes e seus efeitos previstos, preserve a versão de luz no pedido e confira o vídeo completo. O recibo de geração deve identificar as referências realmente ligadas ao modelo. Preserve a aprovação humana.
+
 ---
 
 ## Fonte [docs/01_PRODUTO_E_ESCOPO.md](docs/01_PRODUTO_E_ESCOPO.md)
@@ -528,6 +532,20 @@ Na sessão autenticada, use `POST /v1/projects/{project_id}/timeline/cut-suggest
 
 `POST /v1/projects/{project_id}/timeline/cut-preview` recebe os mesmos campos e os dois quadros de corte. Retorna um MP4 temporário com até dois segundos. As duas rotas compartilham os limites de concorrência da análise local. Revisão divergente retorna 409, par ou intervalo inválido retorna 422 e capacidade ocupada retorna 429. Nenhuma das rotas grava uma revisão. A aplicação usa um único `PATCH /timeline` com duas operações `trim`, uma `move` e a mesma revisão esperada.
 
+## Montagem do filme
+
+As rotas abaixo usam o prefixo autenticado `/v1/projects/{project_id}/film`. Cada mutação recebe um `requestId` UUIDv4.
+
+| Método e sufixo | Operação |
+| --- | --- |
+| `GET` na raiz | Revisão atual, sequências em ordem e exportações recentes com estado, tentativa, progresso e recibo |
+| `PATCH` na raiz | Salva nova revisão com `expectedRevision` (zero no início) e lista ordenada `sequences`. Cada entrada contém `id`, `name` e `revision` do editor. Conflitos de revisão retornam 409. |
+| `POST /exports` | Fixa `revision` do filme e `contentKind` e enfileira o render. O identificador da exportação é o do pedido. |
+| `POST /exports/{id}/pause` e `/resume` | Interrompe com checkpoints ou retoma o mesmo pedido. O progresso vem do worker. |
+| `GET /exports/{id}/media` | Serve o MP4 concluído ao projeto dono. `?download=true` solicita download. |
+
+O worker de timeline processa as duas filas sob o mesmo lock. O checkpoint inclui a geometria e as faixas da revisão, os hashes das fontes, o codificador e a versão do método de render. O recibo final identifica sequência, revisão, quadros, quantidade de clipes, hash da parte e reaproveitamento na última tentativa. O ZIP anterior à migração 0011 restaura com a lista de filmes vazia.
+
 ---
 
 ## Fonte [docs/05_DADOS_E_PROJETOS.md](docs/05_DADOS_E_PROJETOS.md)
@@ -815,6 +833,16 @@ No Cinema, o perfil **MiniMax H3 Ref2VA · Coreografia** recebe quatro imagens d
 Para habilitar a medição, configure no ambiente do servidor os pesos locais YOLOX L ONNX em ARTIFEX_PERSON_ONNX e DWPose 384 batch 5 TorchScript em ARTIFEX_POSE_TORCHSCRIPT e disponibilize OpenCV, NumPy, ONNX Runtime e PyTorch no Python da API. A falta dos pesos retorna indisponibilidade na revisão. O endpoint de revisão aceita imagens e vídeos MP4 de até 12 segundos, limitados a 300 quadros.
 O operador também pode definir essas duas chaves com caminhos absolutos em motion-models.json na raiz de dados da sessão. As variáveis de ambiente têm precedência.
 
+## Estado do take no Cinema
+
+O Cinema registra a mídia depois de conferir o histórico do prompt e validar o arquivo do motor. Pode haver um intervalo entre a saída da fila do ComfyUI e a leitura do histórico. Nesse intervalo, o worker consulta novamente o mesmo prompt. A primeira ausência observada inicia uma janela de 120 segundos. Uma consulta que falha por perda de conexão mantém o pedido pendente de confirmação. O worker só registra execução incerta depois de voltar a consultar o motor e confirmar que o prompt continua ausente ao fim da janela.
+
+## Enquadramento da exportação
+
+Em **Projetos → Continuação e edição → Prévia e exportação da revisão**, o MP4 usa as dimensões da montagem. O exportador dimensiona cada clipe com Lanczos considerando a proporção de exibição. Para diferenças de até 1%, ele preenche o quadro e recorta o pequeno excedente de forma centralizada. Assim, um take H3 de 1088 × 608 ocupa todo o quadro Full HD. Quando as proporções diferem mais, o exportador mantém a imagem inteira e centraliza as barras no eixo necessário. A prévia da emenda usa a mesma regra de enquadramento.
+
+O tipo de produção **Live action** ou **Mista** seleciona o codificador H.264 NVENC para a exportação. O recibo informa o codificador em `videoEncoder`. Uma nova exportação da mesma revisão recebe seu próprio arquivo e preserva a montagem e as exportações anteriores.
+
 ## Corte por oclusão
 
 Na revisão atual de **Projetos → Continuação e edição**, escolha dois vídeos contíguos da mesma faixa no seletor **Par de takes**. **Sugerir corte** examina até dois segundos no final aparado de A e no início aparado de B. Por exemplo, uma coluna clara pode cobrir o primeiro plano pela direita e revelar o segundo no mesmo sentido.
@@ -824,6 +852,16 @@ O FFmpeg decodifica a sequência local com os tempos de apresentação da fonte.
 A primeira versão favorece superfícies relativamente uniformes que ocupam ao menos 82% da imagem. Oclusões parciais, muito texturizadas, diagonais ou rápidas podem passar despercebidas. Um cenário com mudança semelhante também pode produzir uma sugestão indevida. Quando os sinais são incompatíveis, o painel mostra **Nenhuma oclusão compatível neste par**.
 
 A prévia reproduz até um segundo de cada lado da emenda, incluindo o áudio e o volume desses dois clipes. Ela usa a grade de edição de 24 fps e exclui as faixas separadas de voz, música e efeitos. Ajuste **Último quadro de A** e **Primeiro quadro de B** para comparar. **Aplicar em nova revisão** apara A e B e posiciona B logo após A. Os demais clipes mantêm suas posições absolutas, o que pode abrir um intervalo depois de B. É possível restaurar a revisão anterior. A análise de fala, intenção narrativa e aprovação artística cabe ao editor.
+
+## Montagem por sequência e filme inteiro
+
+Em **Projetos → Continuação e edição → Montagem do filme**, escolha a revisão da montagem que contém uma sequência, dê um nome e clique em **Adicionar revisão ao filme**. Para começar outro trecho, use **Abrir montagem inicial para nova sequência**. O editor abre uma nova revisão de trabalho e preserva os cortes já guardados.
+
+**Editar** abre uma cópia da revisão daquela sequência no editor. Depois do ajuste, **Usar revisão … em …** substitui só a versão escolhida daquela sequência no filme. **Subir** e **Descer** definem a ordem das sequências. Retirar uma sequência da lista preserva a revisão na montagem. Cada alteração cria uma revisão do filme. Pedidos de exportação já enviados usam a ordem e os cortes que estavam selecionados no envio.
+
+Cada sequência comporta até 40 clipes e dez minutos a 24 fps. O filme aceita até 180 sequências, sujeitas ao espaço disponível. O piloto pelo domínio cobriu três sequências e 10 min 24 s. Escolha o tipo de produção e clique em **Exportar filme inteiro**. Live action e produção mista usam Lanczos e NVENC. As sequências seguem a geometria da montagem do projeto. O som de cada trecho é mixado em estéreo a 48 kHz. Trechos mudos recebem silêncio da duração correspondente.
+
+**Interromper exportação do filme** guarda as sequências concluídas. **Retomar exportação do filme** confere os arquivos por SHA-256 e continua o mesmo pedido. Se o worker reiniciar durante um render, ele recoloca o pedido na fila. Uma pausa solicitada permanece pausada. Uma sequência interrompida no meio recomeça no seu início. O worker junta os trechos com cópia do vídeo e codifica o áudio final uma vez. O MP4 aparece para reprodução e download no painel. Os checkpoints e o filme acompanham o ZIP do projeto.
 
 ---
 
@@ -1224,6 +1262,10 @@ Cada fase gera `evidence/fase_NN.md` com commit SHA, máquina/versões relevante
 
 O [ensaio Nilo na oficina](evidence/producao_nilo_20261124.md) registra a jornada executada, os arquivos e o limite entre verificação técnica e revisão humana.
 
+O [piloto O último trem](evidence/fase_24_cinema_exportacao.md) registra o teste de reconciliação do Cinema e a comparação de duas exportações da mesma revisão pelo domínio. Para repetir a comparação, decodifique o mesmo quadro nos dois MP4, meça a área de imagem ativa e compare o hash da faixa de áudio.
+
+O [teste Travessia](evidence/fase_25_filme_com_retomada.md) exerce a montagem de sequências e a exportação acima dos limites de uma única timeline. O aceite cobre interrupção após um checkpoint, recarga da página, retomada do mesmo pedido, identidade das partes, decodificação completa do MP4, conferência das emendas audiovisuais e restauração do projeto.
+
 ---
 
 ## Fonte [docs/13_ROADMAP_E_TAREFAS.md](docs/13_ROADMAP_E_TAREFAS.md)
@@ -1331,6 +1373,10 @@ Correção da causa raiz de perda de nitidez e macroblocking nos takes do Cinema
 ## Fase 22 · Auto-start Windows e Sonus Foley/SFX com MMAudio local
 
 Integração completa do motor `mmaudio_local` (`sonus_foley_v1`, 44,1 kHz estéreo) para geração de efeitos sonoros por texto (`sfx`) e Foley sincronizado a vídeos do projeto (`video_foley`) no módulo Sonus (`FoleyForm`, `FoleyRegistry`, `sonus_foley_runtime.py` isolado via `ARTIFEX_FOLEY_ROOT`/`ARTIFEX_FOLEY_CLIP`, validação de entrega PCM 16-bit 44,1 kHz estéreo e inventário de licenças MIT/Apache-2.0), atualização de `dev_start.ps1`/`start_studio.ps1`/`install_autostart.ps1` e registro efetivo da tarefa agendada `Pemara ARTIFEX Web` para inicializar todo o estúdio no logon do Windows. [Evidência da Fase 22](evidence/fase_22_autostart_e_sonus_foley.md)
+
+## Fase 25 · Montagem por sequência e exportação com retomada
+
+O painel **Montagem do filme** guarda uma lista ordenada de revisões das sequências. A exportação final fixa essa lista e reaproveita checkpoints verificados. O domínio exportou um filme técnico de 10 min 24 s com 51 clipes depois de interromper e retomar o mesmo pedido. [Operação](docs/07_CINEMA_E_CONTINUIDADE.md#montagem-por-sequência-e-filme-inteiro) · [Teste no domínio](evidence/fase_25_filme_com_retomada.md)
 
 ---
 

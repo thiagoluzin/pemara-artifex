@@ -31,3 +31,7 @@ Todo pedido em linguagem natural de criação, continuação e edição no ARTIF
 ## Responsabilidade de engenharia
 
 Codex implementa, consolida e testa na sessão principal. O usuário dirige o produto e aprova as produções. O protocolo é Codex App Server + MCP ARTIFEX. O planejamento vigente está em `docs/13_ROADMAP_E_TAREFAS.md`.
+
+## Continuidade fotográfica em produções com múltiplos takes
+
+No Maestro e no ARTIFEX, use a skill pemara-continuidade-de-luz e a função de revisão do agente de continuidade. Registre o quadro-mestre escolhido para o cenário antes de gerar as âncoras e confira ambas contra a mesma referência. Calibre cada novo ângulo nos mesmos materiais, documente as fontes e seus efeitos previstos, preserve a versão de luz no pedido e confira o vídeo completo. O recibo de geração deve identificar as referências realmente ligadas ao modelo. Preserve a aprovação humana.
