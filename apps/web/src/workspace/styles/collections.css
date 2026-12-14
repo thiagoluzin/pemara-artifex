@@ -1,0 +1,375 @@
+.hf-studio-topbar .workspace-actions .text-button {
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: #14151b;
+  color: var(--artifex-white);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.hf-studio-topbar .workspace-actions .text-button:hover {
+  border-color: var(--artifex-orange);
+  background: var(--artifex-navy);
+}
+
+.flow-look-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.flow-projects-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flow-project-manage-card {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.flow-project-manage-card:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.flow-project-manage-card .flow-project-tile-link {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0;
+  transform: none;
+}
+
+.flow-tile-status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 62%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--artifex-white);
+}
+
+.flow-project-manage-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.flow-project-manage-footer .project-storage-actions {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.flow-project-flow-btn {
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.flow-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.flow-engine-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+}
+
+.flow-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.flow-engine-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.flow-status-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #1b1d24;
+  border: 1px solid rgb(255 255 255 / 12%);
+  color: var(--artifex-muted);
+}
+
+.flow-status-badge.status-available {
+  background: rgb(34 197 94 / 14%);
+  border-color: rgb(34 197 94 / 38%);
+  color: #86efac;
+}
+
+.flow-engine-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-engine-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #171920;
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: var(--artifex-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.flow-engine-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flow-engine-profiles li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #15171e;
+  border: 1px solid rgb(255 255 255 / 10%);
+  font-size: 12px;
+}
+
+.flow-library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.asset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.asset-card {
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+  padding: 10px;
+  gap: 8px;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.asset-card:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.asset-tile {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.asset-tile:hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.asset-tile .asset-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+}
+
+.asset-tile .asset-card[aria-pressed='true'] {
+  background: var(--artifex-surface);
+}
+
+.asset-tile-footer {
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  min-width: 0;
+}
+
+.asset-tile-footer .workspace-actions {
+  gap: 6px;
+}
+
+.asset-tile-footer .workspace-button,
+.flow-project-manage-footer .workspace-button {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.flow-project-tile:has(.flow-project-manage-footer) {
+  display: grid;
+  grid-template-rows: auto auto;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.flow-project-tile:has(.flow-project-manage-footer):hover {
+  border-color: var(--artifex-orange);
+  transform: translateY(-2px);
+}
+
+.flow-project-tile:has(.flow-project-manage-footer) .flow-project-tile-link {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0;
+  transform: none;
+}
+
+.project-delete {
+  background: rgb(152 74 73 / 16%);
+}
+
+.asset-cover {
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0b0f;
+}
+
+.flow-sonus-overview {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.flow-sonus-shortcuts {
+  display: grid;
+  gap: 10px;
+}
+
+.flow-tile-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 240ms ease;
+}
+
+.flow-project-tile-link:hover .flow-tile-cover {
+  transform: scale(1.03);
+}
+
+.cinema-results-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+
+.imago-results,
+.cinema-results {
+  padding-bottom: 24px;
+}
+
+.generation-job--done {
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--artifex-depth);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+}
+
+.hf-job-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.hf-job-card-head h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.hf-job-status-pill {
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #181a22;
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: var(--artifex-white);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hf-job-engine-tag {
+  font-size: 11.5px;
+  color: var(--artifex-muted);
+}
+
+.studio-tools > summary, .home-examples > summary { cursor: pointer; }
+.studio-tools > summary::after { content: '▾'; margin-left: .4em; }
+.studio-tools-links { display: grid; gap: 2px; padding: 6px; }
+.home-examples { margin-top: 12px; color: var(--artifex-muted); }
+.home-examples .projects { margin-top: 14px; }
+.home-chat[hidden] { display: none; }
+.home-creation-inner:not([hidden]) { grid-template-areas: 'hero' 'modules' 'recent'; }
+.with-chat .home-creation-inner:not([hidden]) { grid-template-areas: 'hero' 'chat' 'modules' 'recent'; }
+.hf-hero-actions button { cursor: pointer; font-family: inherit; }
+@media (min-width: 861px) {
+  .sidebar { overflow: visible; }
+  .studio-tools { position: relative; }
+  .studio-tools-links {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 190px;
+    background: var(--artifex-surface);
+    border: 1px solid var(--artifex-hover);
+    border-radius: 12px;
+    box-shadow: 0 12px 24px rgb(0 0 0 / 30%);
+  }
+}
+@media (max-width: 540px) {
+  .home-creation .module-card { min-height: 68px; padding: 10px 38px 10px 14px; align-content: center; }
+}

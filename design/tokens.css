@@ -1,15 +1,15 @@
 :root {
-  --artifex-canvas: #0A0A0C;
+  --artifex-canvas: #091D32;
   --artifex-navy: #12355B;
-  --artifex-depth: #111216;
-  --artifex-surface: #15161B;
-  --artifex-hover: #1E2029;
+  --artifex-depth: #0F2742;
+  --artifex-surface: #173D68;
+  --artifex-hover: #1A4A7A;
   --artifex-orange: #FF6A00;
-  --artifex-orange-hover: #FF8026;
+  --artifex-orange-hover: #FF8533;
   --artifex-white: #FFFFFF;
-  --artifex-muted: #98A0B3;
-  --artifex-border: #252834;
-  --artifex-border-strong: #34394B;
+  --artifex-muted: #C9D6E3;
+  --artifex-border: #34618B;
+  --artifex-border-strong: #577EA7;
   --artifex-ok: #29C47C;
   --artifex-radius-card: 16px;
   --artifex-radius-control: 12px;

@@ -1,0 +1,62 @@
+/* As mesmas ações abrem o estúdio avulso ou o projeto em foco. */
+.modules.studio-actions {
+  grid-area: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.home-creation .studio-actions { grid-area: modules; }
+.studio-actions .module-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #101e30;
+  border-color: #243c57;
+}
+.studio-actions .module-card:hover,
+.studio-actions .module-card:focus-visible {
+  background: var(--artifex-navy);
+  border-color: var(--artifex-orange);
+}
+.studio-actions .module-icon {
+  background: var(--artifex-navy);
+  border: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.studio-actions .module-arrow { position: static; align-self: center; }
+.studio-actions .module-description { color: var(--artifex-muted); }
+.studio-actions:not(.start-shortcuts) .module-card:first-child {
+  background: var(--artifex-navy);
+  border-color: #527eab;
+}
+.studio-actions:not(.start-shortcuts) .module-card:first-child:is(:hover,:focus-visible) { border-color: var(--artifex-orange); }
+.studio-actions:not(.start-shortcuts) .module-card:first-child .module-icon { background: var(--artifex-orange); color: #10151d; }
+.studio-actions:not(.start-shortcuts) .module-card:first-child .module-title { font-size: 19px; }
+.flow-project-manage-footer .studio-disclosure { font-size: 13px; }
+.flow-project-manage-footer .studio-disclosure[open] { flex-basis: 100%; }
+.flow-projects-gallery { align-items: start; }
+.project-recent { display: grid; gap: 12px; min-width: 0; }
+.project-recent .asset-card { text-decoration: none; }
+.project-recent strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continue-video { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.continuation-preview { scroll-margin-top: 12px; }
+.continuation-preview video { max-height: min(44vh, 380px); }
+@media (max-width: 1070px) {
+  .modules.studio-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .modules.studio-actions { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .studio-actions .module-card { padding: 9px 12px; min-height: 64px; gap: 10px; }
+  .studio-actions .module-icon { width: 34px; height: 34px; }
+  .studio-actions .module-title { font-size: 15px; }
+  .studio-actions .module-description { font-size: 12px; }
+  .flow-segmented-track { border-radius: 14px; }
+  .flow-segmented-track .flow-mode-pill { padding-inline: 7px; }
+}
