@@ -1,5 +1,7 @@
 # 03 — UX, identidade visual e telas
 
+A [revisão de 14/12/2026](UX_REFORMULACAO_20261214.md) registra os 42 critérios de uso. As especificações desta revisão prevalecem sobre os desenhos históricos.
+
 ## Direção de arte aprovada
 
 **Azul-marinho, laranja neon e branco.** A segunda prévia do pacote fornece a direção visual. O início agrupa as ações por tarefa, com conversa recolhida e projetos recentes.
@@ -23,9 +25,9 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 ## Home (desktop 1440+)
 
 - Barra superior com ARTIFEX à esquerda, campo buscar e menus de ajuda/perfil à direita.
-- Navegação horizontal no desktop e menu recolhido no celular. Galeria reúne criações avulsas e Biblioteca reúne arquivos dos projetos.
-- Área hero discreta com mensagem curta. Evitar textão e imagem com marca de personagem de terceiros; usar mídia licenciada/original.
-- A primeira linha reúne Criar vídeo, Continuar vídeo e Montar filme. A segunda reúne imagem, áudio e música. No celular as ações aparecem em uma coluna.
+- Navegação horizontal no desktop e menu recolhido no celular. **Minhas criações** reúne os arquivos da Galeria e dos projetos.
+- O campo **Descreva seu vídeo** recebe a ideia. A foto é opcional. O exemplo ilustrado pode preencher o campo sem enviar o pedido.
+- A ação principal é **Criar vídeo**. Continuação, montagem, imagem, áudio e música ficam nos atalhos.
 - Nos projetos recentes, Continuar edição abre a montagem do cartão. Gerenciar projeto reúne arquivamento, restauração e exclusão.
 - Abaixo: Projetos recentes (miniaturas clicáveis, nome, categoria, data, número real de cenas). Estado vazio com ação “Criar projeto”.
 - Cada cartão abre a ferramenta escolhida. A conversa geral fica em **Conversar com o Codex**. Em criações avulsas, a galeria é o destino inicial.
@@ -35,8 +37,8 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 
 O primeiro uso deve funcionar para quem conhece apenas um editor de texto e o WhatsApp Web. O critério é concluir a tarefa sem aprender os nomes dos motores, navegar pela estrutura de um projeto ou configurar a geração. Aplique a mesma regra aos novos fluxos de criação.
 
-1. Abra **Criar vídeo** e escreva o que deve acontecer.
-2. Se quiser, use **Adicionar foto**. A primeira foto sugere o formato e pode abrir a cena. **Usar como referência** permite outro enquadramento e libera mais fotos quando o serviço aceita a próxima quantidade.
+1. Escreva o que deve acontecer no início e use **Criar vídeo** para revisar. Também é possível escrever na próxima tela.
+2. Se quiser, use **Adicionar foto**. A primeira foto sugere o formato e pode abrir a cena. Ao adicionar outra foto o aplicativo explica a mudança para referências quando o serviço tem suporte.
 3. Escolha **Filmagem real**, **Animação** ou **Misturar os dois**. A escolha declara o tipo de produção. O formato inicial sem foto é horizontal.
 4. Clique em **Gerar vídeo**. Acompanhe o pedido na tela e use **Baixar vídeo** quando o arquivo estiver pronto. Sem projeto, a saída fica na Galeria.
 
@@ -44,9 +46,9 @@ O modo simples usa o mesmo formulário de envio, autorização e acompanhamento 
 
 No topo do modo avançado, **← Modo simples** permite voltar inclusive com referências incompletas, câmera configurada ou edição por máscara. A troca preserva o texto no criador e mantém os ajustes exclusivos de vídeo e imagem separados durante a alternância. A máscara sem salvar exige confirmação antes de descartar. Ao sair da consulta a uma revisão antiga da montagem, o modo simples abre a revisão atual sem restaurar a antiga.
 
-**Continuar vídeo** abre os vídeos da Biblioteca. Para importar um MP4 H.264 de até 256 MiB, escolha um projeto ou crie um nesse fluxo. Selecione o arquivo e use **Continuar do último quadro**. A imagem fica no projeto de origem. O Cinema abre com a orientação do quadro e aguarda o pedido, a escolha do tipo de produção e a autorização de geração. O novo take permanece separado até a montagem.
+**Continuar vídeo** aceita um MP4 H.264 de até 256 MiB direto do computador. Revise o nome sugerido e use **Preparar continuação**. Também é possível partir de um vídeo existente. A imagem fica no projeto de origem. O Cinema abre com a orientação do quadro e aguarda o pedido, a escolha do tipo de produção e a autorização de geração. O novo take permanece separado até a montagem.
 
-**Montar filme** solicita o projeto quando aberto sem contexto. Dentro de um projeto, **Abrir montagem** leva diretamente às faixas do projeto escolhido.
+**Montar filme** aceita até 20 arquivos por seleção inicial e sugere um nome para o novo projeto. Também permite escolher um projeto existente. Dentro de um projeto, **Abrir montagem** leva diretamente às faixas do projeto escolhido.
 
 **Modo avançado** mantém os controles de Cinema. **Opções de vídeo** reúne o motor e os ajustes de direção e saída. Em **Resultados**, prepare o próximo take com **Continuar do último quadro** ou **Usar quadro exibido**. As fichas de elenco e os planos de cena abrem os controles completos para preservar as escolhas do projeto.
 

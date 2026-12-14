@@ -1,0 +1,325 @@
+{
+  "build": {
+    "assets/atlas-boreal-BV1cy_ix.webp": "8119582624b5e674e6ef695503b2dd12e158c849a8016a1e39061ac90bf96ae5",
+    "assets/CodexDrafts-DldoDB3O.js": "f07330fbb369b1e24a78e7a1090fc37e88cfabf2ac776c5b4611be7a74241053",
+    "assets/CodexDrafts-XZGpqUBz.css": "ae61bc2049a29b1c69a79a6f5249cc7509ff1b797f9bfb5e11a35150a12d9594",
+    "assets/FlowWorkspace-BAeuhD7n.js": "35b022f592eecb27fe4e53ac5b434dad207b7ebb209e7ac77a679d22f705db10",
+    "assets/frequencia-da-cidade-CTlyhVou.webp": "c90a52c306ebd7a072d97e9f95a75465fdf235633c20d26286a43e1023a288ae",
+    "assets/ImageMaskEditor-Cp1qX9pR.js": "820160b86f45a3d06a104286e80b8ce682df20ff5753692b44a6a2a812738fe2",
+    "assets/ImageMaskEditor-DLRSfKSB.css": "30aea3a26a159f58c668bad41e3ea2304ae0bc634b576f68acf11d51b0d9a7cc",
+    "assets/importMedia-BYtVvMju.js": "a1ff593de31c79246c6994d7604411941900ce3f85ecfd8aa4383d97cb403663",
+    "assets/index-DB6T3TGS.css": "80919eec882d6dcbb0230f07b270c8bb52a3a8a01b08f1dc966f8e7075e1fcbd",
+    "assets/index-DrBNccFV.js": "883c7fd04b0189112082ebbd4a6ec225b3ba2e3ef42d14a7052bf95a3cfbf854",
+    "assets/jardim-de-pedra-Dqa_iXbL.webp": "0d6a29b2fb600e5c5eed1c780136f23e3f8f984fcf00e3efd8d2dbfdf38f3eef",
+    "assets/LibraryView-BFZSmu_s.js": "eb52f80cbb573fdc9870bef166d94c2424f395b711f4d0e46f3e5e36f8e622ec",
+    "assets/MusicWorkspace-Bfrv0d5j.js": "60c8651a035b33118fec5862d4502f9cab1a23693505d4d92e985a5f364c41ed",
+    "assets/ProjectWorkspace-BqydsiJz.js": "9dd02a64905d0ca7630da4b5818f07a9bb693f4b14b17e42e71dfb66d1d8576c",
+    "assets/ProjectWorkspace-lsbTTSoz.css": "5ac9de59f95f2334939aa5c99c86e41005d38dbb3833352e3479ffb9f2afe1e8",
+    "assets/sonus-CYMzWgHs.css": "0d4a5ddf142b6b0ed1d17437ccf08a5edfb00d8e3a24ff7bd222253d63c400e6",
+    "assets/SonusWorkspace-CWq2v9c6.js": "6f1a4ae29f660b1344400fffd3750e5b118dfa0b8fd1162d09f1ad8df2260972",
+    "assets/StartWithFiles-CEEbZ-t6.js": "1d651921cdc5de1039e2916e7581ee5af9197f59862b52b2b62221f6921a83b5",
+    "index.html": "4bc346b5807c513765150fa99b66ae39607fc6c8c599a131a764f44892c76fa4",
+    "notices/imago-canvas.txt": "88c24fc23db9b6e12499aea3a44b3d0fa69ede8bce578e28c573ee702d21674f",
+    "notices/openfield.txt": "44ab60128f1c9c181dc12300981b9c997968a41b0a13d303197710afc874e617",
+    "notices/opentimelineio-notice.txt": "d56656de26111b4170a4b6613d53c3c26f5242c0b0c7260bfe45ca2bb527b1a6",
+    "notices/opentimelineio.txt": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+  },
+  "screens": {
+    "acesso": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 546,
+      "visibleH": 546
+    },
+    "inicio": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 687,
+      "visibleH": 647
+    },
+    "inicio-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 1117,
+      "visibleH": 1117
+    },
+    "inicio-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 1305,
+      "visibleH": 1305
+    },
+    "foto": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 875,
+      "visibleH": 647
+    },
+    "foto-390": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 1089,
+      "visibleH": 1089
+    },
+    "foto-320": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 1127,
+      "visibleH": 1127
+    },
+    "foto-768": {
+      "width": 768,
+      "height": 1024,
+      "extraWidth": 0,
+      "scrollH": 965,
+      "visibleH": 965
+    },
+    "duas-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 1098,
+      "visibleH": 1098
+    },
+    "duas": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 913,
+      "visibleH": 647
+    },
+    "avancado": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 1119,
+      "visibleH": 647
+    },
+    "continuar": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 647,
+      "visibleH": 647
+    },
+    "continuar-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 520,
+      "visibleH": 520
+    },
+    "continuar-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 543,
+      "visibleH": 543
+    },
+    "montar": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 647,
+      "visibleH": 647
+    },
+    "montar-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 330,
+      "visibleH": 330
+    },
+    "montar-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 330,
+      "visibleH": 330
+    },
+    "galeria": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 647,
+      "visibleH": 647
+    },
+    "galeria-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 275,
+      "visibleH": 275
+    },
+    "galeria-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 327,
+      "visibleH": 327
+    },
+    "biblioteca": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 696,
+      "visibleH": 647
+    },
+    "biblioteca-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 1300,
+      "visibleH": 1300
+    },
+    "biblioteca-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 1221,
+      "visibleH": 1221
+    },
+    "imagem": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 651,
+      "visibleH": 647
+    },
+    "imagem-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 679,
+      "visibleH": 679
+    },
+    "imagem-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 724,
+      "visibleH": 724
+    },
+    "narrar": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 766,
+      "visibleH": 647
+    },
+    "narrar-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 755,
+      "visibleH": 755
+    },
+    "narrar-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 776,
+      "visibleH": 776
+    },
+    "audio": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 647,
+      "visibleH": 647
+    },
+    "audio-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 544,
+      "visibleH": 544
+    },
+    "audio-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 588,
+      "visibleH": 588
+    },
+    "novo": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 730,
+      "visibleH": 647
+    },
+    "novo-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 748,
+      "visibleH": 748
+    },
+    "novo-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 748,
+      "visibleH": 748
+    },
+    "entradas": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 647,
+      "visibleH": 647
+    },
+    "montagem": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 2116,
+      "visibleH": 647
+    },
+    "montagem-m": {
+      "width": 390,
+      "height": 844,
+      "extraWidth": 0,
+      "scrollH": 2610,
+      "visibleH": 2610
+    },
+    "montagem-p": {
+      "width": 320,
+      "height": 640,
+      "extraWidth": 0,
+      "scrollH": 2724,
+      "visibleH": 2724
+    },
+    "timeline": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 2929,
+      "visibleH": 647
+    },
+    "recentes": {
+      "width": 1366,
+      "height": 768,
+      "extraWidth": 0,
+      "scrollH": 913,
+      "visibleH": 647
+    }
+  },
+  "captures": {
+    "acesso.png": "f399611f88cfe3fbf53eb005d693e8a29d332f85774f9813297609b7cdea24a2",
+    "continuar-m.png": "c6a37c5fbc0a00cd9f088a000a59f727b8613eca9542786ffe0dee7a5d241f2c",
+    "duas-m.png": "986188d08f6c55394f90f29753b9cca0781b0a22042d5e14da235b80a186a09a",
+    "foto-390.png": "d8e06f4491c655613b238943b2d0feca15d3cf7f3c502eff7bcdac63059ebce3",
+    "inicio-m.png": "5bf48c078ad59a7ff43c34bcc4dd59cef400eea0b277910e400eb9f5333939d3",
+    "inicio.png": "3468b2e3681223542f7f5837b27539d601732660222617ea55927bcf6b22f0f9",
+    "montagem-m.png": "e9deaa9643030a2f1af60a56c02b8e96a31ff59ead2185188f47411841be2a0f"
+  }
+}
