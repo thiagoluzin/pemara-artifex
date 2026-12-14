@@ -88,6 +88,7 @@ def test_sonus_voice_library_draft_presets_and_synchronized_preview(tmp_path, mo
                     page = browser.new_page(viewport={"width": 1440, "height": 940})
                     expect = playwright.expect
                     page.goto(f"{web}/#sonus/{pid}")
+                    page.get_by_role("button", name="Modo avançado", exact=True).click()
                     script = page.get_by_role("textbox", name="Texto da narração")
                     script.fill(SAMPLE)
                     page.get_by_role("button", name="Minhas vozes", exact=True).click()

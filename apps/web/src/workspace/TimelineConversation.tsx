@@ -21,7 +21,8 @@ const ERRORS: Record<string, string> = {
   CODEX_TIMEOUT: 'O Codex excedeu o tempo de resposta. Confira a revisão e as gerações do projeto.',
 }
 
-export function TimelineConversation({ detail, timeline, selected, writable, initialRepair, changed, select, backgroundJobs }: {
+export function TimelineConversation({ detail, timeline, selected, writable, initialRepair, changed, select, backgroundJobs, simple }: {
+  simple?: boolean
   detail: ProjectDetail; timeline: Timeline; selected?: Clip; writable: boolean
   initialRepair?: boolean
   backgroundJobs: GenerationJob[]
@@ -92,8 +93,8 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
   }
 
   return <section className="workspace-panel cinema-conversation" aria-label="Continuação e edição">
-    <header><h2>Continuação e edição</h2></header>
-    <div className="workspace-tabs" role="group" aria-label="Ações de edição">
+    <header><h2>{simple ? 'O que você quer mudar?' : 'Continuação e edição'}</h2></header>
+    {!simple && <div className="workspace-tabs" role="group" aria-label="Ações de edição">
       <button type="button" className="workspace-tab" aria-pressed={mode === 'edit'} disabled={!!chat.active}
         onClick={() => { setMode('edit'); setApprovalScope('') }}>Editar clipe</button>
       <button type="button" className="workspace-tab" aria-pressed={repair} disabled={!!chat.active}
@@ -102,7 +103,7 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
         onClick={() => { setMode('retake'); setApprovalScope('') }}>Refazer take</button>
       <button type="button" className="workspace-tab" aria-pressed={mode === 'continue'} disabled={!!chat.active}
         onClick={() => { setMode('continue'); setApprovalScope('') }}>Gerar continuação</button>
-    </div>
+    </div>}
     {repair ? <BackgroundRepairEditor timeline={timeline} selected={selected} writable={writable}
       jobs={backgroundJobs} select={select} changed={changed} /> : <>
     {mode !== 'continue' && <p className="item-meta">{media ? `${media.filename} · revisão ${timeline.revision}` : 'Selecione um clipe na montagem.'}</p>}
@@ -176,16 +177,16 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
         <Feedback error={anchors.error} onRetry={anchors.reload} />
         <Feedback error={board.error} onRetry={board.reload} />
       </fieldset> : <p className="item-meta">{video.loading ? 'Consultando o runtime de vídeo…' : 'A geração local de vídeo está indisponível neste runtime.'}</p>)}
-      <label className="field">Pedido ao Codex
+      <label className="field">{simple ? 'Descreva a alteração' : 'Pedido ao Codex'}
         <textarea required value={prompt} rows={3} maxLength={4000} onChange={(event) => setPrompt(event.target.value)}
-          placeholder={mode === 'edit' ? 'Retire a imagem fixa de abertura.' : retake ? 'Suavize a virada e retire o artefato acima do cabelo.' : 'Descreva o próximo movimento da cena.'} />
+          placeholder={simple ? 'Exemplo: corte o primeiro segundo deste clipe.' : mode === 'edit' ? 'Retire a imagem fixa de abertura.' : retake ? 'Suavize a virada e retire o artefato acima do cabelo.' : 'Descreva o próximo movimento da cena.'} />
       </label>
       <label className="archive-filter" key={`${mode}-${selected?.id}-${timeline.revision}`}>
         <input type="checkbox" checked={approved} disabled={!able || !!chat.active} onChange={(event) => setApprovalScope(event.target.checked ? scope : '')} />
         {mode === 'edit' ? 'Autorizar uma nova revisão deste clipe' : 'Autorizar um vídeo H3 local com uso elevado de VRAM'}
       </label>
       <div className="workspace-actions">
-        <button type="submit" className="btn-primary" disabled={!able || !ready || !approved || !!chat.active || !prompt.trim() || turn?.status === 'unconfirmed'}>Enviar ao Codex</button>
+        <button type="submit" className="btn-primary" disabled={!able || !ready || !approved || !!chat.active || !prompt.trim() || turn?.status === 'unconfirmed'}>{simple ? 'Aplicar alteração' : 'Enviar ao Codex'}</button>
         {turn && chat.active && <button type="button" className="workspace-button" disabled={chat.canceling} onClick={() => void chat.cancel(turn)}>Cancelar pedido</button>}
         {turn?.status === 'unconfirmed' && <button type="button" className="workspace-button" onClick={() => chat.recover(turn)}>Consultar pedido</button>}
       </div>

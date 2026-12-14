@@ -85,6 +85,7 @@ def test_cinema_exposes_only_reference_slots_verified_by_the_runtime(page):
         "tiers": {"production": {"width": 1088, "height": 608, "steps": 10}},
     }))
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     page.get_by_role("combobox", name="Modo de vídeo").select_option("reference")
     expect(page.get_by_text("Este modo aceita 1 a 2 referências.")).to_be_visible()
     add = page.get_by_role("button", name="Adicionar referência", exact=True)
@@ -92,6 +93,10 @@ def test_cinema_exposes_only_reference_slots_verified_by_the_runtime(page):
     expect(add).to_have_count(0)
     page.get_by_role("button", name="Remover última referência").click()
     expect(add).to_be_visible()
+    page.get_by_role("button", name="Modo simples", exact=True).click()
+    expect(page.get_by_role("button", name="Adicionar foto", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
+    expect(page.get_by_label("Modo de vídeo", exact=True)).to_have_value("reference")
 
 
 def test_models_show_exact_license_evidence_and_unresolved_adapter(page):
@@ -166,19 +171,20 @@ def test_context_changes_by_keyboard_and_preserves_each_draft(page):
     draft.fill("Crie uma cena de um farol.")
     draft.press("Enter")
     page.get_by_role("button", name=re.compile(r"^Criar imagem")).press("Enter")
-    expect(page.get_by_role("heading", name="Imago", exact=True)).to_be_focused()
+    expect(page.get_by_role("heading", name="Criar imagem", exact=True)).to_be_focused()
     expect(page.get_by_role("button", name="Gerar imagem", exact=True)).to_be_visible()
     expect(page.get_by_label("Projeto da imagem")).to_have_count(0)
-    page.get_by_role("button", name="Conversar ou usar um projeto").press("Enter")
+    page.get_by_role("button", name="Modo avançado").click()
+    page.get_by_role("button", name="Conversar com o Codex").press("Enter")
     expect(draft).to_have_value("")
     draft.fill("Fotografe o farol ao amanhecer.")
     page.get_by_role("link", name="Voltar ao início").click()
     page.get_by_role("button", name=re.compile(r"^Criar vídeo")).click()
-    expect(draft).to_have_value("Crie uma cena de um farol.\n")
+    expect(page.get_by_label("Como você imagina seu vídeo?")).to_have_value("Crie uma cena de um farol.\n")
     page.get_by_role("link", name="Voltar ao início").click()
     page.get_by_role("button", name=re.compile(r"^Criar imagem")).click()
     expect(draft).to_have_value("Fotografe o farol ao amanhecer.")
-    page.get_by_role("button", name="Conversar ou usar um projeto").click()
+    page.get_by_role("button", name="Conversar com o Codex").click()
 
     advanced = page.locator(".advanced")
     expect(advanced).not_to_have_attribute("open", "")
@@ -288,6 +294,100 @@ def conversation(page):
     return expected_requests, state
 
 
+def test_simple_video_preserves_text_after_failed_photo_and_reconnect(page, conversation):
+    requests, _ = conversation
+    options = {
+        "workerReady": False,
+        "engines": [{"profileId": "h3_base_native_v1", "name": "MiniMax H3 Base",
+                     "modes": {"text": {"available": True, "reasons": []}}}],
+        "tiers": {"production": {"width": 1088, "height": 608, "steps": 14}},
+    }
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json=options))
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    field = page.get_by_label("Como você imagina seu vídeo?")
+    submit = page.get_by_role("button", name="Gerar vídeo", exact=True)
+    field.fill("Uma onda quebra nas pedras.")
+    page.get_by_role("button", name="Animação", exact=True).click()
+    expect(submit).to_be_disabled()
+    options["workerReady"] = True
+    page.get_by_role("button", name="Tentar de novo").click()
+    expect(submit).to_be_enabled()
+    page.get_by_label("Escolher foto").set_input_files({
+        "name": "foto.jpg", "mimeType": "image/jpeg", "buffer": b"invalid",
+    })
+    expect(page.get_by_role("alert")).to_contain_text("A foto não foi adicionada")
+    expect(submit).to_be_disabled()
+    field.press("Control+Enter")
+    page.get_by_role("button", name="Continuar sem essa foto").click()
+    expect(submit).to_be_enabled()
+    expect(field).to_have_value("Uma onda quebra nas pedras.")
+    assert not requests
+
+
+@pytest.mark.parametrize("mode", ["text", "first", "reference"])
+def test_simple_video_from_home(page, conversation, mode):
+    requests, state = conversation
+    job_id = str(uuid4())
+    state.update(status="completed", jobId=job_id)
+    available = {"available": True, "reasons": []}
+    options = {
+        "workerReady": True,
+        "engines": [{"profileId": "h3_base_native_v1", "name": "MiniMax H3 Base", "modes": {
+            "text": available, "first": available, "reference": {**available, "referenceCounts": [1, 2]},
+        }}],
+        "tiers": {"production": {"width": 1088, "height": 608, "steps": 14}},
+    }
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json=options))
+    job = {"jobId": job_id, "status": "QUEUED", "mediaType": "video", "progress": 0, "receipt": None}
+    page.route(f"**/v1/generations/{job_id}", lambda route: route.fulfill(json=job))
+    page.route("**/example.mp4", lambda route: route.fulfill(body=b"", content_type="video/mp4"))
+    open_home(page)
+    collection = page.request.get(f"http://127.0.0.1:{WEB_PORT}/v1/quick").json()["collectionId"]
+    page.get_by_role("button", name=re.compile("^Criar vídeo")).click()
+    field = page.get_by_label("Como você imagina seu vídeo?")
+    submit = page.get_by_role("button", name="Gerar vídeo", exact=True)
+    field.fill("O farol acende e ilumina o mar.")
+    expect(submit).to_be_disabled()
+    page.get_by_role("button", name="Filmagem real").click()
+    expect(submit).to_be_enabled()
+    expect(page.get_by_label("Modo de vídeo", exact=True)).to_have_count(0)
+    files = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo"
+    ids = []
+
+    def add_photo(name, button):
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name=button).click()
+        with page.expect_request(re.compile(r"/v1/assets/[0-9a-f-]+$")) as linked:
+            chooser.value.set_files(files / name)
+        ids.append(linked.value.url.split("/")[-1])
+        expect(page.get_by_text(name, exact=True)).to_be_visible()
+
+    if mode != "text":
+        add_photo("atlas-boreal.webp", "Adicionar foto")
+        expect(page.get_by_role("button", name="Começar com esta foto")).to_have_attribute("aria-pressed", "true")
+    if mode == "reference":
+        page.get_by_role("button", name="Usar como referência").click()
+        add_photo("jardim-de-pedra.webp", "Adicionar outra referência")
+        expect(page.get_by_role("button", name="Adicionar outra referência")).to_have_count(0)
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.get_by_role("main").evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert not requests
+    submit.click()
+    expect(page.get_by_text("Seu vídeo está na fila.")).to_be_visible()
+    expect(submit).to_be_disabled()
+    assert len(requests) == 1
+    assert requests[0]["module"] == "cinema" and requests[0]["prompt"] == "O farol acende e ilumina o mar."
+    video = requests[0]["videoGeneration"]
+    assert video["projectId"] == collection and video["profileId"] == "h3_base_native_v1"
+    assert video["contentKind"] == "live_action" and video["userApproval"] is True
+    assert video["clipMode"] == mode and video["referenceAssetIds"] == ids
+    job.update(status="COMPLETED", receipt={"previewUrl": "/example.mp4"})
+    expect(page.get_by_role("link", name="Baixar vídeo")).to_have_attribute("href", "/example.mp4")
+    page.get_by_role("button", name="Usar o mesmo texto").click()
+    expect(field).to_have_value("O farol acende e ilumina o mar.")
+    assert len(requests) == 1
+
+
 def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversation, tmp_path):
     requests, state = conversation
     collection, job_id, video_id, anchor_id = (str(uuid4()) for _ in range(4))
@@ -335,9 +435,10 @@ def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversat
         "error": {"code": "ASSET_DUPLICATE", "message": "Quadro já registrado.", "details": {"assetId": anchor_id}},
     }))
     open_home(page)
-    for label in ("Cinema", "Imago", "Sonus", "Música"):
+    for label in ("Criar vídeo", "Continuar vídeo", "Montar filme", "Criar imagem", "Criar áudio", "Compor música"):
         expect(page.locator(".module-card").filter(has_text=label)).to_be_visible()
     page.get_by_role("button", name=re.compile(r"^Criar vídeo")).click()
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     url = page.url
     results = page.get_by_role("region", name="Resultados", exact=True)
     expect(results.get_by_text("Os vídeos da fila e os resultados aparecem aqui.")).to_be_visible()
@@ -427,6 +528,7 @@ def test_cinema_previews_ordered_clips_and_keeps_the_sequence_per_destination(pa
     poster = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/atlas-boreal.webp"
     page.route("**/v1/assets/*/thumbnail", lambda route: route.fulfill(path=poster, content_type="image/webp"))
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     cinema_url = page.url
     cards = page.get_by_role("article", name="Vídeo gerado")
     cards.nth(0).get_by_role("button", name="Adicionar à sequência").click()
@@ -441,6 +543,7 @@ def test_cinema_previews_ordered_clips_and_keeps_the_sequence_per_destination(pa
     expect(sequence.get_by_role("status")).to_have_text("Clipe 2 de 2 · Fim da sequência.")
     expect(page).to_have_url(cinema_url)
     page.reload()
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     expect(video).to_have_attribute("src", f"/v1/assets/{second}/preview")
     destination = page.get_by_role("combobox", name="Salvar em")
     destination.select_option(project)
@@ -532,7 +635,8 @@ def test_imago_requires_one_explicit_local_approval(page, conversation):
     )
     open_home(page)
     page.get_by_role("button", name=re.compile(r"^Criar imagem")).press("Enter")
-    page.get_by_role("button", name="Conversar ou usar um projeto").click()
+    page.get_by_role("button", name="Modo avançado").click()
+    page.get_by_role("button", name="Conversar com o Codex").click()
     approve = page.get_by_role("checkbox", name="Autorizar uma imagem local")
     expect(approve).not_to_be_checked()
     approve.check()
@@ -636,7 +740,7 @@ def test_chat_can_cancel_and_keep_draft(page, conversation):
     assert state["canceled"] == [requests[0]["requestId"]]
     expect(draft).to_have_value("Rascunho que deve continuar disponível.")
     page.get_by_role("button", name=re.compile(r"^Criar imagem")).click()
-    expect(draft).to_have_value("")
+    expect(page.get_by_label("Como você imagina sua imagem?")).to_have_value("")
     expect(page.get_by_role("list", name="Conversa de cinema")).to_have_count(0)
 
 
@@ -747,6 +851,7 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
     }))
 
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     ingredients_toggle = page.get_by_role("button", name="Referências da cena", exact=True)
     ingredients_toggle.click()
     expect(page.get_by_role("region", name="Ingredientes da cena")).to_be_visible()
@@ -766,6 +871,10 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
 
     page.get_by_role("link", name="Montagem", exact=True).click()
     expect(page.get_by_role("heading", name="Montagem do projeto", exact=True)).to_be_visible()
+    selector = page.get_by_role("combobox", name="Projeto", exact=True)
+    expect(selector).to_have_value("")
+    expect(page.get_by_role("region", name="Monitor de sequência")).to_have_count(0)
+    selector.select_option(project_id)
     expect(page.get_by_role("region", name="Monitor de sequência")).to_be_visible()
     expect(page.get_by_role("button", name="Estender último clipe no Cinema")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -881,6 +990,7 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
 
     # 2. #cinema: gatilho e popover Direção de câmera
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#cinema")
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     page.get_by_role("button", name="Câmera: Livre", exact=True).click()
     cam_dialog = page.get_by_role("dialog", name="Direção de câmera")
     expect(cam_dialog).to_be_visible()
@@ -890,6 +1000,7 @@ def test_obsidian_flow_covers_camera_popover_imago_looks_and_models_filters(page
 
     # 3. #imago: vitrine Estilos Visuais sincronizada com Perfil visual
     page.goto(f"http://127.0.0.1:{WEB_PORT}/#imago")
+    page.get_by_role("button", name="Modo avançado").click()
     looks_region = page.get_by_role("region", name="Estilos Visuais · Imago")
     looks_region.get_by_text("Explorar estilos de imagem").click()
     looks_region.get_by_role("button", name=re.compile(r"Cinema$")).click()
@@ -928,7 +1039,8 @@ def test_simple_navigation_and_project_form(page, width):
     if width == 390:
         page.get_by_role("button", name="Menu principal").click()
     nav = page.get_by_role("navigation", name="Navegação principal")
-    expect(nav.get_by_role("link")).to_have_count(3)
+    expect(nav.get_by_role("link")).to_have_count(4)
+    expect(nav.get_by_role("link", name="Galeria", exact=True)).to_have_attribute("href", "#avulsos")
     nav.get_by_text("Ferramentas", exact=True).press("Enter")
     expect(nav.get_by_role("link", name="Cinema", exact=True)).to_be_visible()
     nav.get_by_role("link", name="Modelos").press("Escape")
@@ -941,14 +1053,46 @@ def test_simple_navigation_and_project_form(page, width):
 
 
 @pytest.mark.parametrize("width", [390, 1366])
+def test_return_to_simple_after_advanced_choices(page, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    writes = []
+    page.on("request", lambda req: writes.append(req.method) if req.method != "GET" else None)
+    advanced = page.get_by_role("button", name="Modo avançado", exact=True)
+    back = page.get_by_role("button", name="Modo simples", exact=True)
+    for route in ("cinema", "imago", "sonus"):
+        page.goto(f"http://127.0.0.1:{WEB_PORT}/#{route}")
+        prompt = page.locator("#spoken-text" if route == "sonus" else "#creation-request")
+        prompt.fill("Uma caminhada pela floresta.")
+        advanced.click()
+        expect(back).to_be_in_viewport(ratio=0.99)
+        if route == "cinema":
+            page.get_by_role("button", name="Câmera: Livre", exact=True).click()
+            page.get_by_role("button", name=re.compile(r"Push-in$")).click()
+        if route == "imago":
+            page.get_by_label("Modo de imagem", exact=True).select_option("mask")
+        back.click()
+        expect(advanced).to_be_visible()
+        expect(prompt).to_have_value("Uma caminhada pela floresta.")
+        if route != "sonus":
+            advanced.click()
+            if route == "cinema":
+                expect(page.get_by_role("button", name="Câmera: Push-in")).to_be_visible()
+            else:
+                expect(page.get_by_label("Modo de imagem", exact=True)).to_have_value("mask")
+            back.click()
+            expect(advanced).to_be_visible()
+    assert not writes
+
+
+@pytest.mark.parametrize("width", [390, 1366])
 def test_internal_workspaces_navigation_and_layout(page, width):
     page.set_viewport_size({"width": width, "height": 840})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     for route, heading in (
-        ("cinema", "Cinema"), ("imago", "Imago"), ("flow", "Montagem do projeto"),
+        ("cinema", "Criar vídeo"), ("imago", "Criar imagem"), ("flow", "Montagem do projeto"),
         ("projetos", "Projetos"), ("biblioteca", "Biblioteca"), ("avulsos", "Galeria de criações"),
-        ("sonus", "Estúdio de áudio"), ("musica", "Compor música"),
+        ("sonus", "Texto para voz"), ("musica", "Compor música"),
         ("modelos", "Modelos"), ("perfis", "Perfis dos motores"),
     ):
         page.goto(f"http://127.0.0.1:{WEB_PORT}/#{route}")
@@ -957,6 +1101,8 @@ def test_internal_workspaces_navigation_and_layout(page, width):
         if route in ("cinema", "imago"):
             prompt = main.locator("#creation-request")
             expect(prompt).to_be_visible()
+            expect(main.get_by_label("Motor de vídeo", exact=True)).to_have_count(0)
+            main.get_by_role("button", name="Modo avançado").click()
             options = main.get_by_text(re.compile("^Opções de " + ("vídeo" if route == "cinema" else "imagem")))
             expect(options).to_be_visible()
             expect(options.locator("..")).not_to_have_attribute("open", "")
@@ -965,6 +1111,154 @@ def test_internal_workspaces_navigation_and_layout(page, width):
         assert main.evaluate("el => el.scrollWidth <= el.clientWidth"), route
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), route
     assert not errors
+
+
+def test_continue_uploaded_video_in_same_project_without_generating(page, tmp_path):
+    media = tmp_path / "entrada.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=144x256:rate=25",
+        "-frames:v", "27", "-c:v", "libx264", "-preset", "ultrafast", str(media),
+    ], check=True, timeout=20)
+    writes = []
+    page.on("request", lambda req: writes.append(req.url) if req.method != "GET" else None)
+    open_home(page)
+    page.get_by_role("link", name="Continuar vídeo", exact=True).click()
+    expect(page.get_by_role("heading", name="Continuar vídeo", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Novo projeto", exact=True).click()
+    form = page.get_by_role("form", name="Novo projeto", exact=True)
+    form.get_by_label("Nome do projeto").fill("Continuação " + str(uuid4())[:8])
+    form.get_by_role("button", name="Criar projeto").click()
+    page.get_by_label("Arquivo de mídia").set_input_files(media)
+    project = page.url.split("/")[-2]
+    page.get_by_role("button", name="Registrar na biblioteca").click()
+    preview = page.get_by_role("region", name="Arquivo selecionado")
+    with page.expect_response("**/v1/assets/*/frames") as response:
+        preview.get_by_role("button", name="Continuar do último quadro").click()
+    assert response.value.request.post_data_json["frame"] == "last"
+    anchor = response.value.json()
+    assert anchor["projectId"] == project and anchor["filename"].endswith("-quadro-26.png")
+    expect(page.get_by_role("heading", name="Continuar vídeo", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Vertical", exact=True)).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Modo avançado").click()
+    expect(page.get_by_label("Salvar em", exact=True)).to_have_value(project)
+    expect(page.get_by_label("Modo de vídeo", exact=True)).to_have_value("first")
+    expect(page.get_by_label("Âncora inicial", exact=True)).to_have_value(anchor["id"])
+    expect(page.get_by_label("Tipo de produção", exact=True)).to_have_value("")
+    expect(page.get_by_role("button", name="Gerar vídeo")).to_be_disabled()
+    expect(page.get_by_placeholder("O que acontece depois do último quadro?")).to_be_visible()
+    page.get_by_text(re.compile("^Opções de vídeo")).click()
+    expect(page.get_by_label("Orientação do vídeo", exact=True)).to_have_value("portrait")
+    page.get_by_text(re.compile("^Opções de vídeo")).click()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.get_by_role("main").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.get_by_role("link", name="Projeto", exact=True).click()
+    studio = page.get_by_role("region", name="Criar neste projeto")
+    expect(page.get_by_role("region", name="Arquivos recentes").get_by_text("entrada.mp4")).to_be_visible()
+    for label, route in (("Criar imagem", "imago"), ("Criar áudio", "sonus"), ("Abrir montagem", "flow")):
+        expect(studio.get_by_role("link", name=label)).to_have_attribute("href", f"#{route}/{project}")
+    studio.get_by_role("link", name="Continuar vídeo").click()
+    page.get_by_role("button", name=re.compile("^entrada.mp4")).click()
+    expect(preview.get_by_role("button", name="Continuar do último quadro")).to_be_in_viewport()
+    assert page.get_by_role("main").evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert len(writes) == 3, writes
+
+
+@pytest.mark.parametrize("kind", ["image", "audio"])
+def test_simple_image_and_voice_without_project(page, conversation, kind):
+    sent, state = conversation
+    job_id = str(uuid4())
+    state.update(status="completed", jobId=job_id)
+    collection = page.request.get(f"http://127.0.0.1:{WEB_PORT}/v1/quick").json()["collectionId"]
+    caps = capabilities()
+    caps["generation"] = {
+        "status": "available", "reason": "LOCAL_IMAGE_READY",
+        "profiles": [{"id": "h3_image_2560_v1", "engineId": "minimax_h3_image", "aspectRatio": "16:9", "tier": "2K"}],
+        "imageEngines": [{"id": "minimax_h3_image", "available": True, "maxReferences": 1}],
+    }
+    page.route("**/v1/capabilities", lambda r: r.fulfill(json=caps))
+    page.route("**/v1/sonus", lambda r: r.fulfill(json={"narration": {
+        "status": "available", "profile": {"id": "sonus_drama3_ptbr_v1", "maxTextCharacters": 600},
+        "presets": [{"id": "narrador", "label": "Narrador"}, {"id": "grave", "label": "Voz grave"}],
+    }}))
+    output = "/fixture-result.webp" if kind == "image" else "/fixture-result.wav"
+    page.route("**" + output, lambda r: r.fulfill(body=b""))
+    job = {"jobId": job_id, "projectId": collection, "mediaType": kind, "status": "COMPLETED",
+           "receipt": {"previewUrl": output, "artifactId": str(uuid4())}}
+    page.route(f"**/v1/generations/{job_id}", lambda r: r.fulfill(json=job))
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_home(page)
+    is_image = kind == "image"
+    page.get_by_role("button", name=re.compile("^Criar imagem" if is_image else "^Criar áudio")).click()
+    submit = page.get_by_role("button", name="Gerar imagem" if is_image else "Gerar narração")
+    expect(submit).to_be_disabled()
+    phrase = "O farol ilumina o mar."
+    if is_image:
+        page.get_by_label("Como você imagina sua imagem?").fill(phrase)
+        file = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo/frequencia-da-cidade.webp"
+        page.get_by_label("Escolher foto").set_input_files(file)
+        expect(page.get_by_text(file.name, exact=True)).to_be_visible()
+    else:
+        page.get_by_label("O que a voz deve dizer?").fill(phrase)
+        page.get_by_role("button", name="Voz grave").click()
+    assert not sent
+    submit.click()
+    expect(page.get_by_role("link", name="Baixar imagem" if is_image else "Baixar narração")).to_have_attribute("href", output)
+    assert len(sent) == 1
+    request = sent[0]["generation" if is_image else "audioGeneration"]
+    assert request["userApproval"] is True and request["projectId"] == collection
+    if is_image:
+        assert request["imageMode"] == "reference" and len(request["referenceAssetIds"]) == 1
+        expect(page.get_by_role("link", name="Animar esta imagem")).to_have_attribute(
+            "href", f"#cinema/{collection}/{job['receipt']['artifactId']}")
+    else:
+        assert request["presetId"] == "grave" and request["text"] == phrase
+        assert "voiceProfileId" not in request and phrase not in sent[0]["prompt"]
+    assert page.get_by_role("main").evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
+def test_simple_montage_upload_swap_and_download(page):
+    root = Path(os.environ["ARTIFEX_DATA_ROOT"]).resolve()
+    if not root.parent.name.startswith("web-test-") or root.parent.parent != Path(__file__).resolve().parents[1] / "storage":
+        pytest.skip("A exportação de teste exige armazenamento isolado.")
+    from app.persistence.assets import Assets
+    from app.persistence.database import Database
+    from app.timeline.exports import Exports
+
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#projetos/novo")
+    form = page.get_by_role("form", name="Novo projeto")
+    form.get_by_label("Nome do projeto").fill("Montagem guiada " + str(uuid4())[:8])
+    form.get_by_role("button", name="Criar projeto").click()
+    page.get_by_role("region", name="Criar neste projeto").get_by_role("link", name="Abrir montagem").click()
+    page.get_by_role("button", name="Criar montagem").click()
+    page.set_viewport_size({"width": 390, "height": 844})
+    folder = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo"
+    for index, name in enumerate(["atlas-boreal.webp", "jardim-de-pedra.webp"], 1):
+        page.get_by_label("Arquivo para a montagem").set_input_files(folder / name)
+        expect(page.get_by_role("combobox", name="Arquivos do projeto").locator("option:checked")).to_have_text(name)
+        page.get_by_role("button", name="Adicionar clipe").click()
+        expect(page.locator(".montage-clip")).to_have_count(index)
+    page.get_by_role("button", name="Antes", exact=True).last.click()
+    expect(page.locator(".montage-clip").first).to_contain_text("jardim-de-pedra.webp")
+    page.reload()
+    expect(page.locator(".montage-clip").first).to_contain_text("jardim-de-pedra.webp")
+    page.locator(".montage-clip").last.click()
+    expect(page.get_by_role("region", name="Monitor de sequência").get_by_role("img")).to_have_attribute("alt", "atlas-boreal.webp")
+    page.locator(".montage-clip").first.click()
+    expect(page.get_by_label("Descreva a alteração")).to_be_visible()
+    expect(page.get_by_role("button", name="Aplicar alteração")).to_be_disabled()
+    export = page.get_by_role("button", name="Criar arquivo MP4")
+    expect(export).to_be_disabled()
+    page.get_by_label("Tipo de produção", exact=True).select_option("animation")
+    export.click()
+    expect(page.get_by_text("MP4 · Na fila")).to_be_visible()
+    db = Database(root)
+    assert Exports(db, Assets(db)).tick()
+    link = page.get_by_role("link", name="Baixar MP4")
+    expect(link).to_be_visible(timeout=15000)
+    with page.expect_download() as download:
+        link.click()
+    assert download.value.path().read_bytes()[4:8] == b"ftyp"
+    assert page.get_by_role("main").evaluate("el => el.scrollWidth <= el.clientWidth")
 
 
 def test_open_project_and_start_empty_timeline(page):
@@ -983,4 +1277,11 @@ def test_open_project_and_start_empty_timeline(page):
     page.get_by_role("button", name="Criar montagem", exact=True).click()
     montage = page.get_by_role("region", name="Montagem", exact=True)
     expect(montage.get_by_role("button", name="Adicionar clipe")).to_be_disabled()
+    expect(montage.get_by_role("button", name="Escolher arquivo")).to_be_visible()
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
     expect(page.get_by_role("region", name="Continuação e edição")).to_be_visible()
+    page.get_by_role("button", name="Modo simples", exact=True).click()
+    expect(montage.get_by_role("button", name="Escolher arquivo")).to_be_visible()
+    page.get_by_text("Ferramentas do projeto", exact=True).click()
+    page.get_by_role("link", name="Estrutura", exact=True).click()
+    expect(page.get_by_role("region", name="Cenas", exact=True)).to_be_visible()

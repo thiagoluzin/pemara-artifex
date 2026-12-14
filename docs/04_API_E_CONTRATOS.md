@@ -5,7 +5,7 @@
 | Ação | Requisição JSON local | Resposta |
 | --- | --- | --- |
 | Copiar criação avulsa | `POST /v1/assets/{id}/copy-to-project` com `projectId` e `requestId` | 201 e Asset do destino. O original conserva ID e SHA-256. |
-| Preparar âncora | `POST /v1/assets/{id}/frames` com `frame` inteiro a partir de zero e `requestId` | 201 e Asset PNG no projeto do vídeo. O índice se refere ao quadro decodificado. |
+| Preparar âncora | `POST /v1/assets/{id}/frames` com `requestId` e `frame` inteiro a partir de zero ou `"last"` | 201 e Asset PNG no projeto do vídeo. Para `"last"`, o servidor conta os quadros decodificados e registra o índice numérico na origem. A operação não inicia geração. |
 
 Repetir a mesma operação com o mesmo requestId recupera o recibo. Ao preparar ou copiar conteúdo idêntico, a derivação reutiliza o asset no destino e registra a origem adicional quando necessário. O upload comum mantém seu retorno de duplicidade. Um índice fora da duração retorna 422. O host autentica as duas operações e limita o corpo JSON.
 

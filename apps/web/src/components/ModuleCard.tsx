@@ -1,30 +1,48 @@
 import type { ReactNode } from 'react'
-import type { ModuleId, ModuleInfo } from '../types'
+import type { ModuleId } from '../types'
+import { IconAudio, IconClapper, IconFlow, IconImage, IconLayers, IconMusic } from './icons'
 
 interface ModuleCardProps {
-  module: ModuleInfo
-  active: boolean
-  onSelect: (id: ModuleId) => void
+  title: string
+  hint: string
+  href: string
+  onSelect?: () => void
   icon: ReactNode
 }
 
-export function ModuleCard({ module, active, onSelect, icon }: ModuleCardProps) {
-  return (
-    <button
-      type="button"
-      className={`module-card${active ? ' active' : ''}`}
-      aria-pressed={active}
-      aria-controls="create-panel"
-      onClick={() => onSelect(module.id)}
-    >
+function ModuleCard({ title, hint, href, onSelect, icon }: ModuleCardProps) {
+  const content = <>
       <span className="module-icon" aria-hidden="true">{icon}</span>
       <span className="module-copy">
-        <span className="module-title">{module.label}</span>
-        <span className="module-description">{module.description}</span>
+        <span className="module-title">{title}</span>
+        <span className="module-description">{hint}</span>
       </span>
       <svg className="module-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M5 12h14m-6-6 6 6-6 6" />
       </svg>
-    </button>
-  )
+  </>
+  return onSelect
+    ? <button className="module-card" type="button" onClick={onSelect}>{content}</button>
+    : <a className="module-card" href={href} aria-label={title}>{content}</a>
+}
+
+export function StudioActions({ projectId, onSelect }: { projectId?: string; onSelect?: (id: ModuleId) => void }) {
+  const scope = projectId ? '/' + projectId : ''
+  const open = (id: ModuleId) => onSelect ? () => onSelect(id) : undefined
+  return <section className="modules studio-actions" aria-label={projectId ? 'Criar neste projeto' : 'Módulos de criação'}>
+    <ModuleCard title="Criar vídeo" hint="Escreva sua ideia e, se quiser, inclua uma foto" icon={<IconClapper />}
+      href={'#cinema' + scope} onSelect={open('cinema')} />
+    <ModuleCard title="Continuar vídeo" hint="Começar pelo último quadro" href={'#biblioteca' + scope + '/continuar'}
+      icon={<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M3 12a9 9 0 1 1 3 6.7M3 18v-6h6"/><path d="m11 8 5 4-5 4z"/>
+      </svg>} />
+    <ModuleCard title={projectId ? 'Abrir montagem' : 'Montar filme'} hint="Ordenar clipes e editar faixas" href={'#flow' + scope} icon={<IconFlow />} />
+    <ModuleCard title="Criar imagem" hint="Gerar, retocar ou expandir" icon={<IconImage />}
+      href={'#imago' + scope} onSelect={open('imago')} />
+    <ModuleCard title="Criar áudio" hint="Narrar ou sonorizar um vídeo" icon={<IconAudio />}
+      href={'#sonus' + scope} onSelect={open('sonus')} />
+    {projectId
+      ? <ModuleCard title="Mídia do projeto" hint="Importar e ver arquivos" href={'#biblioteca' + scope} icon={<IconLayers />} />
+      : <ModuleCard title="Compor música" hint="Composição e arranjos" href="#musica" icon={<IconMusic />} />}
+  </section>
 }

@@ -2,7 +2,7 @@
 
 ## Direção de arte aprovada
 
-**Azul-marinho, laranja neon e branco.** A segunda prévia do pacote fornece a direção visual. A composição atual prioriza quatro entradas na Home, conversa recolhida e projetos recentes.
+**Azul-marinho, laranja neon e branco.** A segunda prévia do pacote fornece a direção visual. O início agrupa as ações por tarefa, com conversa recolhida e projetos recentes.
 
 ### Tokens normativos
 
@@ -23,31 +23,53 @@ Use `design/tokens.css` como origem dos CSS custom properties. A cor azul deve s
 ## Home (desktop 1440+)
 
 - Barra superior com ARTIFEX à esquerda, campo buscar e menus de ajuda/perfil à direita.
-- Sidebar de ~220–250 px com Início, Projetos, Biblioteca, Modelos, Perfis, Recursos. Sem números, sem 15 itens.
+- Navegação horizontal no desktop e menu recolhido no celular. Galeria reúne criações avulsas e Biblioteca reúne arquivos dos projetos.
 - Área hero discreta com mensagem curta. Evitar textão e imagem com marca de personagem de terceiros; usar mídia licenciada/original.
-- Quatro cartões com ações distintas: Cinema, Imago, Sonus e Musica.
+- A primeira linha reúne Criar vídeo, Continuar vídeo e Montar filme. A segunda reúne imagem, áudio e música. No celular as ações aparecem em uma coluna.
+- Nos projetos recentes, Continuar edição abre a montagem do cartão. Gerenciar projeto reúne arquivamento, restauração e exclusão.
 - Abaixo: Projetos recentes (miniaturas clicáveis, nome, categoria, data, número real de cenas). Estado vazio com ação “Criar projeto”.
 - Cada cartão abre a ferramenta escolhida. A conversa geral fica em **Conversar com o Codex**. Em criações avulsas, a galeria é o destino inicial.
 - Status GPU/fila discreto em Recursos; não abrir painel de métricas ao iniciar.
 
 ## Caminho iniciante: vídeo
 
-**Cinema → pedido, modo e tipo de produção → Gerar vídeo.** Referências aparecem nos modos que as usam. **Opções de vídeo** reúne o motor e os ajustes de direção e saída. Na mesma tela, assista aos vídeos em **Resultados** e prepare o próximo take com **Continuar do último quadro** ou **Usar quadro exibido**.
+O primeiro uso deve funcionar para quem conhece apenas um editor de texto e o WhatsApp Web. O critério é concluir a tarefa sem aprender os nomes dos motores, navegar pela estrutura de um projeto ou configurar a geração. Aplique a mesma regra aos novos fluxos de criação.
+
+1. Abra **Criar vídeo** e escreva o que deve acontecer.
+2. Se quiser, use **Adicionar foto**. A primeira foto sugere o formato e pode abrir a cena. **Usar como referência** permite outro enquadramento e libera mais fotos quando o serviço aceita a próxima quantidade.
+3. Escolha **Filmagem real**, **Animação** ou **Misturar os dois**. A escolha declara o tipo de produção. O formato inicial sem foto é horizontal.
+4. Clique em **Gerar vídeo**. Acompanhe o pedido na tela e use **Baixar vídeo** quando o arquivo estiver pronto. Sem projeto, a saída fica na Galeria.
+
+O modo simples usa o mesmo formulário de envio, autorização e acompanhamento da ponte Codex. Uma falha de anexo deve ser resolvida ou dispensada explicitamente. O texto não deve ser enviado ao escolher uma foto, corrigir o formato, tentar reconectar ou consultar o estado do pedido.
+
+No topo do modo avançado, **← Modo simples** permite voltar inclusive com referências incompletas, câmera configurada ou edição por máscara. A troca preserva o texto no criador e mantém os ajustes exclusivos de vídeo e imagem separados durante a alternância. A máscara sem salvar exige confirmação antes de descartar. Ao sair da consulta a uma revisão antiga da montagem, o modo simples abre a revisão atual sem restaurar a antiga.
+
+**Continuar vídeo** abre os vídeos da Biblioteca. Para importar um MP4 H.264 de até 256 MiB, escolha um projeto ou crie um nesse fluxo. Selecione o arquivo e use **Continuar do último quadro**. A imagem fica no projeto de origem. O Cinema abre com a orientação do quadro e aguarda o pedido, a escolha do tipo de produção e a autorização de geração. O novo take permanece separado até a montagem.
+
+**Montar filme** solicita o projeto quando aberto sem contexto. Dentro de um projeto, **Abrir montagem** leva diretamente às faixas do projeto escolhido.
+
+**Modo avançado** mantém os controles de Cinema. **Opções de vídeo** reúne o motor e os ajustes de direção e saída. Em **Resultados**, prepare o próximo take com **Continuar do último quadro** ou **Usar quadro exibido**. As fichas de elenco e os planos de cena abrem os controles completos para preservar as escolhas do projeto.
 
 Campos: `styleProfileId`, `durationSeconds`, `aspectRatio`, `qualityTier`, `engineId`, `referenceAssetIds`, `projectId`. Mostrar duração máxima por take, diferença entre duração total da sequência e capacidade nativa; 30/60 s pode exigir múltiplos takes. Não oferecer opção impossível sem explicação.
 
 ## Caminho iniciante: foto
 
-**Imago → gerador, perfil, orientação e resolução → Gerar imagem.** Na área de resultado, o usuário pode comparar com a fonte e reutilizar a imagem como referência de personagem ou cenário.
+**Criar imagem** abre o campo de descrição. **Adicionar foto** aceita uma referência quando o gerador selecionado suporta essa entrada. O formato acompanha a foto e pode ser trocado. **Gerar imagem** envia o pedido. Depois, use **Baixar imagem** ou **Animar esta imagem** para levá-la ao Cinema. Edição por máscara, expansão, perfis e resolução ficam no modo avançado.
 
 ## Caminho iniciante: áudio
 
-Em **Musica**, escolha motor, perfil e vocal ou instrumental. Em **Sonus**, escolha narração ou conversão de voz. A autorização para usar a referência acompanha o pedido.
+**Criar áudio** abre **Texto para voz** com o estilo Narrador. Cole o texto, escolha a interpretação e clique em **Gerar narração**. O resultado pode ser ouvido e baixado na mesma tela. O campo salva um rascunho local no navegador. A criação avulsa usa a Galeria. No modo avançado, a troca de voz e os perfis de voz dependem do projeto e das autorizações de referência.
+
+## Caminho iniciante de montagem
+
+Selecione ou crie um projeto em **Montar filme**. Escolha o formato e clique em **Criar montagem**. Escolha um arquivo do computador ou do projeto e clique em **Adicionar clipe**. Cada foto fica dois segundos na tela. Vídeos e fotos entram em sequência. Áudio entra na faixa de voz. **Antes** e **Depois** trocam clipes da mesma faixa. A prévia percorre os arquivos visuais. O MP4 inclui a mixagem das faixas.
+
+Selecione um clipe e descreva a alteração. A autorização corresponde ao pedido, ao clipe e à revisão. O envio passa pela ponte Codex. Para concluir, declare o tipo de produção, clique em **Criar arquivo MP4** e aguarde **Baixar MP4**. Os cortes precisos, as faixas separadas e a recuperação de revisões continuam no modo avançado.
 
 ## Tela projeto
 
-- Header: nome, tipo, formato, status, botão Nova cena/take.
-- As abas do projeto são Estrutura, Cinema, Continuação e edição, Gerações e Histórico e backup. A mídia do projeto abre na Biblioteca.
+- Projetos ativos abrem em **Criar** com os atalhos do projeto e até seis arquivos recentes. Cada miniatura abre o arquivo correspondente na Biblioteca. Links diretos de cena e montagem mantêm seu destino.
+- **Estrutura** reúne episódios, cenas e takes. **Cinema** reúne personagens e versões. **Gerações** mostra os trabalhos do projeto. **Histórico e backup** reúne revisões e cópias. Links diretos para a estrutura abrem essa aba.
 - Scene board: cartões com ordem, estado, referência, duração, previews e variantes por take.
 - Viewer: fonte, vídeo, play/pause, scrub, marcação com frame/timecode, comparar 2–4 versões, aprovar/rejeitar (motivo), pedir correção ao Codex.
 - Em **Continuação e edição**, conversa e timeline compartilham o projeto aberto, a versão de montagem e a seleção atual. Pedidos de edição aplicados criam outra revisão para prévia. As faixas de vídeo, voz, música e efeitos também têm controles manuais.

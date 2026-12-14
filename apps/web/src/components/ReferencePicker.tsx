@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from '../workspace/api'
+import { apiUrl, uploadReference, useWorkspaceAction, useWorkspaceResource } from '../workspace/api'
 import type { Asset, Page } from '../workspace/types'
 import { Feedback } from '../workspace/Shared'
 
@@ -17,19 +17,8 @@ export function ReferencePicker({ projectId, label, value, onChange, exclude = [
   const selected = rows.find(a => a.id === value)
   async function upload(file?: File) {
     if (!file) return
-    const asset = await action.run<Asset>([projectId, file.name, file.size, file.lastModified].join('/'), async requestId => {
-      try {
-        return await apiRequest(apiUrl('/v1/assets', { projectId, requestId, filename: file.name }), {
-          method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        })
-      } catch (err) {
-        if (err instanceof WorkspaceApiError && err.code === 'ASSET_DUPLICATE' && err.details?.assetId) {
-          const existing = await apiRequest<Asset>('/v1/assets/' + err.details.assetId)
-          if (existing.projectId === projectId && existing.kind === 'image') return existing
-        }
-        throw err
-      }
-    })
+    const asset = await action.run([projectId, file.name, file.size, file.lastModified].join('/'),
+      requestId => uploadReference(projectId, file, requestId))
     if (asset) {
       setImported(asset)
       if (!exclude.includes(asset.id)) onChange(asset.id)

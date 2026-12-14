@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { IconAudio, IconImage, IconLayers } from '../components/icons'
 import { MediaLightbox } from '../components/MediaLightbox'
 import type { LightboxItem } from '../components/MediaLightbox'
 import { apiRequest, apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
 import { AssetStorageActions } from './AssetStorageActions'
+import { ContinueVideo } from './ContinueVideo'
 import type { AssetStorageOperation } from './AssetStorageActions'
 import { Feedback, PageControls } from './Shared'
 import { ASSET_KINDS } from './types'
@@ -24,11 +25,19 @@ function sizeLabel(bytes: number) {
   return bytes < 1024 ** 2 ? `${BYTE_FORMAT.format(bytes / 1024)} KiB` : `${BYTE_FORMAT.format(bytes / 1024 ** 2)} MiB`
 }
 
-function AssetPreview({ asset, disabled, onFinish, onRefresh }: {
+function AssetPreview({ asset, disabled, onFinish, onRefresh, continuing, projectName }: {
+  continuing?: boolean; projectName?: string
   asset: Asset; disabled?: boolean; onFinish: (operation: AssetStorageOperation, assetId: string) => void; onRefresh: () => void
 }) {
   const [unavailable, setUnavailable] = useState(false)
   const [inspect, setInspect] = useState<LightboxItem | null>(null)
+  const preview = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (continuing) {
+      preview.current?.focus({ preventScroll: true })
+      preview.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [continuing])
   const failed = () => setUnavailable(true)
   const lightboxItem: LightboxItem | null = !unavailable && asset.previewUrl && (asset.kind === 'image' || asset.kind === 'video') ? {
     kind: asset.kind,
@@ -44,14 +53,20 @@ function AssetPreview({ asset, disabled, onFinish, onRefresh }: {
     referenceHref: asset.kind === 'image' && !asset.archivedAt ? `#imago/${asset.projectId}/${asset.id}` : undefined,
   } : null
   return (
-    <section className="workspace-panel asset-preview" aria-label="Arquivo selecionado">
+    <section className={`workspace-panel asset-preview${continuing ? ' continuation-preview' : ''}`} aria-label="Arquivo selecionado" ref={preview} tabIndex={-1}>
       <h2>{asset.filename}</h2>
+      {continuing && projectName && <p className="item-meta">{projectName}</p>}
+      {asset.kind === 'video' && asset.projectId && !asset.archivedAt && !disabled && <>
+        <ContinueVideo videoId={asset.id} projectId={asset.projectId} />
+        <p className="item-meta">Salva o quadro como imagem neste projeto e abre o Cinema. Você decide quando gerar.</p>
+      </>}
       {!unavailable && asset.previewUrl && asset.kind === 'image' && <img src={asset.previewUrl} alt={asset.filename} onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'video' && <video aria-label={asset.filename} src={asset.previewUrl}
         poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'audio' && <audio aria-label={asset.filename} src={asset.previewUrl} controls preload="metadata" onError={failed} />}
       {(unavailable || !asset.previewUrl) && <p className="workspace-empty">Prévia indisponível para este arquivo.</p>}
-      <div className="workspace-actions">
+      {continuing && disabled && <p className="item-meta">Restaure o projeto antes de continuar.</p>}
+      {!continuing && <div className="workspace-actions">
         {lightboxItem && <button type="button" className="workspace-button" onClick={() => setInspect(lightboxItem)}>Ampliar</button>}
         {!unavailable && asset.previewUrl && <a className="workspace-button" href={asset.previewUrl} download={asset.filename}>Baixar</a>}
         {asset.kind === 'image' && !asset.archivedAt && <>
@@ -59,27 +74,27 @@ function AssetPreview({ asset, disabled, onFinish, onRefresh }: {
           <a className="workspace-button" href={`#imago/${asset.projectId}/${asset.id}`}>Usar como referência</a>
         </>}
         <AssetStorageActions asset={asset} disabled={disabled} onFinish={onFinish} onRefresh={onRefresh} />
-      </div>
-      <dl className="asset-metadata">
+      </div>}
+      {!continuing && <dl className="asset-metadata">
         <dt>Tipo</dt><dd>{ASSET_KINDS[asset.kind]} · {asset.mime}{asset.archivedAt ? ' · Arquivada' : ''}</dd>
         <dt>Tamanho</dt><dd>{sizeLabel(asset.sizeBytes)}</dd>
         {asset.width !== null && asset.height !== null && <><dt>Dimensões</dt><dd>{asset.width} × {asset.height}</dd></>}
         {asset.durationSeconds !== null && <><dt>Duração</dt><dd>{BYTE_FORMAT.format(asset.durationSeconds)} s</dd></>}
         <dt>SHA-256</dt><dd><code>{asset.sha256}</code></dd>
-      </dl>
+      </dl>}
       <MediaLightbox item={inspect} onClose={() => setInspect(null)} />
     </section>
   )
 }
 
-export function LibraryView({ projectId, initialKind, initialAssetId, onChange }: {
-  projectId?: string; initialKind?: 'audio' | 'video' | 'image'; initialAssetId?: string; onChange: () => void
+export function LibraryView({ projectId, initialKind, initialAssetId, continuing, onChange }: {
+  projectId?: string; initialKind?: 'audio' | 'video' | 'image'; initialAssetId?: string; continuing?: boolean; onChange: () => void
 }) {
   const [kind, setKind] = useState(initialKind ?? '')
   const [archived, setArchived] = useState(false)
   const [cursor, setCursor] = useState<string>()
   const [selection, setSelection] = useState(initialAssetId)
-  const [showImport, setShowImport] = useState(false)
+  const [showImport, setShowImport] = useState(!!continuing && !!projectId)
   const [file, setFile] = useState<File>()
   const [receipt, setReceipt] = useState<Asset>()
   const [notice, setNotice] = useState('')
@@ -95,6 +110,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
     ?? (linked.data && linked.data.projectId === projectId && (!kind || linked.data.kind === kind) && (!!linked.data.archivedAt === archived) ? linked.data : undefined)
   const currentProject = listedProject ?? opened.data?.project
   const missingFromList = currentProject && !listedProject
+  const invalidVideo = !!(continuing && file && !/\.mp4$/i.test(file.name))
 
   function isProjectArchived(ownerId: string | null) {
     if (!ownerId) return false
@@ -113,16 +129,17 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!file || file.size < 1 || file.size > MAX_BYTES || !projectId || !currentProject || currentProject.archivedAt) return
+    if (!file || file.size < 1 || file.size > MAX_BYTES || !projectId || !currentProject || currentProject.archivedAt || invalidVideo) return
     const form = event.currentTarget
     const created = await action.run<Asset>(`upload ${projectId} ${file.name} ${file.size} ${file.lastModified}`, (requestId) => apiRequest(
       apiUrl('/v1/assets', { projectId, requestId, filename: file.name }),
       { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } },
     ))
     if (created) {
+      if (continuing) setShowImport(false)
       setReceipt(created)
       setSelection(created.id)
-      setKind('')
+      if (!continuing) setKind('')
       setCursor(undefined)
       form.reset()
       setFile(undefined)
@@ -136,49 +153,55 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
       <header className="workspace-header">
         <div>
           {projectId && <a className="workspace-back" href={`#projetos/${projectId}`}>Voltar ao projeto</a>}
-          <h1>Biblioteca</h1>
+          <h1>{continuing ? 'Continuar vídeo' : 'Biblioteca'}</h1>
           {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
         </div>
         <div className="workspace-actions">
+          {continuing && <a className="workspace-button" href="#projetos/novo/continuar">Novo projeto</a>}
           {!projectId && <a className="workspace-button" href="#avulsos">Galeria de criações</a>}
           {currentProject && !currentProject.archivedAt && <button type="button" className="btn-primary" aria-expanded={showImport}
             onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
         </div>
       </header>
+      {continuing && <p className="item-meta">{projectId
+        ? 'Selecione um vídeo abaixo ou importe um MP4. O original será preservado.'
+        : 'Escolha um vídeo da biblioteca. Para importar um MP4 do computador, selecione ou crie um projeto.'}</p>}
       <div className="workspace-panel workspace-filters flow-library-toolbar">
         <label className="field">Projeto<select value={projectId ?? ''} onChange={(event) => {
-          window.location.hash = event.target.value ? `#biblioteca/${event.target.value}` : '#biblioteca'
+          const target = event.target.value ? `#biblioteca/${event.target.value}` : '#biblioteca'
+          window.location.hash = continuing ? target + '/continuar' : target
         }}>
           <option value="">Todos os projetos</option>
           {missingFromList && <option value={currentProject.id}>{currentProject.name}</option>}
           {projectChoices.map((project) => <option key={project.id} value={project.id}>{project.name}{project.archivedAt ? ' (arquivado)' : ''}</option>)}
         </select></label>
-        <label className="field">Tipo de mídia<select value={kind} onChange={(event) => { setKind(event.target.value); setCursor(undefined); setSelection(undefined) }}>
+        {!continuing && <label className="field">Tipo de mídia<select value={kind} onChange={(event) => { setKind(event.target.value); setCursor(undefined); setSelection(undefined) }}>
           <option value="">Todos os tipos</option>
           {Object.entries(ASSET_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        </select></label>}
       </div>
       <Feedback loading={projects.loading || opened.loading} error={projects.error ?? opened.error} onRetry={() => { projects.reload(); opened.reload() }} />
       {showImport && currentProject && !currentProject.archivedAt && (
         <form className="workspace-panel workspace-form" aria-label="Importar mídia" onSubmit={(event) => void submit(event)}>
           <fieldset disabled={action.busy}>
-            <label className="field">Arquivo de mídia<input name="media" type="file" accept={ACCEPTED} required onChange={(event) => setFile(event.target.files?.[0])} /></label>
-            <p className="item-meta">PNG, JPEG, WebP, MP4 H.264, WAV ou MP3. Até 256 MiB por arquivo.</p>
-            <button className="btn-primary" type="submit" disabled={!file || file.size < 1 || file.size > MAX_BYTES}>{action.busy ? 'Importando e verificando…' : 'Registrar na biblioteca'}</button>
+            <label className="field">Arquivo de mídia<input name="media" type="file" accept={continuing ? '.mp4' : ACCEPTED} required onChange={(event) => setFile(event.target.files?.[0])} /></label>
+            <p className="item-meta">{continuing ? 'MP4 H.264' : 'PNG, JPEG, WebP, MP4 H.264, WAV ou MP3'}. Até 256 MiB por arquivo.</p>
+            {invalidVideo && <p role="alert">Escolha um vídeo MP4.</p>}
+            <button className="btn-primary" type="submit" disabled={!file || file.size < 1 || file.size > MAX_BYTES || invalidVideo}>{action.busy ? 'Importando e verificando…' : 'Registrar na biblioteca'}</button>
           </fieldset>
           <Feedback error={file?.size && file.size > MAX_BYTES ? 'O arquivo supera 256 MiB.' : action.error?.message} />
           {receipt && <p className="item-meta" role="status">Arquivo registrado.</p>}
         </form>
       )}
-      <div className="workspace-tabs" role="group" aria-label="Estado das mídias">
+      {!continuing && <div className="workspace-tabs" role="group" aria-label="Estado das mídias">
         <button type="button" className="workspace-tab" aria-pressed={!archived} onClick={() => { setArchived(false); setCursor(undefined); setSelection(undefined) }}>Ativos</button>
         <button type="button" className="workspace-tab" aria-pressed={archived} onClick={() => { setArchived(true); setCursor(undefined); setSelection(undefined) }}>Arquivados</button>
-      </div>
+      </div>}
       {notice && <p className="item-meta" role="status">{notice}</p>}
       <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
       <Feedback loading={linked.loading} error={linked.error} onRetry={linked.reload} />
       {resource.data && (resource.data.items.length === 0 && !asset ? (
-        <p className="workspace-empty">{archived ? 'Nenhuma mídia arquivada.' : projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
+        <p className="workspace-empty">{archived ? 'Nenhuma mídia arquivada.' : continuing ? 'Nenhum vídeo encontrado.' : projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
       ) : (
         <div className="library-grid">
           <ul className="asset-grid" aria-label="Arquivos da biblioteca">
@@ -190,12 +213,14 @@ export function LibraryView({ projectId, initialKind, initialAssetId, onChange }
                 </span>
                 <strong>{item.filename}</strong><span className="item-meta">{ASSET_KINDS[item.kind]} · {sizeLabel(item.sizeBytes)}</span>
               </button>
-              <div className="asset-tile-footer">
+              {!continuing && <div className="asset-tile-footer">
                 <AssetStorageActions compact asset={item} disabled={isProjectArchived(item.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />
-              </div>
+              </div>}
             </li>)}
           </ul>
-          {asset && <AssetPreview key={asset.id} asset={asset} disabled={isProjectArchived(asset.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />}
+          {asset && <AssetPreview key={asset.id} asset={asset} continuing={continuing}
+            projectName={currentProject?.name ?? projectChoices.find(project => project.id === asset.projectId)?.name}
+            disabled={isProjectArchived(asset.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />}
         </div>
       ))}
       <PageControls back={cursor ? () => { setCursor(undefined); setSelection(undefined) } : undefined}

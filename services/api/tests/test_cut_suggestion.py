@@ -250,6 +250,7 @@ def test_cut_in_browser(shot):
         )
         assert res.ok, res.text()
         page.goto(origin + "/#projetos/" + project + "/timeline")
+        page.get_by_role("button", name="Modo avançado", exact=True).click()
         panel = page.get_by_role("region", name="Corte por oclusão")
         panel.get_by_role("button", name="Sugerir corte").click()
         video = panel.get_by_label("Prévia da emenda A e B")

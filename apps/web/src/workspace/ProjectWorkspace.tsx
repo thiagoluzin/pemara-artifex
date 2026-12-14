@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { apiUrl, useWorkspaceAction, useWorkspaceResource } from './api'
 import { Feedback, PageControls } from './Shared'
 import { OutlineColumn } from './OutlineColumn'
+import { ProjectStart } from './ProjectStart'
 import type { OutlineValues } from './OutlineColumn'
 import { ProjectFields } from './ProjectsView'
 import { ProjectGenerations } from './GenerationJobs'
@@ -68,8 +69,8 @@ function History({ projectId, revision }: { projectId: string; revision: number 
   )
 }
 
-export function ProjectWorkspace({ projectId, initialScene, initialTimeline, initialRepair, initialClipId, onChange }: {
-  projectId: string; initialScene?: string; initialTimeline?: boolean; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+export function ProjectWorkspace({ projectId, initialScene, initialOutline, initialTimeline, initialRepair, initialClipId, onChange }: {
+  projectId: string; initialScene?: string; initialOutline?: boolean; initialTimeline?: boolean; initialRepair?: boolean; initialClipId?: string; onChange: () => void
 }) {
   const url = `/v1/projects/${projectId}`
   const resource = useWorkspaceResource<ProjectDetail>(url)
@@ -78,7 +79,9 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
   const [sceneId, setScene] = useState<string | undefined>(initialScene)
   const [takeId, setTake] = useState<string>()
   const [showArchived, setShowArchived] = useState(false)
-  const [tab, setTab] = useState<'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(initialRepair || initialTimeline ? 'timeline' : 'outline')
+  const [selectedTab, setTab] = useState<'start' | 'outline' | 'history' | 'generation' | 'cinema' | 'timeline'>(
+    initialRepair || initialTimeline ? 'timeline' : initialScene || initialOutline ? 'outline' : 'start',
+  )
   const [editing, setEditing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
   const [notice, setNotice] = useState('')
@@ -95,6 +98,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
   const take = takes.find((item) => item.id === takeId)
   const stored = !!project.archivedOnDisk || !!project.storageOperation
   const canEdit = !project.archivedAt && !stored
+  const tab = !canEdit && selectedTab === 'start' ? 'outline' : selectedTab
   const changing = action.busy || savedRevision > project.revision
   const canEditScenes = canEdit && !episode?.archivedAt
   const canEditTakes = canEditScenes && !!scene && !scene.archivedAt
@@ -145,9 +149,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
           <p className="item-meta">{PROJECT_KINDS[project.kind]} · {project.aspectRatio}{project.archivedOnDisk ? ' · Arquivado no G:' : project.archivedAt ? ' · Arquivado' : ''}</p>
         </div>
         <div className="workspace-actions">
-          {!stored && <a className="workspace-button hf-action-accent" href={`#flow/${project.id}`}>Abrir montagem</a>}
-          {!stored && <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>}
-          {!stored && <a className="workspace-button" href={`#sonus/${project.id}`}>Sonus do projeto</a>}
+          {tab !== 'start' && !stored && <a className="workspace-button" href={`#biblioteca/${project.id}`}>Mídia do projeto</a>}
           <details className="studio-disclosure" key={stored ? 'stored' : 'active'} open={stored || undefined}><summary>Gerenciar projeto</summary>
           {canEdit && <button type="button" className="workspace-button" disabled={changing} aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar projeto</button>}
           <ProjectStorageActions project={project} disabled={changing} onFinish={storageChanged} onRefresh={resource.reload} />
@@ -165,13 +167,14 @@ export function ProjectWorkspace({ projectId, initialScene, initialTimeline, ini
         <p className="workspace-empty">{project.storageOperation ? 'Conclua a operação para voltar a acessar o projeto.' : 'O pacote do projeto está no G:. Restaure o projeto para voltar a trabalhar nas mídias.'}</p>
       </section> : <>
       <div className="workspace-tabs" role="group" aria-label="Área do projeto">
+        {canEdit && <button type="button" className="workspace-tab" aria-pressed={tab === 'start'} onClick={() => setTab('start')}>Criar</button>}
         <button type="button" className="workspace-tab" aria-pressed={tab === 'outline'} onClick={() => setTab('outline')}>Estrutura</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'cinema'} onClick={() => setTab('cinema')}>Cinema</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'timeline'} onClick={() => setTab('timeline')}>Continuação e edição</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'generation'} onClick={() => setTab('generation')}>Gerações</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>Histórico e backup</button>
       </div>
-      {tab === 'outline' ? (
+      {tab === 'start' ? <ProjectStart projectId={projectId} /> : tab === 'outline' ? (
         <>
           <label className="archive-filter"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Mostrar itens arquivados</label>
           <div className="outline-grid">

@@ -50,6 +50,7 @@ def test_camera_plan_preview_save_and_reopen():
         page.get_by_label("Nome do projeto", exact=True).fill("Estudo de enquadramento")
         page.locator('select[name="aspectRatio"]').select_option("9:16")
         page.get_by_role("button", name="Criar projeto", exact=True).press("Enter")
+        page.get_by_role("button", name="Estrutura", exact=True).click()
         _add(page.get_by_role("region", name="Cenas", exact=True), "cena", "Convés")
 
         stage = page.locator(".camera-stage")
@@ -224,6 +225,7 @@ def test_project_outline_import_history_backup_and_reload():
         page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
         expect(page).to_have_url(project_url)
 
+        page.get_by_role("button", name="Estrutura", exact=True).press("Enter")
         episodes = page.get_by_role("region", name="Episódios", exact=True)
         scenes = page.get_by_role("region", name="Cenas", exact=True)
         takes = page.get_by_role("region", name="Takes", exact=True)
@@ -333,6 +335,8 @@ def test_project_outline_import_history_backup_and_reload():
             preview.get_by_role("heading", name="Farol de referência.webp")
         ).to_be_visible()
         page.get_by_role("link", name="Voltar ao projeto").press("Enter")
+        expect(page.get_by_role("region", name="Arquivos recentes").get_by_text("Farol de referência.webp")).to_be_visible()
+        page.get_by_role("button", name="Estrutura", exact=True).press("Enter")
         episodes.get_by_role("button", name="A primeira noite", exact=True).press(
             "Enter"
         )
@@ -532,9 +536,11 @@ def test_home_project_actions_and_library_archive_delete():
         assert uploaded.status == 201, uploaded.text()
         asset_id = uploaded.json()["id"]
 
-        # Em #inicio ("Projetos recentes"), os botões Arquivar no G: e Apagar devem aparecer no card.
+        # Ações de armazenamento ficam recolhidas no cartão até abrir Gerenciar projeto.
         page.goto(f"{origin}/#inicio")
         home_tile = page.locator(".flow-project-tile").filter(has_text=name)
+        expect(home_tile.get_by_role("button", name="Apagar", exact=True)).to_be_hidden()
+        home_tile.get_by_text("Gerenciar projeto", exact=True).click()
         expect(home_tile.get_by_role("button", name="Arquivar no G:")).to_be_visible()
         expect(home_tile.get_by_role("button", name="Apagar", exact=True)).to_be_visible()
         _no_overflow(page)

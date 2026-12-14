@@ -1,11 +1,10 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
 import { Sidebar } from './components/Sidebar'
 import type { NavItem } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { RemoteSessionNotice } from './components/RemoteSessionNotice'
 import { Hero } from './components/Hero'
-import { ModuleCard } from './components/ModuleCard'
+import { StudioActions } from './components/ModuleCard'
 import { Feedback } from './workspace/Shared'
 import { RecentProjects } from './components/RecentProjects'
 import { CreatePanel } from './components/CreatePanel'
@@ -22,7 +21,7 @@ import {
   IconMusic,
   IconFlow,
 } from './components/icons'
-import { DEMO_PROJECTS, MODULES } from './data/demo'
+import { DEMO_PROJECTS } from './data/demo'
 import type { ModuleId } from './types'
 import { useWorkspaceResource } from './workspace/api'
 import { ProjectLinks, ProjectsView } from './workspace/ProjectsView'
@@ -44,19 +43,13 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Imago', icon: <IconImage />, href: '#imago' },
   { label: 'Montagem · Flow', icon: <IconFlow />, href: '#flow' },
   { primary: true, label: 'Projetos', icon: <IconFolder />, href: '#projetos' },
-  { label: 'Galeria de criações', icon: <IconBox />, href: '#avulsos' },
+  { primary: true, label: 'Galeria', icon: <IconBox />, href: '#avulsos' },
   { label: 'Sonus', icon: <IconAudio />, href: '#sonus' },
   { label: 'Música', icon: <IconMusic />, href: '#musica' },
   { primary: true, label: 'Biblioteca', icon: <IconLayers />, href: '#biblioteca' },
   { label: 'Modelos', icon: <IconGrid />, href: '#modelos' },
   { label: 'Perfis', icon: <IconSliders />, href: '#perfis' },
 ]
-
-const MODULE_ICONS: Record<ModuleId, ReactNode> = {
-  cinema: <IconClapper />,
-  imago: <IconImage />,
-  sonus: <IconAudio />,
-}
 
 function searchKey(value: string) {
   return value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -86,6 +79,8 @@ export function App() {
   const visual = route === '#cinema' || route === '#imago'
   const visualModule = route === '#imago' ? 'imago' : 'cinema'
   const linkedAsset = visual && projectId && panel && ID.test(panel) ? panel : undefined
+  const fromVideo = route === '#cinema' && !!linkedAsset && clipId === 'continuar'
+  const continuing = route === '#biblioteca' && (id === 'continuar' || (!!projectId && panel === 'continuar'))
   const castLink = route === '#cinema' && panel === 'elenco'
   const sceneLink = route === '#cinema' && panel === 'cena'
   const sceneId = sceneLink && clipId && ID.test(clipId) ? clipId : undefined
@@ -101,7 +96,7 @@ export function App() {
   const repairClipId = repairLink && clipId && ID.test(clipId) ? clipId : undefined
   const timelineLink = route === '#projetos' && panel === 'timeline'
   const collection = useWorkspaceResource<{ collectionId: string }>(route === '#avulsos' ? '/v1/quick' : null)
-  const libraryKind = route === '#biblioteca' && (panel === 'audio' || panel === 'video' || panel === 'image') ? panel : undefined
+  const libraryKind = continuing ? 'video' : route === '#biblioteca' && (panel === 'audio' || panel === 'video' || panel === 'image') ? panel : undefined
   const libraryAssetId = libraryKind && clipId && ID.test(clipId) ? clipId : undefined
   const previousHash = useRef(hash)
   const recent = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=6')
@@ -155,38 +150,21 @@ export function App() {
                 <a className="workspace-back" href={sceneBack ?? '#inicio'}>{sceneBack ? 'Voltar à cena' : 'Voltar ao início'}</a>
               </div>
             )}
-            {!visual && <Hero chatOpen={homeChat} toggleChat={() => setHomeChat(!homeChat)} />}
+            {route === '#inicio' && <Hero chatOpen={homeChat} toggleChat={() => setHomeChat(!homeChat)} />}
 
             <section id="creation-conversation" className={visual ? 'studio-content' : 'home-chat'} hidden={!visual && !homeChat}>
               <div hidden={!visual && !homeChat}>
                 {castLink && !cast.data ? <p role="status">{cast.error ?? (cast.loading ? 'Carregando ficha da cena…' : 'Ficha de cena indisponível.')}</p> :
                 sceneLink && !scene ? <p role="status">{sceneProject.error ?? (sceneProject.loading ? 'Carregando cena…' : 'Cena indisponível.')}</p> :
                 <CreatePanel key={linkedAsset || projectId && visual ? hash : 'creation'} module={visual ? visualModule : activeModule} initialBrief={cast.data ?? sceneBrief}
-                  sceneId={sceneId} cameraPlan={scene?.cameraPlan} initialOrientation={sceneWidth < sceneHeight ? 'portrait' : 'landscape'}
+                  sceneId={sceneId} cameraPlan={scene?.cameraPlan} fromVideo={fromVideo}
+                  initialOrientation={(fromVideo ? characterId === 'vertical' : sceneWidth < sceneHeight) ? 'portrait' : 'landscape'}
                   direct={visual && chatRoute !== hash} setDirect={on => visual ? setChatRoute(on ? '' : hash) : openModule(activeModule)}
                   headingRef={panelHeading} initialProject={visual ? projectId : undefined} initialAsset={linkedAsset} initialMask={area === '#imago' && linkedAsset && clipId && ID.test(clipId) ? clipId : undefined} />}
               </div>
             </section>
-            {!visual && <section className="modules" aria-label="Módulos de criação">
-              {MODULES.map((module) => (
-                <ModuleCard
-                  key={module.id}
-                  module={module}
-                  active={false}
-                  onSelect={openModule}
-                  icon={MODULE_ICONS[module.id]}
-                />
-              ))}
-              <a className="module-card" href="#musica">
-                <span className="module-icon"><IconMusic /></span>
-                <span className="module-copy"><span className="module-title">Compor música</span>
-                  <span className="module-description">Música · Composição e arranjos</span></span>
-                <svg className="module-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M5 12h14m-6-6 6 6-6 6" />
-                </svg>
-              </a>
-            </section>}
-            {!visual && (
+            {route === '#inicio' && <StudioActions onSelect={openModule} />}
+            {route === '#inicio' && (
               <section id="projetos" className="recent-projects" tabIndex={-1} aria-labelledby="recent-title">
                 <div className="recent-heading">
                   <div className="flow-home-heading-left">
@@ -234,13 +212,14 @@ export function App() {
               {route === '#avulsos' ? <><header className="workspace-header"><div><h1>Galeria de criações</h1><p className="item-meta">Imagens, vídeos e áudios criados sem projeto.</p></div><div className="workspace-actions"><a className="workspace-button hf-action-accent" href="#cinema">Criar vídeo</a><a className="workspace-button" href="#imago">Criar imagem</a></div></header>
                 {collection.data && <ProjectGenerations gallery projectId={collection.data.collectionId} />}
                 {collection.error && <button type="button" onClick={collection.reload}>Recarregar galeria</button>}</> : route === '#biblioteca' ? <LibraryView key={hash} projectId={projectId} initialKind={libraryKind}
-                initialAssetId={libraryAssetId} onChange={recent.reload} />
+                initialAssetId={libraryAssetId} continuing={continuing} onChange={recent.reload} />
                 : route === '#flow' ? <FlowWorkspace key={projectId} projectId={projectId} onChange={recent.reload} />
                 : route === '#musica' ? <MusicWorkspace key={projectId} projectId={projectId} />
                 : route === '#modelos' || route === '#perfis' ? <ModelsView profilesOnly={route === '#perfis'} /> : route === '#sonus' ? <SonusWorkspace projectId={projectId} />
                 : projectId ? <ProjectWorkspace key={hash}
-                  projectId={projectId} initialScene={panel === 'cena' && clipId && ID.test(clipId) ? clipId : undefined} initialTimeline={timelineLink} initialRepair={repairLink} initialClipId={repairClipId} onChange={recent.reload} />
-                  : <ProjectsView key={area + '/' + (id ?? '')} initialCreate={id === 'novo'} search={searchValue} onChange={recent.reload} />}
+                  projectId={projectId} initialScene={panel === 'cena' && clipId && ID.test(clipId) ? clipId : undefined} initialOutline={panel === 'estrutura'}
+                  initialTimeline={timelineLink} initialRepair={repairLink} initialClipId={repairClipId} onChange={recent.reload} />
+                  : <ProjectsView key={hash} initialCreate={id === 'novo'} continuing={id === 'novo' && panel === 'continuar'} search={searchValue} onChange={recent.reload} />}
             </Suspense>
           )}
         </main>

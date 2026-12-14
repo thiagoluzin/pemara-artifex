@@ -34,10 +34,28 @@ def copy_from_gallery(assets, asset_id, project_id, request_id):
         stage.cleanup()
 
 
+def _last_frame_index(path: Path) -> int:
+    # Count decoded frames. Duration times nominal FPS is unreliable for VFR.
+    count = _run(
+        "ffprobe",
+        [
+            "-v", "error", *_input_options(MP4), "-select_streams", "V:0",
+            "-count_frames", "-show_entries", "stream=nb_read_frames",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+        ],
+        capture=True,
+    ).strip()
+    if not count.isdigit() or len(count) > 8 or not 1 <= int(count) <= 10_000_001:
+        raise WorkspaceError(422, "FRAME_COUNT_INVALID", "Não foi possível localizar o último quadro do vídeo.")
+    return int(count) - 1
+
+
 def extract_frame(assets, asset_id, frame, request_id):
     row, path = _source(assets, asset_id)
     if row["mime"] != MP4.mime:
         raise WorkspaceError(422, "VIDEO_REQUIRED", "Escolha um vídeo para extrair o quadro.")
+    if frame == "last":
+        frame = _last_frame_index(path)
     stem = Path(assets.get(asset_id)["filename"]).stem[:115]
     stage = assets.stage(row["project_id"], f"{stem}-quadro-{frame}.png", PNG, None)
     try:

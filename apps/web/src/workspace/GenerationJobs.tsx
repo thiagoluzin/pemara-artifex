@@ -5,6 +5,7 @@ import { apiRequest, apiUrl, usePolling, useWorkspaceAction, useWorkspaceResourc
 import type { CinemaQuality, FrameSpan, GenerationJob, ImageProfile } from './generation'
 import { STAGE_MESSAGES, STATUS_MESSAGES, TERMINAL_JOBS } from './generation'
 import { CopyToProject } from './ProductionActions'
+import { ContinueVideo } from './ContinueVideo'
 import { Feedback } from './Shared'
 import { LoRALicense, ModelLicenses } from './ModelLicenses'
 import type { LoraLicenseEvidence, ModelLicenseInventory } from './ModelLicenses'
@@ -189,6 +190,8 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
 
   const mediaFooter = thumbnail && (
     <>
+      {completedMedia && !audio && <a className="workspace-button" href={thumbnail.previewUrl}
+        download={video ? 'meu-video.mp4' : 'minha-imagem.png'}>{video ? 'Baixar vídeo' : 'Baixar imagem'}</a>}
       {!audio && !video && <div className="workspace-actions">
         <a className="workspace-button hf-action-accent" href={`#cinema/${current.projectId}/${thumbnail.artifactId}`}>Animar no Cinema</a>
         <a className="workspace-button" href={`#imago/${current.projectId}/${thumbnail.artifactId}`}>Usar como referência</a>
@@ -207,6 +210,7 @@ export function GenerationJobCard({ job, gallery = false, onInspect }: { job: Ge
         })}>Inspecionar</button>
       </div>}
       {video && <div className="workspace-actions">
+        {completedMedia && !repair && <ContinueVideo key={thumbnail.artifactId} videoId={thumbnail.artifactId} projectId={current.projectId} />}
         <button type="button" className="workspace-button" onClick={() => inspect({
           kind: 'video',
           title: current.title || `Shot ${thumbnail.artifactId.slice(0, 8)}`,

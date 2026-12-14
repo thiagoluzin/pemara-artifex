@@ -15,9 +15,9 @@ function readImage(url: string): Promise<HTMLImageElement> {
 }
 
 type Point = { x: number; y: number }
-type Props = { sourceId: string; initialMask?: string; onSaved: (id: string) => void }
+type Props = { sourceId: string; initialMask?: string; onSaved: (id: string) => void; onDirty: (dirty: boolean) => void }
 
-export function ImageMaskEditor({ sourceId, initialMask, onSaved }: Props) {
+export function ImageMaskEditor({ sourceId, initialMask, onSaved, onDirty }: Props) {
   const base = '/v1/assets/' + sourceId
   const masks = useWorkspaceResource<Asset[]>(base + '/masks')
   const [selected, setSelected] = useState(initialMask ?? '')
@@ -34,6 +34,11 @@ export function ImageMaskEditor({ sourceId, initialMask, onSaved }: Props) {
   const layer = useRef<Konva.Layer>(null)
   const stroke = useRef<{ id: number; point: Point } | null>(null)
   const alive = useRef(true)
+
+  useEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false)
+  }, [dirty, onDirty])
 
   useEffect(() => {
     alive.current = true

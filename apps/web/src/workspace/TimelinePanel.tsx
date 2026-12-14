@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
 import { apiRequest, apiUrl, extractVideoFrame, usePolling, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
 import { BackgroundRepairStatus } from './BackgroundRepairPanel'
@@ -7,6 +7,8 @@ import { TERMINAL_JOBS } from './generation'
 import { Feedback } from './Shared'
 import { FilmPanel } from './FilmPanel'
 import { TimelineConversation } from './TimelineConversation'
+import { SimpleMontage } from './SimpleMontage'
+import { BackToSimple } from '../components/BackToSimple'
 import { endFrame, formatTime } from './timelineTypes'
 import type { CinemaBoardData, Clip, ContentKind, ExportJob, Timeline, TimelineResponse, Track } from './timelineTypes'
 import type { Asset, Page, ProjectDetail } from './types'
@@ -24,17 +26,19 @@ function ProgramMonitor({
   playheadFrame,
   onSeekFrame,
   onSelectClip,
+  focusClip,
 }: {
   timeline: Timeline
   projectId: string
   playheadFrame: number
   onSeekFrame: (frame: number) => void
   onSelectClip: (clipId: string) => void
+  focusClip?: string
 }) {
-  const videoTrackIds = new Set(timeline.tracks.filter((track) => track.kind === 'video').map((track) => track.id))
-  const visualClips = timeline.clips
-    .filter((clip) => videoTrackIds.has(clip.trackId))
-    .sort((a, b) => a.startFrame - b.startFrame)
+  const visualClips = useMemo(() => {
+    const videoTrackIds = new Set(timeline.tracks.filter(track => track.kind === 'video').map(track => track.id))
+    return timeline.clips.filter(clip => videoTrackIds.has(clip.trackId)).sort((a, b) => a.startFrame - b.startFrame)
+  }, [timeline])
   const [playing, setPlaying] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -49,6 +53,32 @@ function ProgramMonitor({
   })
   const lastVideoAsset = lastVideoClip ? timeline.assets.find((asset) => asset.id === lastVideoClip.assetId) : undefined
   const extent = Math.max(timeline.fps, timeline.durationFrames)
+
+  useEffect(() => {
+    if (!focusClip) return
+    const index = visualClips.findIndex(item => item.id === focusClip)
+    if (index >= 0 && index !== clampedIndex) {
+      setPlaying(false)
+      setActiveIndex(index)
+      onSeekFrame(visualClips[index].startFrame)
+    }
+  }, [focusClip, visualClips, clampedIndex, onSeekFrame])
+
+  useEffect(() => {
+    if (!playing || !currentClip || currentAsset?.kind !== 'image') return
+    const timer = window.setTimeout(() => {
+      const next = visualClips[clampedIndex + 1]
+      if (next) {
+        setActiveIndex(clampedIndex + 1)
+        onSelectClip(next.id)
+        onSeekFrame(next.startFrame)
+      } else {
+        onSeekFrame(endFrame(currentClip))
+        setPlaying(false)
+      }
+    }, 1000 * (currentClip.sourceOutFrame - currentClip.sourceInFrame) / timeline.fps)
+    return () => window.clearTimeout(timer)
+  }, [playing, currentClip, currentAsset, clampedIndex, timeline.fps, onSelectClip, onSeekFrame, visualClips])
 
   useEffect(() => {
     const element = videoRef.current
@@ -96,7 +126,7 @@ function ProgramMonitor({
     <section className="workspace-panel flow-program-monitor" aria-label="Monitor de sequência">
       <div className="flow-monitor-head">
         <div>
-          <strong>Monitor de Programa</strong>
+          <strong>Prévia dos clipes</strong>
           <span className="item-meta">
             Clipe {clampedIndex + 1} de {visualClips.length}
             {currentAsset ? ` · ${currentAsset.filename}` : ''}
@@ -170,19 +200,19 @@ function ProgramMonitor({
         </div>
 
         <label className="flow-scrub-field">
-          <span className="item-meta">Agulha da montagem ({playheadFrame} q)</span>
+          <span className="item-meta">Posição no filme · {formatTime(playheadFrame, timeline.fps)}</span>
           <input
             type="range"
             min={0}
             max={extent}
             step={1}
             value={Math.min(extent, playheadFrame)}
-            aria-label="Posição da agulha na timeline"
+            aria-label="Posição no filme"
             onChange={(event) => {
               const targetFrame = Number(event.target.value)
               onSeekFrame(targetFrame)
               const matchIndex = visualClips.findIndex(
-                (clip) => targetFrame >= clip.startFrame && targetFrame <= endFrame(clip),
+                (clip) => targetFrame >= clip.startFrame && targetFrame < endFrame(clip),
               )
               if (matchIndex >= 0) {
                 setActiveIndex(matchIndex)
@@ -239,22 +269,22 @@ function TimelineSetup({ initialWidth, initialHeight, busy, error, archived, onC
   const [width, setWidth] = useState(initialWidth)
   const [height, setHeight] = useState(initialHeight)
   const presets = [
-    { label: '16:9 · Full HD', w: 1920, h: 1080 },
-    { label: '16:9 · H3 Nativo', w: 1088, h: 608 },
-    { label: '9:16 · Vertical', w: 1080, h: 1920 },
+    { label: 'Horizontal', w: 1920, h: 1080 },
+    { label: 'Vertical', w: 1080, h: 1920 },
+    { label: 'Quadrado', w: 1080, h: 1080 },
   ] as const
 
   return (
     <section className="workspace-panel flow-empty-timeline">
       <div className="flow-empty-theater" aria-hidden="true">
         <div className="flow-empty-theater-screen" style={{ aspectRatio: `${width} / ${height}` }}>
-          <span className="flow-timecode">{width} × {height} · 24 fps</span>
+          <span className="flow-timecode">{width === height ? 'Quadrado' : width > height ? 'Horizontal' : 'Vertical'}</span>
         </div>
       </div>
       <div className="flow-empty-setup-bar">
         <div>
           <h2>Montagem</h2>
-          <p className="item-meta">Escolha o formato da montagem. Depois, adicione os clipes da biblioteca.</p>
+          <p className="item-meta">Escolha o formato. Depois, adicione vídeos, fotos e narrações.</p>
         </div>
         <div className="flow-ratio-presets" role="group" aria-label="Formatos sugeridos">
           {presets.map(preset => {
@@ -276,6 +306,7 @@ function TimelineSetup({ initialWidth, initialHeight, busy, error, archived, onC
       {!archived && (
         <form className="cinema-form" onSubmit={onCreate}>
           <details className="studio-disclosure"><summary>Dimensões personalizadas</summary>
+          <button type="button" className="workspace-button" onClick={() => { setWidth(1088); setHeight(608) }}>H3 nativo</button>
           <label className="field">Largura<input name="width" type="number" min="2" max="3840" step="2" value={width} onChange={e => setWidth(Number(e.target.value) || 2)} required /></label>
           <label className="field">Altura<input name="height" type="number" min="2" max="3840" step="2" value={height} onChange={e => setHeight(Number(e.target.value) || 2)} required /></label>
           </details>
@@ -368,7 +399,7 @@ function TimelineTracks({ timeline, selected, select, move, writable, playheadFr
   )
 }
 
-function ExportPanel({ url, revision, canExport }: { url: string; revision: number; canExport: boolean }) {
+function ExportPanel({ url, revision, canExport, simple = false }: { url: string; revision: number; canExport: boolean; simple?: boolean }) {
   const resource = useWorkspaceResource<{ items: ExportJob[] }>(`${url}/exports`)
   const action = useWorkspaceAction()
   const [contentKind, setContentKind] = useState<ContentKind | ''>('')
@@ -388,19 +419,21 @@ function ExportPanel({ url, revision, canExport }: { url: string; revision: numb
     }
   }
 
-  return <details className="workspace-panel cinema-export">
-    <summary>Prévia e exportação da revisão</summary>
-    <a className="workspace-button" download href={apiUrl(url + '/interchange', { revision })}>
+  return <details className="workspace-panel cinema-export" open={simple || undefined}>
+    <summary>{simple ? 'Salvar o filme em vídeo' : 'Prévia e exportação da revisão'}</summary>
+    {!simple && <a className="workspace-button" download href={apiUrl(url + '/interchange', { revision })}>
       Baixar revisão {revision} em OTIO com mídias
-    </a>
+    </a>}
     <form className="cinema-form" onSubmit={(event) => void send(event)}>
       <label className="field">Tipo de produção
         <select aria-label="Tipo de produção" value={contentKind} onChange={(event) => setContentKind(event.target.value as ContentKind | '')}>
-          <option value="">Selecione</option><option value="live_action">Live action</option>
-          <option value="animation">Animação</option><option value="mixed">Mista</option>
+          <option value="">Selecione</option><option value="live_action">Filmagem real</option>
+          <option value="animation">Animação</option><option value="mixed">Misturar os dois</option>
         </select>
       </label>
-      <button type="submit" className="workspace-button" disabled={!canExport || !contentKind || action.busy}>Exportar revisão {revision}</button>
+      <button type="submit" className="workspace-button" disabled={!canExport || !contentKind || action.busy || active || pending}>
+        {simple ? 'Criar arquivo MP4' : 'Exportar revisão ' + revision}
+      </button>
     </form>
     <Feedback error={action.error?.message ?? resource.error} onRetry={resource.reload} />
     {jobs.map((job, index) => <div key={job.id} className="cinema-export-item">
@@ -413,7 +446,7 @@ function ExportPanel({ url, revision, canExport }: { url: string; revision: numb
         {index === 0 && <video className="cinema-export-video" controls playsInline preload="metadata" src={job.previewUrl} aria-label={`Prévia da revisão ${job.revision}`} />}
         <a href={`${job.previewUrl}?download=true`} className="workspace-button">Baixar MP4</a>
         <p className="item-meta">{job.receipt.width} × {job.receipt.height} · {job.receipt.frames} quadros · {job.receipt.durationSeconds.toFixed(3)} s</p>
-        <details className="cinema-digest"><summary>SHA-256</summary><code>{job.receipt.sha256}</code></details>
+        {!simple && <details className="cinema-digest"><summary>SHA-256</summary><code>{job.receipt.sha256}</code></details>}
       </>}
     </div>)}
   </details>
@@ -423,12 +456,14 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   detail: ProjectDetail; initialRepair?: boolean; initialClipId?: string; onChange: () => void
 }) {
   const project = detail.project
+  const [advanced, setAdvanced] = useState(!!initialRepair)
   const url = `/v1/projects/${project.id}/timeline`
   const [revision, setRevision] = useState<number>()
   const resource = useWorkspaceResource<TimelineResponse>(apiUrl(url, { revision }))
   const [assetPage, setAssetPage] = useState<{ project: string; cursor: string }>()
   const cursor = assetPage?.project === project.id ? assetPage.cursor : undefined
   const assets = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: project.id, limit: 100, cursor }))
+  const nextCursor = assets.data?.nextCursor
   const action = useWorkspaceAction()
   const [selectedId, setSelected] = useState(initialClipId)
   const [playheadFrame, setPlayheadFrame] = useState(0)
@@ -446,7 +481,7 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   const oldAsset = previous.data?.timeline?.assets.find((asset) => asset.id === oldClip?.assetId)
   const writable = !!timeline && timeline.revision === resource.data?.currentRevision && !project.archivedAt
   const hasVideo = timeline?.assets.some((asset) => asset.kind === 'video')
-  const liveRevision = writable && hasVideo ? timeline.revision : undefined
+  const liveRevision = advanced && writable && hasVideo ? timeline.revision : undefined
   const backgroundJobs = resource.data?.backgroundJobs ?? []
   const checkingBackground = backgroundJobs.some((job) => !TERMINAL_JOBS.has(job.status))
   const reloadTimeline = resource.reload
@@ -499,8 +534,8 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   if (!timeline) return (
     <TimelineSetup
       key={firstVideo?.id ?? 'default'}
-      initialWidth={firstVideo?.width ?? 1920}
-      initialHeight={firstVideo?.height ?? 1080}
+      initialWidth={firstVideo?.width ?? (project.aspectRatio === '9:16' ? 1080 : 1920)}
+      initialHeight={firstVideo?.height ?? (project.aspectRatio === '9:16' ? 1920 : 1080)}
       busy={action.busy}
       error={action.error?.message}
       archived={!!project.archivedAt}
@@ -508,7 +543,40 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
     />
   )
 
+  const hasPicture = timeline.clips.some(clip => timeline.tracks.some(t => t.kind === 'video' && t.id === clip.trackId))
+  if (!advanced && writable) return <div className="easy-edit">
+    <div className="workspace-header">
+      <div className="workspace-actions">
+        <a className="workspace-button" href={`#cinema/${project.id}`}>Criar vídeo</a>
+        <a className="workspace-button" href={`#imago/${project.id}`}>Criar imagem</a>
+        <a className="workspace-button" href={`#sonus/${project.id}`}>Criar narração</a>
+      </div>
+      <button type="button" className="text-button" disabled={action.busy} onClick={() => setAdvanced(true)}>Modo avançado</button>
+    </div>
+    <SimpleMontage timeline={timeline} selected={selected} select={setSelected} files={assets.data?.items ?? []}
+      busy={action.busy || resource.reloading} edit={edit} reload={assets.reload}
+      first={cursor ? () => setAssetPage(undefined) : undefined}
+      next={nextCursor ? () => setAssetPage({ project: project.id, cursor: nextCursor }) : undefined} />
+    <Feedback error={action.error?.message ?? assets.error ?? resource.error} onRetry={() => { resource.reload(); assets.reload() }} />
+    {hasPicture && <>
+      <ProgramMonitor key={timeline.revision} timeline={timeline} projectId={project.id} playheadFrame={playheadFrame} focusClip={selected?.id}
+        onSeekFrame={setPlayheadFrame} onSelectClip={setSelected} />
+      <p className="item-meta">A prévia mostra os clipes de imagem. Para conferir o som das outras faixas, crie o MP4.</p>
+    </>}
+    {selected && <TimelineConversation simple detail={detail} timeline={timeline} selected={selected} writable={writable}
+      select={setSelected} backgroundJobs={backgroundJobs} changed={() => refresh()} />}
+    {hasPicture && <ExportPanel key={timeline.revision} simple url={url} revision={timeline.revision} canExport={writable} />}
+  </div>
+
   return <>
+    {!project.archivedAt && <div>
+      <BackToSimple disabled={action.busy} onClick={() => {
+        setCompareWith(undefined)
+        setRevision(undefined)
+        setAdvanced(false)
+      }} />
+      {!writable && <span className="item-meta"> O modo simples abre a versão atual da montagem.</span>}
+    </div>}
     <div className="flow-scenebuilder-bar">
       <div className="flow-scenebuilder-title">
         <span className="flow-pill-dot" aria-hidden="true" />

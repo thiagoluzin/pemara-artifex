@@ -107,10 +107,13 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
               </a>
               {onFinish && onRefresh ? (
                 <div className="flow-project-manage-footer">
-                  {!project.archivedAt && !project.archivedOnDisk && (
+                  {!project.archivedAt && !project.archivedOnDisk && !project.storageOperation && (
                     <a className="workspace-button flow-project-flow-btn" href={`#projetos/${project.id}/timeline`}>Continuar edição</a>
                   )}
-                  <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+                  {project.archivedOnDisk !== undefined && <details className="studio-disclosure" open={project.storageOperation ? true : undefined}>
+                    <summary>Gerenciar projeto</summary>
+                    <ProjectStorageActions compact project={project} onFinish={onFinish} onRefresh={onRefresh} />
+                  </details>}
                 </div>
               ) : (
                 <a className="flow-tile-open" href={`#flow/${project.id}`}>Flow →</a>
@@ -168,7 +171,9 @@ export function ProjectLinks({ items, gallery = false, onFinish, onRefresh }: {
   )
 }
 
-export function ProjectsView({ search, onChange, initialCreate = false }: { initialCreate?: boolean; search: string; onChange: () => void }) {
+export function ProjectsView({ search, onChange, initialCreate = false, continuing }: {
+  initialCreate?: boolean; continuing?: boolean; search: string; onChange: () => void
+}) {
   const [archived, setArchived] = useState(false)
   const [creating, setCreating] = useState(initialCreate)
   const [page, setPage] = useState<{ search: string; cursor: string }>()
@@ -190,7 +195,7 @@ export function ProjectsView({ search, onChange, initialCreate = false }: { init
     const project = await action.json<Project>('/v1/projects', 'POST', data)
     if (project) {
       onChange()
-      window.location.hash = `#projetos/${project.id}`
+      window.location.hash = continuing ? `#biblioteca/${project.id}/continuar` : `#projetos/${project.id}`
     }
   }
 
@@ -201,6 +206,7 @@ export function ProjectsView({ search, onChange, initialCreate = false }: { init
         <button className="btn-primary" type="button" aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? 'Fechar formulário' : 'Novo projeto'}</button>
       </header>
       {creating && <form className="workspace-panel workspace-form" onSubmit={(event) => void create(event)} aria-label="Novo projeto">
+        {continuing && <p className="item-meta">Depois de criar o projeto, você poderá importar o vídeo para continuar a cena.</p>}
         <fieldset disabled={action.busy}>
           <ProjectFields />
           <button className="btn-primary" type="submit">{action.busy ? 'Salvando…' : 'Criar projeto'}</button>

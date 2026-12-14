@@ -1,27 +1,9 @@
-import type { DemoProject, ModuleInfo } from '../types'
+import type { DemoProject } from '../types'
 import atlasThumbnail from '../assets/demo/atlas-boreal.webp'
 import cityThumbnail from '../assets/demo/frequencia-da-cidade.webp'
 import gardenThumbnail from '../assets/demo/jardim-de-pedra.webp'
 
 // Fixtures originais para os projetos de exemplo da Home.
-export const MODULES: ModuleInfo[] = [
-  {
-    id: 'cinema',
-    label: 'Criar vídeo',
-    description: 'Cinema · Cenas e takes',
-  },
-  {
-    id: 'imago',
-    label: 'Criar imagem',
-    description: 'Imago · Imagens e referências',
-  },
-  {
-    id: 'sonus',
-    label: 'Criar áudio',
-    description: 'Sonus · Vozes e efeitos',
-  },
-]
-
 export const DEMO_PROJECTS: DemoProject[] = [
   {
     id: 'demo-atlas', name: 'Atlas Boreal', kind: 'Série', scenes: 12, updatedAt: '2026-11-20', isDemo: true,

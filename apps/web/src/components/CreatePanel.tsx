@@ -16,6 +16,9 @@ import { CameraDirection } from './CameraDirection'
 import { CinemaControls, type CinemaOptions, type ShotDraft } from './CinemaControls'
 import { ReferencePicker } from './ReferencePicker'
 import { CinemaGenerationFields } from './CinemaGenerationFields'
+import { SimpleVideo } from './SimpleVideo'
+import { SimpleRequest } from './SimpleRequest'
+import { BackToSimple } from './BackToSimple'
 import { StudioModeBar } from './StudioModeBar'
 import { FlowIngredientsDrawer } from './FlowIngredientsDrawer'
 import atlasThumb from '../assets/demo/atlas-boreal.webp'
@@ -45,6 +48,7 @@ function describePose(pose: CameraPose) {
 }
 
 interface CreatePanelProps {
+  fromVideo?: boolean
   initialBrief?: { scene: string; direction: string; name?: string; appearance?: string; wardrobe?: string; referenceAssetIds?: string[] }
   sceneId?: string
   cameraPlan?: CameraPlan | null
@@ -132,7 +136,17 @@ function Transcript({ entries, module }: { entries: ConversationTurn[]; module: 
   )
 }
 
-export function CreatePanel({ module, headingRef, direct, setDirect, initialProject, initialAsset, initialMask, initialBrief, sceneId, cameraPlan, initialOrientation = 'landscape' }: CreatePanelProps) {
+// An empty slot, a pair of keyframes or a guide is not a photo request.
+// Keep the original setup intact for the next visit to advanced mode.
+function basicShot(shot: ShotDraft): ShotDraft {
+  const refs = shot.mode === 'first' || shot.mode === 'reference' ? shot.refs.filter(Boolean) : []
+  return {
+    profileId: shot.profileId, tier: shot.tier, orientation: shot.orientation, contentKind: shot.contentKind,
+    mode: !refs.length ? 'text' : shot.mode, refs, guide: '',
+  }
+}
+
+export function CreatePanel({ module, headingRef, direct, setDirect, initialProject, initialAsset, initialMask, initialBrief, sceneId, cameraPlan, fromVideo, initialOrientation = 'landscape' }: CreatePanelProps) {
   const [drafts, setDrafts] = useState<Record<ModuleId, string>>({ cinema: initialBrief ? [
     initialBrief.scene, initialBrief.direction, initialBrief.name, initialBrief.appearance,
     initialBrief.wardrobe && 'Figurino da cena: ' + initialBrief.wardrobe,
@@ -146,6 +160,8 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const [camera, setCamera] = useState<string>()
   const [imageApproved, setImageApproved] = useState(false)
   const [videoApproved, setVideoApproved] = useState(false)
+  const [advancedVideo, setAdvancedVideo] = useState(!!initialBrief)
+  const [advancedImage, setAdvancedImage] = useState(!!initialMask)
   const [ingredientsOpen, setIngredientsOpen] = useState(false)
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false)
   const [cinema, setCinema] = useState(EMPTY_CINEMA)
@@ -178,15 +194,23 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const guideReady = 'cinemaGuideReady' in state && state.cinemaGuideReady === true
   const quick = useWorkspaceResource<{ collectionId: string; videoReady: boolean }>('/v1/quick')
   const catalog = useWorkspaceResource<CinemaOptions>(direct && module === 'cinema' ? '/v1/cinema/options' : null)
-  const [shot, setShot] = useState<ShotDraft>({
+  const [studioShot, setShot] = useState<ShotDraft>({
     profileId: 'h3_base_native_v1',
     mode: initialBrief?.referenceAssetIds ? 'reference' : initialAsset ? 'first' : 'text',
     tier: 'production', orientation: initialOrientation,
     refs: initialBrief?.referenceAssetIds ?? (initialAsset ? [initialAsset] : []), guide: '', contentKind: '',
   })
-  const [imageMode, setImageMode] = useState<ImageMode>(initialMask ? 'mask' : initialAsset ? 'reference' : 'text')
+  const [simpleTake, setSimpleTake] = useState<{ source: ShotDraft; draft: ShotDraft }>()
+  const separateVideo = !advancedVideo && simpleTake?.source === studioShot
+  const shot = separateVideo ? simpleTake.draft : studioShot
+  const [studioImageMode, setImageMode] = useState<ImageMode>(initialMask ? 'mask' : initialAsset ? 'reference' : 'text')
   const [maskId, setMaskId] = useState('')
-  const [reference, setReference] = useState(initialAsset ?? '')
+  const [maskDirty, setMaskDirty] = useState(false)
+  const [studioReference, setReference] = useState(initialAsset ?? '')
+  const [basicPhoto, setBasicPhoto] = useState<{ source: string; id: string }>()
+  const separateImage = !advancedImage && basicPhoto?.source === studioReference
+  const reference = separateImage ? basicPhoto.id : studioReference
+  const imageMode = separateImage ? (reference ? 'reference' : 'text') : studioImageMode
   const [margins, setMargins] = useState<Margins>({ left: 64, top: 0, right: 64, bottom: 0 })
   const expanding = direct && module === 'imago' && imageMode === 'expand'
   const source = useWorkspaceResource<{ id: string; width: number; height: number }>(expanding && reference ? '/v1/assets/' + reference : null)
@@ -205,7 +229,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const savedDirection = cameraPlan && destination === initialProject
     ? `Plano de câmera da cena. Abertura com ${describePose(cameraPlan.opening)}. Encerramento com ${describePose(cameraPlan.closing)}.`
     : undefined
-  const direction = camera ?? savedDirection ?? ''
+  const direction = advancedVideo ? camera ?? savedDirection ?? '' : ''
   const shotEngine = catalog.data?.engines.find(engine => engine.profileId === shot.profileId)
   const shotMode = shotEngine?.modes[shot.mode]
   const zoomProfile = shotEngine?.cameraProfiles?.center_zoom_125
@@ -232,6 +256,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
   const standalone = direct && module !== 'sonus'
   const standaloneCinema = standalone && module === 'cinema'
   const standaloneImago = standalone && module === 'imago'
+  const continuingVideo = standaloneCinema && fromVideo && shot.mode === 'first' && shot.refs[0] === initialAsset
   useLayoutEffect(() => {
     continuationScope.current = standaloneCinema ? { destination } : undefined
     return () => { continuationScope.current = undefined }
@@ -276,7 +301,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
     }
   }
 
-  const look = standalone ? module === 'imago' ? imageLook : cinemaLook : ''
+  const look = standaloneImago && advancedImage ? imageLook : standaloneCinema && advancedVideo ? cinemaLook : ''
   const prompt = [draft.trim(), look, standalone && module === 'cinema' && !fixed && !shot.cameraProfile ? direction : ''].filter(Boolean).join('\n')
   const wantsVideo = module === 'cinema' && videoApproved
   const canGenerateVideo = wantsVideo && cinemaProfile && cinema.projectId && cinema.firstFrameAssetId && cinema.lastFrameAssetId && cinema.firstFrameAssetId !== cinema.lastFrameAssetId
@@ -303,20 +328,113 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
       <select aria-label="Salvar em" disabled={standaloneCinema && continuation.busy} value={destinationProject === quick.data?.collectionId ? '' : destinationProject} onChange={e => {
         const nextProject = e.target.value
         setDestinationProject(nextProject)
+        setSimpleTake(undefined)
+        setBasicPhoto(undefined)
         setReference('')
         setMaskId('')
         setShot(current => ({
           ...current,
           refs: current.refs.map(() => ''),
+          lightingAnchorAssetIds: undefined,
           guide: '',
           ...(current.useSavedCameraPlan ? { cameraProfile: undefined, useSavedCameraPlan: false } : {}),
         }))
       }}>
         <option value="">Galeria de criações · sem projeto</option>
+        {!isQuickDestination && !projectList.data?.items.some(({ project }) => project.id === destinationProject) &&
+          <option value={destinationProject}>Projeto selecionado</option>}
         {projectList.data?.items.map(({ project }) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </select>
     </label>
   )
+
+  function submitRequest() {
+    if (!canSend) return
+    const consent: GenerationConsent | undefined = standalone ? (module === 'cinema' && shot.contentKind ? fixed ? {
+      projectId: destination, firstFrameAssetId: shot.refs[0], lastFrameAssetId: shot.refs[1], guide: { assetId: shot.guide, frame: 62 },
+      automaticRetakes: 0, contentKind: shot.contentKind, userApproval: true,
+    } : { projectId: destination, profileId: shot.profileId, clipMode: shot.mode as Exclude<ShotDraft['mode'], 'fixed'>,
+      ...(['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(shot.profileId) ? {fifteenSeconds:!!shot.fifteenSeconds,spectrum:shot.spectrum!==false} : {}),
+      ...(shot.mode==='reference' && shot.lightingAnchorAssetIds?.length && shot.lightingAnchorAssetIds.every(id=>shot.refs.includes(id)) ? {lightingAnchorAssetIds:shot.lightingAnchorAssetIds} : {}),
+      referenceAssetIds: shot.refs, orientation: shot.orientation, videoTier: shot.tier, contentKind: shot.contentKind, ...(shot.motion ? { motion: shot.motion } : {}), ...(shot.cameraProfile ? { cameraProfile: shot.cameraProfile } : {}),
+      ...(shot.useSavedCameraPlan && compatiblePlan ? { cameraPlanSource: compatiblePlan } : {}), userApproval: true }
+    : profile ? { projectId: destination, profileId: profile.id, aspectRatio: profile.aspectRatio, imageMode, ...(imageMode === 'mask' ? { maskAssetId: maskId } : {}),
+      ...(expanding ? { expansion: margins } : {}),
+      referenceAssetIds: imageMode === 'text' ? [] : [reference], engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true } : undefined) : canGenerateVideo ? {
+      ...cinema, automaticRetakes: 1, userApproval: true,
+    } : canGenerate && profile ? {
+      projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
+      engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true as const,
+    } : undefined
+    const selected: Preferences = standalone || (consent && 'firstFrameAssetId' in consent) ? {} : preferences[module]
+    submitted.current = { prompt, draft: draft.trim() }
+    chat.send(module, prompt, { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? { format: imageRatio } : {}) }, consent)
+    if (consent) {
+      setImageApproved(false)
+      setVideoApproved(false)
+    }
+  }
+
+  function returnToSimple() {
+    if (standaloneImago && maskDirty && !window.confirm('A seleção da máscara ainda não foi salva. Voltar ao modo simples e descartar essa seleção?')) return
+    setIngredientsOpen(false)
+    setCameraMenuOpen(false)
+    if (standaloneCinema) {
+      const exclusive = shot.cameraProfile || shot.motion || shot.lightingAnchorAssetIds?.length ||
+        shot.fifteenSeconds || shot.guide || shot.useSavedCameraPlan || shot.spectrum === false ||
+        shot.mode === 'pair' || shot.mode === 'fixed' || shot.refs.some(id => !id)
+      if (!exclusive) setSimpleTake(undefined)
+      else if (simpleTake?.source !== shot) setSimpleTake({ source: shot, draft: basicShot(shot) })
+      setAdvancedVideo(false)
+    } else {
+      const exclusive = imageMode !== 'text' && (imageMode !== 'reference' || !reference)
+      if (!exclusive) setBasicPhoto(undefined)
+      else if (basicPhoto?.source !== reference) setBasicPhoto({ source: reference, id: reference })
+      setAdvancedImage(false)
+    }
+  }
+
+  if (standaloneImago && !advancedImage) {
+    const issue = state.status === 'checking' ? 'Conectando…'
+      : state.status !== 'available' || (isQuickDestination && quick.error) ? 'Não foi possível conectar. Seu texto continua aqui.'
+        : !profile ? 'A imagem neste formato está indisponível agora.'
+          : reference && !refSupport && imageMode === 'reference' ? 'Remova a foto ou escolha um gerador compatível no modo avançado.' : undefined
+    return <SimpleRequest key={destinationProject || 'gallery'} headingRef={headingRef} destination={destination}
+      projectName={isQuickDestination ? undefined : projectList.data?.items.find(item => item.project.id === destination)?.project.name ?? 'seu projeto'}
+      text={draft} changeText={value => setDrafts(current => ({ ...current, imago: value }))} limit={REQUEST_LIMIT}
+      chat={chat} canSend={!!canSend} submit={submitRequest} advanced={() => setAdvancedImage(true)}
+      issue={issue} retry={() => { retry(); quick.reload() }}
+      settings={{ kind: 'image', ratio: imageRatio, changeRatio: setImageRatio, paused: !!imageLook || separateImage,
+        acceptsPhoto: refSupport, reference: imageMode === 'reference' ? reference : '',
+        choose: file => {
+          if (separateImage) setBasicPhoto({ source: studioReference, id: file?.id ?? '' })
+          else {
+            setReference(file?.id ?? '')
+            setMaskId('')
+            setImageMode(file ? 'reference' : 'text')
+          }
+          if (file?.width && file.height) setImageRatio(file.height > file.width ? '9:16' : '16:9')
+        } }} />
+  }
+  if (standaloneCinema && !advancedVideo) {
+    const unavailable = state.status === 'error' || state.status === 'unavailable'
+      ? state.status === 'unavailable' && state.reason === 'CODEX_LOGIN_REQUIRED'
+        ? 'É preciso entrar na conta do ChatGPT no computador de produção.'
+        : 'Não foi possível conectar ao serviço de vídeo. Seu texto continua aqui.'
+      : catalog.error || (isQuickDestination && quick.error) ? 'Não foi possível preparar o vídeo. Seu texto continua aqui.'
+        : state.status === 'checking' ? 'Conectando…'
+          : shot.profileId === 'h3_choreography_v1' ? 'Este gerador exige poses. Escolha outro gerador no modo avançado.' : undefined
+    return <SimpleVideo key={destinationProject || 'gallery'} headingRef={headingRef} destination={destination}
+      projectName={isQuickDestination ? undefined : projectList.data?.items.find(item => item.project.id === destination)?.project.name ?? 'seu projeto'}
+      draft={draft} setDraft={text => setDrafts(current => ({ ...current, cinema: text }))} limit={REQUEST_LIMIT}
+      shot={shot} change={separateVideo ? update => setSimpleTake(current => current && {
+        ...current, draft: typeof update === 'function' ? update(current.draft) : update,
+      }) : setShot}
+      paused={separateVideo || !!camera || !!savedDirection || !!cinemaLook} catalog={catalog.data} unavailable={unavailable}
+      retry={() => { retry(); catalog.reload(); quick.reload() }}
+      canSend={!!canSend} submit={submitRequest} advanced={() => setAdvancedVideo(true)}
+      chat={chat} turnMessage={turnMessage} continuing={!!continuingVideo} />
+  }
 
   return (
     <aside className={`panel${standalone ? ' cinema-flow hf-studio-shell' : ''}`} id="create-panel" aria-labelledby="panel-title">
@@ -325,6 +443,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
           <h2 id="panel-title" ref={headingRef} tabIndex={-1}>
             {standalone ? (module === 'imago' ? 'Imago' : 'Cinema') : 'Conversa com o Codex'}
           </h2>
+          {standalone && <BackToSimple onClick={returnToSimple} disabled={!!continuation.busy} />}
         </div>
         {standalone && (
           <StudioModeBar
@@ -339,7 +458,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
         {module !== 'sonus' && (
           <div className="workspace-actions">
             <button type="button" className="text-button" onClick={() => setDirect(!standalone)}>
-              {standaloneCinema ? 'Conversar com o Codex' : standalone ? 'Conversar ou usar um projeto' : 'Criar sem projeto'}
+              {standalone ? 'Conversar com o Codex' : module === 'cinema' ? 'Abrir criador de vídeo' : 'Abrir criador de imagem'}
             </button>
             {standaloneCinema && destination && (
               <button type="button" className="workspace-button cinema-results-jump" onClick={() => resultsHeading.current?.focus()}>
@@ -363,33 +482,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
       {!standalone && <Transcript key={module} entries={chat.turns[module]} module={module} />}
       {module === 'sonus' && <a className="text-button" href="#sonus">Abrir estúdio Sonus</a>}
 
-      <form className={`creation-form hf-prompt-dock${standalone ? ' hf-bottom-dock flow-prompt-capsule' : ''}`} onSubmit={(event) => {
-        event.preventDefault()
-        if (!canSend) return
-        const consent: GenerationConsent | undefined = standalone ? (module === 'cinema' && shot.contentKind ? fixed ? {
-          projectId: destination, firstFrameAssetId: shot.refs[0], lastFrameAssetId: shot.refs[1], guide: { assetId: shot.guide, frame: 62 },
-          automaticRetakes: 0, contentKind: shot.contentKind, userApproval: true,
-        } : { projectId: destination, profileId: shot.profileId, clipMode: shot.mode as Exclude<ShotDraft['mode'], 'fixed'>,
-          ...(['h3_singularity_abiray_int8','h3_singularity_abiray_turbo4'].includes(shot.profileId) ? {fifteenSeconds:!!shot.fifteenSeconds,spectrum:shot.spectrum!==false} : {}),
-          ...(shot.mode==='reference' && shot.lightingAnchorAssetIds?.length && shot.lightingAnchorAssetIds.every(id=>shot.refs.includes(id)) ? {lightingAnchorAssetIds:shot.lightingAnchorAssetIds} : {}),
-          referenceAssetIds: shot.refs, orientation: shot.orientation, videoTier: shot.tier, contentKind: shot.contentKind, ...(shot.motion ? { motion: shot.motion } : {}), ...(shot.cameraProfile ? { cameraProfile: shot.cameraProfile } : {}),
-          ...(shot.useSavedCameraPlan && compatiblePlan ? { cameraPlanSource: compatiblePlan } : {}), userApproval: true }
-        : profile ? { projectId: destination, profileId: profile.id, aspectRatio: profile.aspectRatio, imageMode, ...(imageMode === 'mask' ? { maskAssetId: maskId } : {}),
-          ...(expanding ? { expansion: margins } : {}),
-          referenceAssetIds: imageMode === 'text' ? [] : [reference], engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true } : undefined) : canGenerateVideo ? {
-          ...cinema, automaticRetakes: 1, userApproval: true,
-        } : canGenerate && profile ? {
-          projectId, profileId: profile.id, aspectRatio: profile.aspectRatio,
-          engineSelection: { mode: 'manual', engineId: profile.engineId }, userApproval: true as const,
-        } : undefined
-        const selected: Preferences = standalone || (consent && 'firstFrameAssetId' in consent) ? {} : preferences[module]
-        submitted.current = { prompt, draft: draft.trim() }
-        chat.send(module, prompt, { ...selected, style: selected.style?.trim() || undefined, ...(module === 'imago' ? { format: imageRatio } : {}) }, consent)
-        if (consent) {
-          setImageApproved(false)
-          setVideoApproved(false)
-        }
-      }}>
+      <form className={`creation-form hf-prompt-dock${standalone ? ' hf-bottom-dock flow-prompt-capsule' : ''}`} onSubmit={event => { event.preventDefault(); submitRequest() }}>
           <div className="field hf-prompt-box">
             <div className="hf-prompt-label-row">
               <label htmlFor="creation-request">O que você quer pedir ao Codex?</label>
@@ -400,7 +493,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
               id="creation-request"
               value={draft}
               onChange={(event) => setDrafts((current) => ({ ...current, [module]: event.target.value }))}
-              placeholder={mode?.example}
+              placeholder={continuingVideo ? 'O que acontece depois do último quadro?' : mode?.example}
               maxLength={REQUEST_LIMIT}
               rows={4}
               onKeyDown={(event) => {
@@ -410,6 +503,9 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                 }
               }}
             />
+            {continuingVideo && <p className="panel-note hf-anchor-pill" role="status">
+              Último quadro selecionado. Descreva a próxima cena e escolha o tipo de produção.
+            </p>}
             {standaloneCinema && continued && shot.refs[0] === continued.anchor && (
               <p className="panel-note hf-anchor-pill" role="status">Quadro {continued.frame + 1} como âncora inicial. Descreva o que acontece a seguir.</p>
             )}
@@ -506,7 +602,7 @@ export function CreatePanel({ module, headingRef, direct, setDirect, initialProj
                   : 'Informe margens de 0 a 2.048 px, com pelo menos uma borda positiva e até 40 megapixels no total.'}</p>}
               </fieldset>}
               {imageMode === 'mask' && reference && <Suspense fallback={<p role="status">Abrindo editor de máscara…</p>}><ImageMaskEditor key={destination + reference} sourceId={reference}
-                initialMask={reference === initialAsset ? initialMask : undefined} onSaved={setMaskId} /></Suspense>}
+                initialMask={maskId || (reference === initialAsset ? initialMask : undefined)} onSaved={setMaskId} onDirty={setMaskDirty} /></Suspense>}
             </>}
             {imageMode === 'mask' && <p className="panel-note">A resolução do perfil se aplica à região gerada. A versão salva mantém as dimensões do original.</p>}
             {profile && imageMode !== 'mask' && !expanding && <p className="panel-note">{profile.resize === 'lanczos'

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { useCapabilities } from '../useCapabilities'
+import { SimpleRequest } from '../components/SimpleRequest'
+import { BackToSimple } from '../components/BackToSimple'
 import { useCodexConversation } from '../useCodexConversation'
 import { useWorkspaceResource } from './api'
 import type { ConversionConsent, FoleyConsent, NarrationConsent, SonusPreset } from './generation'
@@ -179,16 +181,63 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
   </>
 }
 
+function QuickNarration({ destination, projectName, capability, advanced, reload }: {
+  destination: string; projectName?: string; capability?: NarrationCapability; advanced: () => void; reload: () => void
+}) {
+  const key = 'artifex-sonus-roteiro:' + destination
+  const [draft, setDraft] = useState(() => loadDraft(key))
+  const bridge = useCapabilities()
+  const chat = useCodexConversation(() => {}, bridge.markUnavailable, 'sonus-' + destination)
+  const presets = capability?.presets ?? []
+  const limit = capability?.profile.maxTextCharacters ?? 600
+  function update(changes: Partial<ScriptDraft>) {
+    const next = { ...draft, ...changes }
+    setDraft(next)
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Sessão sem armazenamento. */ }
+  }
+  function submit() {
+    if (!capability || capability.status !== 'available' || !draft.text.trim()) return
+    chat.send('sonus', 'Gere a narração local com o texto e a interpretação confirmados no Sonus.', {}, {
+      projectId: destination, profileId: capability.profile.id, presetId: draft.preset,
+      title: draft.title.trim() || EMPTY_DRAFT.title, text: draft.text.trim(), userApproval: true,
+    })
+  }
+  const issue = bridge.state.status === 'checking' ? 'Conectando…'
+    : bridge.state.status !== 'available' || capability?.status !== 'available'
+      ? 'Não foi possível acessar a narração. Seu texto continua aqui.' : undefined
+  return <SimpleRequest destination={destination} projectName={projectName}
+    settings={{ kind: 'audio', presets, preset: draft.preset, choosePreset: preset => update({ preset }) }}
+    text={draft.text} limit={limit} changeText={text => update({ text })} chat={chat}
+    canSend={presets.some(item => item.id === draft.preset)} submit={submit} advanced={advanced}
+    issue={issue} retry={() => { bridge.retry(); reload() }} />
+}
+
 export function SonusWorkspace({ projectId }: { projectId?: string }) {
+  const [advanced, setAdvanced] = useState(false)
+  const quick = useWorkspaceResource<{collectionId: string}>(!projectId ? '/v1/quick' : null)
   const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?status=all&limit=100')
   const selected = useWorkspaceResource<ProjectDetail>(projectId ? '/v1/projects/' + projectId : null)
   const capability = useWorkspaceResource<SonusCapabilities>('/v1/sonus')
   const project = selected.data?.project
   const choiceMissing = project && !projects.data?.items.some(item => item.project.id === project.id)
+  const destination = projectId ? project?.id : quick.data?.collectionId
+  if (!advanced && !project?.archivedAt && !project?.archivedOnDisk && !project?.storageOperation) {
+    return <>
+      <a className="workspace-back" href={projectId ? '#projetos/' + projectId : '#inicio'}>
+        {projectId ? 'Voltar ao projeto' : 'Voltar ao início'}
+      </a>
+      <Feedback loading={quick.loading || selected.loading || capability.loading}
+        error={quick.error ?? selected.error ?? capability.error} onRetry={() => { quick.reload(); selected.reload(); capability.reload() }} />
+      {destination && <QuickNarration key={destination} destination={destination} projectName={project?.name}
+        capability={capability.data?.narration} advanced={() => setAdvanced(true)} reload={capability.reload} />}
+    </>
+  }
 
   return <>
     <header className="workspace-header">
       <div>{projectId && <a className="workspace-back" href={'#projetos/' + projectId}>Voltar ao projeto</a>}<h1>Estúdio de áudio</h1></div>
+      {!project?.archivedAt && !project?.archivedOnDisk && !project?.storageOperation &&
+        <BackToSimple onClick={() => setAdvanced(false)} />}
       {projectId && <a className="workspace-button" href={'#biblioteca/' + projectId + '/audio'}>Biblioteca de áudio</a>}
     </header>
     <div className="workspace-panel sonus-project">
@@ -199,7 +248,7 @@ export function SonusWorkspace({ projectId }: { projectId?: string }) {
         {choiceMissing && <option value={project.id}>{project.name}</option>}
         {projects.data?.items.map(({ project: item }) => <option key={item.id} value={item.id}>{item.name}{item.archivedAt ? ' · Arquivado' : ''}</option>)}
       </select></label>
-      {projects.data?.items.length === 0 && <a className="workspace-back" href="#projetos/novo">Criar projeto</a>}
+      <a className="workspace-back" href="#projetos/novo">Criar projeto</a>
     </div>
     <Feedback loading={projects.loading || selected.loading || capability.loading} error={selected.error ?? projects.error ?? capability.error}
       onRetry={() => { selected.reload(); projects.reload(); capability.reload() }} />

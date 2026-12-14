@@ -30,6 +30,28 @@ def test_gallery_copy_is_repeatable_scoped_and_preserves_origin(workspace, media
     assert origin["sourceAssetId"] == original["id"] and origin["sourceSha256"] == original["sha256"]
 
 
+def test_last_decoded_frame_of_imported_video(workspace, media):
+    client, root = workspace
+    project = create_project(client)["id"]
+    video = upload(client, project, *media[1]).json()
+    url = f"/v1/assets/{video['id']}/frames"
+    for invalid in ("71", "end", True, 1.5, 10_000_001):
+        assert client.post(url, json=new_request(frame=invalid)).status_code == 422
+    payload = new_request(frame="last")
+    result = client.post(url, json=payload)
+    assert result.status_code == 201, result.text
+    anchor = result.json()
+    assert anchor["kind"] == "image" and anchor["projectId"] == project
+    assert client.post(url, json=payload).json()["id"] == anchor["id"]
+    with Database(root).transaction() as conn:
+        origin = json.loads(conn.execute("SELECT origin_json FROM assets WHERE id=?", (anchor["id"],)).fetchone()[0])
+    assert origin["frame"] == 71
+    assert origin["sourceSha256"] == video["sha256"]
+    assert hashlib.sha256(client.get(video["previewUrl"]).content).hexdigest() == video["sha256"]
+    image_url = f"/v1/assets/{anchor['id']}/frames"
+    assert client.post(image_url, json=new_request(frame="last")).status_code == 422
+
+
 def test_frame_version_review_and_reopen(workspace, media):
     client, root = workspace
     project = create_project(client)["id"]

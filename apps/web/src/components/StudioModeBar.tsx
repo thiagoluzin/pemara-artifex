@@ -23,6 +23,7 @@ export function StudioModeBar({
   return (
     <div className="flow-studio-bar" role="region" aria-label="Modos do estúdio">
       <div className="flow-segmented-track">
+        {scopedProject && <a href={`#projetos/${scopedProject}`} className="flow-mode-pill">Projeto</a>}
         <a
           href={cinemaHref}
           className={`flow-mode-pill${activeStudio === 'cinema' ? ' active' : ''}`}
@@ -37,6 +38,7 @@ export function StudioModeBar({
         >
           Imagem
         </a>
+        {scopedProject && <a href={`#sonus/${scopedProject}`} className="flow-mode-pill">Áudio</a>}
         <a href={flowHref} className="flow-mode-pill">
           Montagem
         </a>

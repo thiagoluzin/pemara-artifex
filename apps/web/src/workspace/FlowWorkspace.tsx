@@ -15,7 +15,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState('')
   const items = projects.data?.items ?? []
-  const activeId = projectId ?? items[0]?.project.id
+  const activeId = projectId
   const detail = useWorkspaceResource<ProjectDetail>(activeId ? `/v1/projects/${activeId}` : null)
 
   function storageChanged(operation: ProjectStorageOperation) {
@@ -45,20 +45,22 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
     <div className="flow-workspace">
       <header className="flow-workspace-header">
         <div>
+          {activeId && <a className="workspace-back" href={`#projetos/${activeId}`}>Voltar ao projeto</a>}
           <h1>Montagem do projeto</h1>
         </div>
 
         <div className="flow-workspace-controls">
           {items.length > 0 && (
-            <label className="field hf-compact-field">Projeto no Flow
+            <label className="field hf-compact-field">Projeto
               <select
-                aria-label="Projeto no Flow"
+                aria-label="Projeto"
                 value={activeId ?? ''}
                 onChange={(event) => {
                   const next = event.target.value
                   window.location.hash = next ? `#flow/${next}` : '#flow'
                 }}
               >
+                <option value="">Selecione um projeto</option>
                 {projectId && !items.some((entry) => entry.project.id === projectId) && (
                   <option value={projectId}>{detail.data?.project.name ?? 'Projeto selecionado'}</option>
                 )}
@@ -73,7 +75,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
               <details className="studio-disclosure"><summary>Ferramentas do projeto</summary>
                 <div className="workspace-actions"><a className="workspace-button" href={`#cinema/${activeId}`}>Criar vídeo</a>
                 <a className="workspace-button" href={`#imago/${activeId}`}>Criar imagem</a>
-                <a className="workspace-button" href={`#projetos/${activeId}`}>Estrutura</a>
+                <a className="workspace-button" href={`#projetos/${activeId}/estrutura`}>Estrutura</a>
                 <a className="workspace-button" href={`#biblioteca/${activeId}`}>Biblioteca</a>
                 </div>
                 {detail.data && (
@@ -86,19 +88,22 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
                 )}
               </details>
             )}
-            <button
+            {(items.length > 0 || activeId) && <button
               type="button"
               className="workspace-button"
               aria-expanded={creating}
               onClick={() => setCreating((open) => !open)}
             >
-              {creating ? 'Fechar' : 'Novo projeto Flow'}
-            </button>
+              {creating ? 'Fechar' : 'Novo projeto'}
+            </button>}
 
           </div>
         </div>
       </header>
       {notice && <p className="item-meta" role="status">{notice}</p>}
+      {!activeId && !creating && items.length > 0 && <p className="workspace-empty">
+        Escolha o projeto que deseja editar ou crie um para reunir seus clipes.
+      </p>}
 
       <Feedback
         loading={projects.loading}
@@ -107,11 +112,11 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
       />
 
       {(creating || (projects.data && items.length === 0 && !projectId)) && (
-        <form className="workspace-panel workspace-form" onSubmit={(event) => void createProject(event)} aria-label="Criar projeto Flow">
-          <h2>Criar projeto Flow</h2>
+        <form className="workspace-panel workspace-form" onSubmit={(event) => void createProject(event)} aria-label="Criar projeto para montagem">
+          <h2>Criar projeto para montagem</h2>
           <fieldset disabled={action.busy}>
             <ProjectFields />
-            <button className="btn-primary" type="submit">{action.busy ? 'Criando…' : 'Criar projeto Flow'}</button>
+            <button className="btn-primary" type="submit">{action.busy ? 'Criando…' : 'Criar projeto'}</button>
           </fieldset>
           <Feedback error={action.error?.message} />
         </form>

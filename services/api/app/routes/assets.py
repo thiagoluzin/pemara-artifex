@@ -149,7 +149,7 @@ class CopyRequest(BaseModel):
 class FrameRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     requestId: UUID4
-    frame: int = Field(ge=0, le=10_000_000, strict=True)
+    frame: Annotated[int, Field(ge=0, le=10_000_000, strict=True)] | Literal["last"]
 
 
 @derived.patch("/{asset_id}")

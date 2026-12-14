@@ -77,7 +77,23 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return fetchJson<T>(path, options)
 }
 
-export async function extractVideoFrame(videoId: string, frame: number, requestId: string, projectId: string | null) {
+export async function uploadReference(projectId: string, file: File, requestId: string) {
+  let image: Asset
+  try {
+    image = await apiRequest<Asset>(apiUrl('/v1/assets', { projectId, requestId, filename: file.name }), {
+      method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    })
+  } catch (error) {
+    if (!(error instanceof WorkspaceApiError) || error.code !== 'ASSET_DUPLICATE' || !error.details?.assetId) throw error
+    image = await apiRequest<Asset>('/v1/assets/' + error.details.assetId)
+  }
+  if (image.kind !== 'image' || image.projectId !== projectId || image.archivedAt) {
+    throw new WorkspaceApiError(409, 'INVALID_REFERENCE', 'Escolha outra foto. Esta imagem não está disponível aqui.')
+  }
+  return image
+}
+
+export async function extractVideoFrame(videoId: string, frame: number | 'last', requestId: string, projectId: string | null) {
   let asset: Asset
   try {
     asset = await apiRequest<Asset>(`/v1/assets/${videoId}/frames`, {
@@ -87,7 +103,7 @@ export async function extractVideoFrame(videoId: string, frame: number, requestI
     if (!(error instanceof WorkspaceApiError) || error.code !== 'ASSET_DUPLICATE' || !error.details?.assetId) throw error
     asset = await apiRequest<Asset>(`/v1/assets/${error.details.assetId}`)
   }
-  if (asset.projectId !== projectId || asset.kind !== 'image') {
+  if (asset.projectId !== projectId || asset.kind !== 'image' || asset.archivedAt) {
     throw new WorkspaceApiError(409, 'FRAME_SCOPE_MISMATCH', 'O quadro não está disponível na biblioteca deste projeto.')
   }
   return asset
