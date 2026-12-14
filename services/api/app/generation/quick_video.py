@@ -314,6 +314,7 @@ def choices(registry):
                 "contentKind": "animation", "targetScale": SAVED_CAMERA_ZOOM,
             }}
         items.append({"profileId": profile, "engineId": engine, "name": name, "modes":states, "cameraProfiles":camera,
+                      "frames": DESCRIPTION["frames"], "fps": DESCRIPTION["fps"],
                       "fixedSteps": None if profile in (BASE, CHOREO) else 6 if profile == PIKA else 4 if profile == ABIRAY_TURBO else 8})
     return items
 

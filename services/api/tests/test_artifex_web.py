@@ -104,6 +104,7 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
         assert (
             first.get("/", headers={"Host": "not-artifex.example"}).status_code == 421
         )
+        assert first.get("/draft-scope", follow_redirects=False).status_code == 303
         login = first.get("/login")
         assert login.status_code == 200
         assert (
@@ -137,6 +138,11 @@ def test_web_reuses_maestro_auth_and_protects_assets_and_request_origin(tmp_path
         )
         assert signed.status_code == 303 and signed.headers["location"] == "/"
         assert first.get("/").text == "<h1>ARTIFEX</h1>"
+        scope = first.get("/draft-scope")
+        assert scope.status_code == 200
+        assert len(scope.json()["scope"]) == 64 and token not in scope.text
+        assert scope.json() == first.get("/draft-scope").json()
+        assert "no-store" in scope.headers["cache-control"]
         assert first.get("/sair").headers["referrer-policy"] == "same-origin"
         assert (
             first.post(

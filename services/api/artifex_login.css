@@ -174,3 +174,7 @@ button:hover, .button:hover {
   background: rgba(255, 255, 255, 0.07);
   color: #F4F5F7;
 }
+
+.access-help { margin-top: 20px; color: #d9eafa; font-size: 1rem; }
+.access-help summary { cursor: pointer; padding-block: 12px; }
+body .card { background: #102c48; border: 1px solid #34618b; }

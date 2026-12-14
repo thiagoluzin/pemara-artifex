@@ -1,5 +1,11 @@
 # 17 — ARTIFEX web no domínio Pemara
 
+## Entrada e recuperação do trabalho
+
+No primeiro acesso, siga a orientação da página de login para usar a conta do Maestro. Na versão de 14/12/2026, o gateway deve oferecer `GET /draft-scope` antes de ativar o novo HTML. Após a troca de sessão a interface recarrega os dados do novo contexto. O texto anterior pode ficar inacessível. Se precisar iniciar outra sessão, copie primeiro a ideia ainda não enviada.
+
+O navegador mantém rascunhos de criação e instruções de edição em armazenamento local, separados por sessão e destino. A manutenção da mesma sessão e a permissão de armazenamento são necessárias para recuperá-los após recarregar. A separação por chave não cifra o conteúdo. Limpar os dados locais do site também remove os rascunhos. Os arquivos anexados e os trabalhos já aceitos continuam no servidor. Autorizações de geração ficam fora do rascunho.
+
 Abra [artifex.pemaratech.com.br](https://artifex.pemaratech.com.br/) no navegador. A tela de acesso do ARTIFEX usa a conta do Maestro. **Sair** encerra a sessão pelo Maestro. O estado do job continua na fila do computador com a RTX 5090 quando a aba é fechada.
 
 Se a sessão expirar durante a criação, clique em **Entrar em nova aba**. Depois de entrar no Maestro, volte à aba do rascunho e clique em **Verificar acesso**. O ARTIFEX retoma as consultas. Para um pedido já enviado cujo resultado ficou sem confirmação, use **Consultar pedido**.

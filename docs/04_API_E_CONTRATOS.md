@@ -1,5 +1,10 @@
 # 04 — API REST v1 e contratos tipados
 
+## Preparação do pedido e rascunhos
+
+- Em `GET /v1/cinema/options`, cada perfil de vídeo informa `frames` e `fps`. A divisão informa a duração nominal de **um** trecho, em segundos. Na ausência de dados válidos a interface indica duração não confirmada. O recibo do trabalho continua sendo a fonte para o resultado.
+- O gateway web atende `GET /draft-scope` após validar a sessão do Maestro. O JSON contém `scope`, uma cadeia hexadecimal opaca de 64 caracteres derivada por sessão para separar chaves de rascunho. Esse valor não serve para autenticação. A rota não recebe identificador do navegador.
+
 ## Mídia da galeria e quadro de partida
 
 | Ação | Requisição JSON local | Resposta |

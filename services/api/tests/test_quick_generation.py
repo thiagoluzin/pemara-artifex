@@ -183,6 +183,7 @@ def test_cinema_limits_references_to_the_runtime_slots_and_checks_the_bound_adap
     monkeypatch.setattr(registry.loras, "list", lambda: records)
 
     choices = {item["profileId"]: item for item in quick_video.choices(registry)}
+    assert choices and all((item["frames"], item["fps"]) == (124, 24) for item in choices.values())
     assert choices[quick_video.PIKA]["modes"]["reference"]["referenceCounts"] == [1, 2]
     assert quick_video.manifest(registry, quick_video.PIKA)["capabilities"]["maxReferences"] == 2
     assert choices[quick_video.CHOREO]["modes"]["reference"]["referenceCounts"] == [4]

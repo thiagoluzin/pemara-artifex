@@ -47,10 +47,12 @@ def render_login(csrf: str, status: int) -> str:
       <span class="studio-pill">Estúdio</span>
     </div>
     <h1 id="login-heading">Entre no estúdio</h1>
-    <p>Acesse com sua conta do Maestro para criar e continuar filmes.</p>
+    <p>O Maestro cuida do acesso ao ARTIFEX. Use o mesmo usuário e senha.</p>
     {feedback}
     {form}
-    <p class="meta-note">Sessão protegida pelo Maestro · GPU local</p>
+    <details class="access-help"><summary>Primeiro acesso ou esqueci minha senha</summary>
+      <p>Confira o usuário recebido com o acesso ao estúdio. Se você ainda não o recebeu ou precisa redefinir a senha, fale com o responsável pela sua conta do Maestro ou use o canal de suporte da compra. Nunca envie sua senha.</p>
+    </details>
   </main>
 </body>
 </html>"""

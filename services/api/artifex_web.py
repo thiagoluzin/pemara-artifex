@@ -394,6 +394,12 @@ def create_web(
                     if path.startswith("/v1/")
                     else RedirectResponse("/login", status_code=303)
                 )
+            elif path == "/draft-scope" and request.method == "GET":
+                # Separate browser drafts by validated Maestro session.
+                scope = hashlib.sha256(
+                    b"artifex/drafts/v1/" + request.cookies["maestro_session"].encode("ascii")
+                ).hexdigest()
+                result = JSONResponse({"scope": scope})
             else:
                 result = (
                     await _proxy(
