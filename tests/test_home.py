@@ -217,8 +217,15 @@ def test_mobile_menu_opens_and_navigates(page):
     nav = page.get_by_role("navigation", name="Navegação principal")
     expect(nav).to_be_hidden()
     menu.press("Enter")
+    expect(nav.get_by_role("button", name="Fechar navegação")).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(nav.get_by_text("Ferramentas", exact=True)).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(nav).to_be_hidden()
+    expect(menu).to_be_focused()
+    menu.press("Enter")
     expect(nav).to_be_visible()
-    expect(nav.get_by_role("link", name="Biblioteca")).to_be_visible()
+    expect(nav.get_by_role("link", name="Minhas criações")).to_be_visible()
     nav.get_by_role("link", name="Projetos").press("Enter")
     expect(page.get_by_role("heading", name="Projetos", exact=True)).to_be_visible()
     expect(page.get_by_role("main")).to_be_focused()
@@ -435,7 +442,8 @@ def test_cinema_creates_reviews_and_continues_on_the_same_screen(page, conversat
         "error": {"code": "ASSET_DUPLICATE", "message": "Quadro já registrado.", "details": {"assetId": anchor_id}},
     }))
     open_home(page)
-    for label in ("Criar vídeo", "Continuar vídeo", "Montar filme", "Criar imagem", "Criar áudio", "Compor música"):
+    expect(page.get_by_role("button", name=re.compile("^Criar vídeo"))).to_be_visible()
+    for label in ("Continuar vídeo", "Montar filme", "Criar imagem", "Criar áudio", "Compor música"):
         expect(page.locator(".module-card").filter(has_text=label)).to_be_visible()
     page.get_by_role("button", name=re.compile(r"^Criar vídeo")).click()
     page.get_by_role("button", name="Modo avançado", exact=True).click()
@@ -820,7 +828,8 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
         },
     }))
     page.route(f"**/v1/projects/{project_id}/timeline/exports", lambda route: route.fulfill(json={"items": []}))
-    page.route(f"**/v1/projects/{project_id}/timeline/background-repairs/automatic", lambda route: route.fulfill(json={"queued": False}))
+    automatic = []
+    page.on("request", lambda req: automatic.append(req.method) if req.url.endswith("/background-repairs/automatic") else None)
     page.route(f"**/v1/projects/{project_id}/cinema", lambda route: route.fulfill(json={"characters": [], "versions": []}))
     page.route("**/v1/codex/projects/*/drafts", lambda route: route.fulfill(json={"items": []}))
     page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
@@ -877,6 +886,10 @@ def test_flow_scenebuilder_ingredients_and_camera_presets(page, tmp_path):
     selector.select_option(project_id)
     expect(page.get_by_role("region", name="Monitor de sequência")).to_be_visible()
     expect(page.get_by_role("button", name="Estender último clipe no Cinema")).to_be_visible()
+    page.get_by_role("button", name="Modo avançado", exact=True).click()
+    expect(page.get_by_role("button", name="Modo simples", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Modo simples", exact=True).click()
+    assert not automatic
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
     page.set_viewport_size({"width": 390, "height": 844})
@@ -1042,7 +1055,7 @@ def test_simple_navigation_and_project_form(page, width):
     expect(nav.get_by_role("link")).to_have_count(4)
     expect(nav.get_by_role("link", name="Galeria", exact=True)).to_have_attribute("href", "#avulsos")
     nav.get_by_text("Ferramentas", exact=True).press("Enter")
-    expect(nav.get_by_role("link", name="Cinema", exact=True)).to_be_visible()
+    expect(nav.get_by_role("link", name="Vídeo · Cinema", exact=True)).to_be_visible()
     nav.get_by_role("link", name="Modelos").press("Escape")
     expect(nav.get_by_text("Ferramentas", exact=True)).to_be_focused()
     if width == 390:
@@ -1091,7 +1104,7 @@ def test_internal_workspaces_navigation_and_layout(page, width):
     page.on("pageerror", lambda error: errors.append(str(error)))
     for route, heading in (
         ("cinema", "Criar vídeo"), ("imago", "Criar imagem"), ("flow", "Montagem do projeto"),
-        ("projetos", "Projetos"), ("biblioteca", "Biblioteca"), ("avulsos", "Galeria de criações"),
+        ("projetos", "Projetos"), ("biblioteca", "Minhas criações"), ("avulsos", "Galeria de criações"),
         ("sonus", "Texto para voz"), ("musica", "Compor música"),
         ("modelos", "Modelos"), ("perfis", "Perfis dos motores"),
     ):
@@ -1200,6 +1213,15 @@ def test_simple_image_and_voice_without_project(page, conversation, kind):
     else:
         page.get_by_label("O que a voz deve dizer?").fill(phrase)
         page.get_by_role("button", name="Voz grave").click()
+    page.reload()
+    if is_image:
+        expect(page.get_by_label("Como você imagina sua imagem?")).to_have_value(phrase)
+        expect(page.get_by_text(file.name, exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Alterar uma parte")).to_be_enabled()
+        expect(page.get_by_role("button", name="Ampliar bordas")).to_be_disabled()
+    else:
+        expect(page.get_by_label("O que a voz deve dizer?")).to_have_value(phrase)
+        expect(page.get_by_role("button", name="Voz grave")).to_have_attribute("aria-pressed", "true")
     assert not sent
     submit.click()
     expect(page.get_by_role("link", name="Baixar imagem" if is_image else "Baixar narração")).to_have_attribute("href", output)
@@ -1285,3 +1307,177 @@ def test_open_project_and_start_empty_timeline(page):
     page.get_by_text("Ferramentas do projeto", exact=True).click()
     page.get_by_role("link", name="Estrutura", exact=True).click()
     expect(page.get_by_role("region", name="Cenas", exact=True)).to_be_visible()
+
+
+def test_idea_photos_reload_and_recovery(page, conversation):
+    requests, _ = conversation
+    available = {"available": True, "reasons": []}
+    page.route("**/v1/cinema/options", lambda route: route.fulfill(json={
+        "workerReady": True,
+        "engines": [{"profileId": "h3_base_native_v1", "name": "MiniMax H3 Base", "modes": {
+            "text": available, "first": available, "reference": {**available, "referenceCounts": [1, 2]},
+        }}], "tiers": {"production": {"width": 1088, "height": 608, "steps": 14}},
+    }))
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_home(page)
+    prompt = "Uma caminhada na praia de 30 segundos."
+    page.get_by_label("Descreva seu vídeo").fill(prompt)
+    demo = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo"
+    page.get_by_label("Anexar foto ao vídeo").set_input_files(demo / "atlas-boreal.webp")
+    field = page.get_by_label("Como você imagina seu vídeo?")
+    expect(field).to_have_value(prompt)
+    page.get_by_role("button", name="Filmagem real").click()
+    second = page.get_by_role("button", name="Adicionar outra referência")
+    expect(second).to_be_visible()
+    page.once("dialog", lambda d: d.dismiss())
+    second.click()
+    expect(page.get_by_role("button", name="Começar com esta foto")).to_have_attribute("aria-pressed", "true")
+    page.once("dialog", lambda d: d.accept())
+    with page.expect_file_chooser() as chooser:
+        second.click()
+    chooser.value.set_files(demo / "jardim-de-pedra.webp")
+    remove = page.get_by_role("button", name="Retirar do pedido")
+    expect(remove).to_have_count(2)
+    page.reload()
+    expect(field).to_have_value(prompt)
+    expect(remove).to_have_count(2)
+    submit = page.get_by_role("button", name="Gerar vídeo", exact=True)
+    expect(submit).to_be_enabled()
+    expect(submit).to_be_in_viewport(ratio=0.99)
+    expect(page.get_by_text(re.compile("duração não confirmada"))).to_be_visible()
+    remove.last.click()
+    remove.first.click()
+    page.reload()
+    expect(remove).to_have_count(0)
+    assert requests == []
+
+
+def test_search_goes_beyond_six_recent_projects(page):
+    open_home(page)
+    origin = f"http://127.0.0.1:{WEB_PORT}"
+    key = uuid4().hex[:8]
+    for i in range(8):
+        result = page.request.post(origin + "/v1/projects", headers={"Origin": origin},
+            data={"name": f"Férias {key} {i}", "kind": "film", "requestId": str(uuid4())})
+        assert result.ok
+        if not i:
+            target = result.json()["id"]
+    page.reload()
+    expect(page.get_by_role("link", name=re.compile(f"^Férias {key} 7"))).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile(f"^Férias {key} 0"))).to_have_count(0)
+    field = page.get_by_role("searchbox")
+    field.fill(f"Férias {key} 0")
+    field.press("Enter")
+    expect(page.get_by_role("heading", name="Projetos", exact=True)).to_be_visible()
+    found = page.locator(f'a[href="#projetos/{target}"]')
+    expect(found).to_be_visible()
+    expect(found).to_contain_text(f"Férias {key} 0")
+
+
+def test_multifile_transport_never_retargets_edits(page):
+    writes = []
+    page.on("request", lambda req: writes.append(req.url) if req.method != "GET" else None)
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#flow")
+    demo = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo"
+    page.get_by_label("Arquivos para começar").set_input_files([demo / "atlas-boreal.webp", demo / "jardim-de-pedra.webp"])
+    expect(page.locator(".file-order li")).to_have_count(2)
+    page.get_by_role("button", name="Incluir na montagem").click()
+    clips = page.locator(".montage-clip")
+    expect(clips).to_have_count(2)
+    clips.first.click()
+    edit = page.get_by_label("Descreva a alteração")
+    prompt = "Deixe a primeira foto na tela por um segundo."
+    edit.fill(prompt)
+    authorize = page.get_by_label("Autorizar uma nova revisão deste clipe")
+    authorize.check()
+    page.get_by_role("button", name="Reproduzir sequência").click()
+    slider = page.get_by_label("Posição no filme")
+    expect(slider).not_to_have_value("0")
+    expect(page.get_by_text(re.compile("Clipe 2 de 2"))).to_be_visible()
+    expect(clips.first).to_have_attribute("aria-pressed", "true")
+    expect(edit).to_have_value(prompt)
+    expect(page.get_by_role("button", name="Reproduzir do início")).to_be_visible()
+    page.get_by_role("button", name="Reproduzir do início").click()
+    expect(page.get_by_text(re.compile("Clipe 1 de 2"))).to_be_visible()
+    page.get_by_role("button", name="Pausar").click()
+    clips.last.click()
+    expect(edit).to_have_value("")
+    expect(authorize).not_to_be_checked()
+    clips.first.click()
+    expect(authorize).not_to_be_checked()
+    expect(edit).to_have_value(prompt)
+    page.get_by_role("button", name="Modo avançado").click()
+    page.get_by_role("button", name="Modo simples").click()
+    expect(edit).to_have_value(prompt)
+    page.reload()
+    clips.first.click()
+    expect(edit).to_have_value(prompt)
+    expect(authorize).not_to_be_checked()
+    page.get_by_role("button", name="Salvar vídeo", exact=True).click()
+    expect(page.get_by_label("Tipo de produção", exact=True)).to_be_focused()
+    assert not any("/codex/turns" in url or "/background-repairs" in url for url in writes)
+
+
+def test_video_first_without_project_form(page, tmp_path):
+    media = tmp_path / "ensaio.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=144x256:rate=25",
+        "-frames:v", "27", "-c:v", "libx264", "-preset", "ultrafast", str(media),
+    ], check=True, timeout=20)
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#biblioteca/continuar")
+    page.get_by_label("Arquivos para começar").set_input_files(media)
+    expect(page.get_by_label("Salvar em um novo projeto")).to_have_value("ensaio")
+    page.get_by_role("button", name="Preparar continuação").click()
+    expect(page.get_by_label("O que acontece a seguir?")).to_be_visible()
+    expect(page.get_by_role("button", name="Vertical", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="Gerar vídeo", exact=True)).to_be_disabled()
+
+
+def test_preview_tracks_follow_clock_and_stop_without_export(page, tmp_path):
+    import wave
+
+    audio = tmp_path / "verificacao.wav"
+    with wave.open(str(audio), "wb") as stream:
+        stream.setparams((1, 2, 44100, 0, "NONE", ""))
+        stream.writeframes(bytes(44100 * 2 * 4))
+    demo = Path(__file__).resolve().parents[1] / "apps/web/src/assets/demo"
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#flow")
+    page.get_by_label("Arquivos para começar").set_input_files([demo / "atlas-boreal.webp", audio])
+    page.get_by_role("button", name="Incluir na montagem").click()
+    monitor = page.get_by_role("region", name="Monitor de sequência")
+    audio_tag = monitor.locator("audio")
+    expect(audio_tag).to_have_count(1)
+    monitor.get_by_role("button", name="Reproduzir sequência").click()
+    page.wait_for_function("() => document.querySelector('#film-preview audio')?.currentTime > 0.15")
+    monitor.get_by_role("button", name="Pausar").click()
+    page.wait_for_function("() => document.querySelector('#film-preview audio')?.paused")
+    monitor.get_by_label("Posição no filme").fill("30")
+    page.wait_for_function("() => Math.abs(document.querySelector('#film-preview audio').currentTime - 1.25) < 0.07")
+    for frame in ("43", "14", "36", "12"):
+        monitor.get_by_label("Posição no filme").fill(frame)
+    page.wait_for_function("() => Math.abs(document.querySelector('#film-preview audio').currentTime - 0.5) < 0.03")
+    expect(monitor.get_by_role("alert")).to_have_count(0)
+    expect(page.get_by_role("link", name="Baixar MP4")).to_have_count(0)
+
+
+def test_narration_samples_use_only_completed_preset_in_this_destination(page):
+    collection = str(uuid4())
+    page.route("**/v1/quick", lambda route: route.fulfill(json={"collectionId": collection}))
+    page.route("**/v1/sonus", lambda r: r.fulfill(json={"narration": {
+        "status": "available", "profile": {"id": "sonus_drama3_ptbr_v1", "maxTextCharacters": 600},
+        "presets": [{"id": "narrador", "label": "Narrador"}, {"id": "grave", "label": "Voz grave"}],
+    }}))
+    job = {"projectId": collection, "status": "COMPLETED", "mediaType": "audio", "intent": "narration",
+           "receipt": {"previewUrl": "/v1/assets/teste/preview", "audio": {"presetId": "grave"}}}
+    page.route("**/v1/generations?*", lambda r: r.fulfill(json={"items": [
+        {**job, "intent": "voice_clone", "receipt": {"audio": {"presetId": "narrador"}, "previewUrl": "/v1/assets/clone/preview"}},
+        {**job, "projectId": str(uuid4()), "receipt": {"audio": {"presetId": "narrador"}, "previewUrl": "/v1/assets/outro/preview"}},
+        job,
+    ]}))
+    page.goto(f"http://127.0.0.1:{WEB_PORT}/#sonus")
+    sample = page.get_by_label("Ouvir amostra")
+    expect(page.get_by_text("Sem amostra autorizada", exact=False)).to_be_visible()
+    expect(sample).to_have_count(0)
+    page.get_by_role("button", name="Voz grave").click()
+    expect(sample).to_have_attribute("src", "/v1/assets/teste/preview")
+    assert sample.evaluate("el => el.paused && el.preload === 'none'")

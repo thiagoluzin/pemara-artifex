@@ -1,3 +1,4 @@
+import { useTextDraft } from '../drafts'
 import { useState } from 'react'
 import { useCapabilities } from '../useCapabilities'
 import { useCodexConversation } from '../useCodexConversation'
@@ -29,9 +30,9 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
   changed: (previousRevision: number) => void
   select: (id: string) => void
 }) {
-  const [prompt, setPrompt] = useState('')
   const [approvalScope, setApprovalScope] = useState('')
   const [mode, setMode] = useState<'edit' | 'repair' | 'continue' | 'retake'>(initialRepair ? 'repair' : 'edit')
+  const [prompt, setPrompt] = useTextDraft(['editar', timeline.projectId, timeline.id, timeline.revision, selected?.id, mode].join('/'))
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
   const [contentKind, setContentKind] = useState<ContentKind | ''>('')
@@ -178,7 +179,8 @@ export function TimelineConversation({ detail, timeline, selected, writable, ini
         <Feedback error={board.error} onRetry={board.reload} />
       </fieldset> : <p className="item-meta">{video.loading ? 'Consultando o runtime de vídeo…' : 'A geração local de vídeo está indisponível neste runtime.'}</p>)}
       <label className="field">{simple ? 'Descreva a alteração' : 'Pedido ao Codex'}
-        <textarea required value={prompt} rows={3} maxLength={4000} onChange={(event) => setPrompt(event.target.value)}
+        {media?.thumbnailUrl && <img className="edit-target" alt={'Editando ' + media.filename} src={media.thumbnailUrl} />}
+        <textarea required value={prompt} rows={3} maxLength={4000} onChange={(event) => { setApprovalScope(''); setPrompt(event.target.value) }}
           placeholder={simple ? 'Exemplo: corte o primeiro segundo deste clipe.' : mode === 'edit' ? 'Retire a imagem fixa de abertura.' : retake ? 'Suavize a virada e retire o artefato acima do cabelo.' : 'Descreva o próximo movimento da cena.'} />
       </label>
       <label className="archive-filter" key={`${mode}-${selected?.id}-${timeline.revision}`}>

@@ -25,7 +25,7 @@ export function ProjectStart({ projectId }: { projectId: string }) {
         </li>)}
       </ul>
     </section> : <p className="item-meta">
-      Para organizar o roteiro em episódios, cenas e takes, abra <strong>Estrutura</strong>.
+      Escolha uma ação acima. Os arquivos deste projeto aparecerão aqui.
     </p>)}
   </>
 }

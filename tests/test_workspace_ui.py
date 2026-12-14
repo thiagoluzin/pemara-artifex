@@ -50,6 +50,7 @@ def test_camera_plan_preview_save_and_reopen():
         page.get_by_label("Nome do projeto", exact=True).fill("Estudo de enquadramento")
         page.locator('select[name="aspectRatio"]').select_option("9:16")
         page.get_by_role("button", name="Criar projeto", exact=True).press("Enter")
+        page.get_by_text("Organizar projeto", exact=True).click()
         page.get_by_role("button", name="Estrutura", exact=True).click()
         _add(page.get_by_role("region", name="Cenas", exact=True), "cena", "Convés")
 
@@ -225,6 +226,7 @@ def test_project_outline_import_history_backup_and_reload():
         page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
         expect(page).to_have_url(project_url)
 
+        page.get_by_text("Organizar projeto", exact=True).click()
         page.get_by_role("button", name="Estrutura", exact=True).press("Enter")
         episodes = page.get_by_role("region", name="Episódios", exact=True)
         scenes = page.get_by_role("region", name="Cenas", exact=True)
@@ -276,7 +278,7 @@ def test_project_outline_import_history_backup_and_reload():
         page.route(catalog, temporary_catalog_failure)
         page.get_by_role("link", name="Mídia do projeto").press("Enter")
         expect(
-            page.get_by_role("heading", name="Biblioteca", exact=True)
+            page.get_by_role("heading", name="Minhas criações", exact=True)
         ).to_be_visible()
         import_button = page.get_by_role("button", name="Importar mídia", exact=True)
         expect(import_button).to_be_visible(timeout=24000)
@@ -336,6 +338,7 @@ def test_project_outline_import_history_backup_and_reload():
         ).to_be_visible()
         page.get_by_role("link", name="Voltar ao projeto").press("Enter")
         expect(page.get_by_role("region", name="Arquivos recentes").get_by_text("Farol de referência.webp")).to_be_visible()
+        page.get_by_text("Organizar projeto", exact=True).click()
         page.get_by_role("button", name="Estrutura", exact=True).press("Enter")
         episodes.get_by_role("button", name="A primeira noite", exact=True).press(
             "Enter"
@@ -370,6 +373,7 @@ def test_project_outline_import_history_backup_and_reload():
         page.get_by_role("button", name="Arquivados", exact=True).press("Enter")
         page.get_by_role("link", name="Atlas da Maré", exact=False).first.press("Enter")
         page.get_by_role("button", name="Restaurar projeto", exact=True).press("Enter")
+        page.get_by_text("Organizar projeto", exact=True).click()
         expect(page.get_by_role("button", name="Estrutura", exact=True)).to_be_visible()
         page.get_by_text("Gerenciar projeto", exact=True).click()
         expect(
@@ -492,6 +496,7 @@ def test_scene_card_opens_cinema_with_saved_wardrobe_and_ordered_references():
             url + "/cinema/characters", name="Iara", appearance="Cabelo ruivo", referenceAssetIds=refs[:1]
         )
         page.goto(origin + "/#projetos/" + project_id)
+        page.get_by_text("Organizar projeto", exact=True).click()
         page.get_by_role("button", name="Cinema", exact=True).click()
         page.get_by_role("button", name="Iara", exact=True).click()
         page.get_by_label("Figurino da cena").fill("Casaco de lã")

@@ -1,3 +1,4 @@
+import { draftKey } from './drafts'
 import { useEffect, useRef, useState } from 'react'
 import { observeSessionResponse } from './remoteSession'
 import type { ModuleId as HomeModule } from './types'
@@ -88,7 +89,7 @@ function restore(resumeKey: string) {
   const state: Record<ModuleId, ConversationTurn[]> = { cinema: [], imago: [], sonus: [], music: [] }
   try {
     for (const module of MODULES) {
-      const raw = sessionStorage.getItem(`${TURNS}/${resumeKey}/${module}`)
+      const raw = sessionStorage.getItem(draftKey(`${TURNS}/${resumeKey}/${module}`))
       if (!raw) continue
       const { conversationId, requestId, projectId, requestedGeneration, requestedTimelineEdit, requestedDraft } = JSON.parse(raw)
       if (typeof conversationId !== 'string' || typeof requestId !== 'string' || !ID.test(conversationId) || !ID.test(requestId)) continue
@@ -130,7 +131,7 @@ export function useCodexConversation(
 
   function remember(turn: ConversationTurn, pending: boolean) {
     try {
-      const key = `${TURNS}/${resumeKey}/${turn.module}`
+      const key = draftKey(`${TURNS}/${resumeKey}/${turn.module}`)
       if (pending) {
         const { conversationId, requestId, projectId, requestedGeneration, requestedTimelineEdit, requestedDraft } = turn
         sessionStorage.setItem(key, JSON.stringify({

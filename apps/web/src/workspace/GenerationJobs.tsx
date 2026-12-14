@@ -492,7 +492,7 @@ export function ProjectGenerations({ projectId, mediaType, musicOnly = false, ga
     {mediaType === 'audio' && <h2>{musicOnly ? 'Histórico de músicas' : 'Histórico de áudio'}</h2>}
     <Feedback loading={loading} error={error} onRetry={reload} />
     {data && (data.items.length ? <div className={gallery ? 'cinema-results-grid' : 'generations-stack'}>{data.items.map((job) => <GenerationJobCard key={job.jobId} job={job} gallery={gallery} />)}</div>
-      : <p className="workspace-empty">{musicOnly ? 'As faixas geradas aqui aparecerão para você ouvir.' : mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
+      : <p className="workspace-empty">{gallery ? 'Suas criações vão aparecer aqui.' : musicOnly ? 'As faixas geradas aqui aparecerão para você ouvir.' : mediaType === 'audio' ? 'Nenhum áudio gerado neste projeto.' : 'Nenhuma geração neste projeto.'}</p>)}
   </section>
 }
 

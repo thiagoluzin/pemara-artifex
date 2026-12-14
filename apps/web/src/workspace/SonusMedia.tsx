@@ -243,10 +243,10 @@ const FOLEY_PRESETS = [
   'Ambiente noturno com vento',
 ] as const
 
-export function FoleyForm({ project, capability, ready, submit }: {
+export function FoleyForm({ project, capability, ready, submit, initialVideo }: { initialVideo?: string;
   project: Project; capability?: FoleyCapability; ready: boolean; submit: (value: FoleyConsent) => void
 }) {
-  const [sourceId, setSourceId] = useState('')
+  const [sourceId, setSourceId] = useState(initialVideo ?? '')
   const [title, setTitle] = useState('Efeito sonoro')
   const [prompt, setPrompt] = useState('')
   const [negativePrompt, setNegativePrompt] = useState('')
@@ -258,7 +258,7 @@ export function FoleyForm({ project, capability, ready, submit }: {
   const minDuration = capability?.profile?.minDurationSeconds ?? 1
   const maxDuration = capability?.profile?.maxDurationSeconds ?? 15
   const validDuration = Number.isInteger(durationSeconds) && durationSeconds >= minDuration && durationSeconds <= maxDuration
-  const canSubmit = ready && capability?.status === 'available' && !!title.trim() && !!prompt.trim() && prompt.length <= limit && validDuration
+  const canSubmit = (!sourceId || !!selected) && ready && capability?.status === 'available' && !!title.trim() && !!prompt.trim() && prompt.length <= limit && validDuration
 
   return <form className="sonus-editor-grid" aria-label="Foley e efeitos sonoros" onSubmit={event => {
     event.preventDefault()
@@ -292,6 +292,7 @@ export function FoleyForm({ project, capability, ready, submit }: {
     </section>
     <aside className="workspace-panel sonus-settings" aria-label="Sincronização e duração">
       <h2>Vídeo e duração</h2>
+      {sourceId && !selected && !available.loading && <p role="alert">Não foi possível abrir o vídeo. Escolha outro abaixo.</p>}
       <label className="field">Vídeo do projeto (opcional)<select value={sourceId} onChange={event => setSourceId(event.target.value)}>
         <option value="">Sem vídeo · apenas efeito SFX por texto</option>
         {videos.map(item => <option key={item.id} value={item.id}>{item.filename}</option>)}

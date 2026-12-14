@@ -1,10 +1,12 @@
+import { StartWithFiles } from './StartWithFiles'
+import { draftKey as scoped } from '../drafts'
 import { useRef, useState } from 'react'
 import { useCapabilities } from '../useCapabilities'
 import { SimpleRequest } from '../components/SimpleRequest'
 import { BackToSimple } from '../components/BackToSimple'
 import { useCodexConversation } from '../useCodexConversation'
-import { useWorkspaceResource } from './api'
-import type { ConversionConsent, FoleyConsent, NarrationConsent, SonusPreset } from './generation'
+import { apiUrl, useWorkspaceResource } from './api'
+import type { ConversionConsent, FoleyConsent, GenerationJob, NarrationConsent, SonusPreset } from './generation'
 import { ActiveGeneration, ProjectGenerations } from './GenerationJobs'
 import { Feedback } from './Shared'
 import { ConversionForm, FoleyForm, VoiceLibrary } from './SonusMedia'
@@ -58,7 +60,7 @@ function ScriptForm({ project, capability, profiles, voice, selectVoice, addVoic
   project: Project; capability?: NarrationCapability; profiles: VoiceProfile[]; voice: string
   selectVoice: (id: string) => void; addVoice: () => void; submit: (value: NarrationConsent) => void; ready: boolean
 }) {
-  const draftKey = 'artifex-sonus-roteiro:' + project.id
+  const draftKey = scoped('voz:' + project.id)
   const [draft, setDraft] = useState(() => loadDraft(draftKey))
   const script = useRef<HTMLTextAreaElement>(null)
   const voices = profiles.filter(item => item.readyForClone)
@@ -128,8 +130,8 @@ function ScriptForm({ project, capability, profiles, voice, selectVoice, addVoic
   </form>
 }
 
-function SonusProject({ project, capability }: { project: Project; capability?: SonusCapabilities }) {
-  const [mode, setMode] = useState<Mode>('narration')
+function SonusProject({ project, capability, sound, sourceId }: { sound?: boolean; sourceId?: string; project: Project; capability?: SonusCapabilities }) {
+  const [mode, setMode] = useState<Mode>(sound ? 'video_sound' : 'narration')
   const [voice, setVoice] = useState('')
   const bridge = useCapabilities()
   const chat = useCodexConversation(() => {}, bridge.markUnavailable, `sonus-${project.id}`)
@@ -160,7 +162,7 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
     }} />}
     {mode === 'history' && <ProjectGenerations key={latest?.jobId ?? project.id} projectId={project.id} mediaType="audio" />}
     {mode === 'video_sound' && <>
-      <FoleyForm project={project} capability={capability?.sfx} ready={ready} submit={submit} />
+      <FoleyForm initialVideo={sourceId} project={project} capability={capability?.sfx} ready={ready} submit={submit} />
       <section className="workspace-panel">
         <h2>Montagem e trilhas</h2><p className="item-meta">Posicione voz, música e efeitos gerados por quadro. A exportação mixa as trilhas.</p>
         <div><a className="workspace-button" href={'#projetos/' + project.id + '/timeline'}>Abrir montagem e trilhas</a></div>
@@ -184,11 +186,16 @@ function SonusProject({ project, capability }: { project: Project; capability?: 
 function QuickNarration({ destination, projectName, capability, advanced, reload }: {
   destination: string; projectName?: string; capability?: NarrationCapability; advanced: () => void; reload: () => void
 }) {
-  const key = 'artifex-sonus-roteiro:' + destination
+  const key = scoped('voz:' + destination)
   const [draft, setDraft] = useState(() => loadDraft(key))
   const bridge = useCapabilities()
   const chat = useCodexConversation(() => {}, bridge.markUnavailable, 'sonus-' + destination)
-  const presets = capability?.presets ?? []
+  const history = useWorkspaceResource<{items: GenerationJob[]}>(apiUrl('/v1/generations', {projectId: destination, mediaType: 'audio'}))
+  const presets = (capability?.presets ?? []).map(preset => {
+    const sample = history.data?.items?.find(job => job.projectId === destination && job.status === 'COMPLETED' &&
+      job.mediaType === 'audio' && job.intent === 'narration' && job.receipt?.audio?.presetId === preset.id)
+    return { ...preset, sampleUrl: sample?.receipt?.previewUrl }
+  })
   const limit = capability?.profile.maxTextCharacters ?? 600
   function update(changes: Partial<ScriptDraft>) {
     const next = { ...draft, ...changes }
@@ -212,8 +219,8 @@ function QuickNarration({ destination, projectName, capability, advanced, reload
     issue={issue} retry={() => { bridge.retry(); reload() }} />
 }
 
-export function SonusWorkspace({ projectId }: { projectId?: string }) {
-  const [advanced, setAdvanced] = useState(false)
+export function SonusWorkspace({ projectId, sound, sourceId }: { projectId?: string; sound?: boolean; sourceId?: string }) {
+  const [advanced, setAdvanced] = useState(!!sound)
   const quick = useWorkspaceResource<{collectionId: string}>(!projectId ? '/v1/quick' : null)
   const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?status=all&limit=100')
   const selected = useWorkspaceResource<ProjectDetail>(projectId ? '/v1/projects/' + projectId : null)
@@ -240,9 +247,10 @@ export function SonusWorkspace({ projectId }: { projectId?: string }) {
         <BackToSimple onClick={() => setAdvanced(false)} />}
       {projectId && <a className="workspace-button" href={'#biblioteca/' + projectId + '/audio'}>Biblioteca de áudio</a>}
     </header>
+    {sound && !projectId && <StartWithFiles task="sound" onChange={projects.reload} />}
     <div className="workspace-panel sonus-project">
       <label className="field">Projeto<select value={projectId ?? ''} onChange={event => {
-        window.location.hash = event.target.value ? '#sonus/' + event.target.value : '#sonus'
+        window.location.hash = (event.target.value ? '#sonus/' + event.target.value : '#sonus') + (sound ? '/som' : '')
       }}>
         <option value="">Selecione um projeto</option>
         {choiceMissing && <option value={project.id}>{project.name}</option>}
@@ -252,8 +260,8 @@ export function SonusWorkspace({ projectId }: { projectId?: string }) {
     </div>
     <Feedback loading={projects.loading || selected.loading || capability.loading} error={selected.error ?? projects.error ?? capability.error}
       onRetry={() => { selected.reload(); projects.reload(); capability.reload() }} />
-    {project ? <SonusProject key={project.id} project={project} capability={capability.data} /> : (
-      <p className="workspace-empty">Escolha um projeto para narrar um texto, trocar uma voz ou sonorizar um vídeo.</p>
+    {project ? <SonusProject sound={sound} sourceId={sourceId} key={project.id} project={project} capability={capability.data} /> : (
+      <p className="workspace-empty">Para trocar voz ou sonorizar, escolha um projeto. Para narrar sem projeto, volte ao modo simples.</p>
     )}
   </>
 }

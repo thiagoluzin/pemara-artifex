@@ -19,8 +19,8 @@
 .simple-video :is(form, .simple-result) {
   border-radius: 20px;
   padding: clamp(16px, 2vw, 24px);
-  background: #0f1e31;
-  border: 1px solid #2c4966;
+  background: var(--artifex-depth);
+  border: 1px solid var(--artifex-border);
 }
 .simple-video form, .simple-video form > fieldset, .simple-photos {
   display: grid;
@@ -43,7 +43,7 @@
 }
 .simple-video :is(#creation-request,#spoken-text)::placeholder { color: #adbed2; font-style: normal; }
 .simple-result img, .simple-result audio { width: 100%; max-height: 55vh; object-fit: contain; }
-.simple-result .simple-next { background: #12355b; color: white; border-color: #527eab; }
+.simple-result .simple-next { background: var(--artifex-navy); color: white; border-color: #527eab; }
 .simple-result .simple-next:hover { color: #0a0a0c; }
 .simple-video button, .simple-result a {
   display: inline-flex;
@@ -56,17 +56,17 @@
   border-radius: 11px;
   border: 1px solid #516b86;
   color: white;
-  background: #152b43;
+  background: var(--artifex-navy);
   font: inherit;
   font-weight: 550;
   text-decoration: none;
 }
-.simple-video button:hover:not(:disabled), .simple-result a:hover { border-color: #ff8533; }
+.simple-video button:hover:not(:disabled), .simple-result a:hover { border-color: var(--artifex-orange-hover); }
 .simple-video button:disabled { opacity: .65; cursor: default; }
 .simple-video > header button, .simple-photo button {
   border: 0;
   background: transparent;
-  color: #c9d6e3;
+  color: var(--artifex-muted);
   padding-inline: 4px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -76,7 +76,7 @@
 .simple-video .simple-choice { display: flex; flex-wrap: wrap; gap: 8px; }
 .simple-choice button { font-size: 15px; padding-inline: 12px; }
 .simple-choice legend { margin-bottom: 9px; }
-.simple-choice button[aria-pressed=true] { border-color: #ff8533; background: #12355b; box-shadow: inset 0 0 0 1px #ff8533; }
+.simple-choice button[aria-pressed=true] { border-color: var(--artifex-orange-hover); background: var(--artifex-navy); box-shadow: inset 0 0 0 1px var(--artifex-orange-hover); }
 .simple-choice button[aria-pressed=true]::before {
   content: '';
   width: 6px;
@@ -91,23 +91,23 @@
 .simple-photo { background: #0a1728; border-radius: 10px; padding: 8px 12px; }
 .simple-photo img { width: 88px; height: 64px; object-fit: contain; }
 .simple-photo span { flex: 1; min-width: 80px; }
-.simple-attach button { background: #12355b; }
+.simple-attach button { background: var(--artifex-navy); }
 .simple-attach button span { font-size: 21px; line-height: 1; }
-.simple-video p, .simple-attach > span { margin: 0; color: #c9d6e3; font-size: 14px; }
+.simple-video p, .simple-attach > span { margin: 0; color: var(--artifex-muted); font-size: 14px; }
 .simple-video .simple-warning, .simple-video [role=alert] { color: #ffcf9f; font-size: 15px; }
 .simple-warning button { font-size: 14px; }
 .simple-footer { border-top: 1px solid #344c67; padding-top: 18px; }
 .simple-footer div { flex: 1 1 270px; }
 .simple-footer p:first-child { color: white; font-weight: 600; margin-bottom: 3px; }
 .simple-video .simple-generate, .simple-result a {
-  background: #ff6a00;
+  background: var(--artifex-orange);
   color: #0a0a0c;
-  border-color: #ff6a00;
+  border-color: var(--artifex-orange);
   font-weight: 750;
   padding: 13px 26px;
   font-size: 18px;
 }
-.simple-video .simple-generate:hover:not(:disabled), .simple-result a:hover { background: #ff8533; }
+.simple-video .simple-generate:hover:not(:disabled), .simple-result a:hover { background: var(--artifex-orange-hover); }
 .simple-video .simple-generate:disabled { background: #354c65; color: #dae4f0; border-color: transparent; opacity: 1; }
 .simple-video #simple-hint:empty { display: none; }
 .simple-video #simple-hint { margin-top: -8px; }
@@ -116,7 +116,7 @@
 .simple-photos:has(.simple-photo + .simple-photo) .simple-photo { grid-column: 1 / -1; }
 .simple-photos .simple-photo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .simple-result { margin-top: 16px; }
-.simple-result :is(video,progress) { width: 100%; max-height: 55vh; accent-color: #ff6a00; }
+.simple-result :is(video,progress) { width: 100%; max-height: 55vh; accent-color: var(--artifex-orange); }
 .simple-result p { width: 100%; font-size: 18px; color: #fff; }
 @media (max-width: 600px) {
   .simple-video { margin-top: 0; }

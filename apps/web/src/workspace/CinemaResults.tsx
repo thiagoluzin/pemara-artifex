@@ -1,3 +1,4 @@
+import { draftKey } from '../drafts'
 import { useEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { CinemaOptions, ShotDraft } from '../components/CinemaControls'
@@ -130,7 +131,7 @@ export function CinemaResults({ projectId, latestJobId, catalog, profileId, work
 }) {
   const history = useWorkspaceResource<{ items: GenerationJob[] }>(apiUrl('/v1/generations', { projectId, mediaType: 'video' }))
   const { data, reloading, reload } = history
-  const sequenceKey = `artifex/cinema/sequence/${projectId}`
+  const sequenceKey = draftKey(`artifex/cinema/sequence/${projectId}`)
   const [sequence, setSequence] = useState(() => readSequence(sequenceKey))
   const [lightbox, setLightbox] = useState<LightboxItem | null>(null)
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { prepareDrafts } from './drafts'
+
 const EXPIRED = 'artifex:maestro-expired'
 const RESTORED = 'artifex:maestro-restored'
 let expired = false
@@ -30,6 +32,7 @@ export function onSessionRestored(change: () => void) {
 export async function verifySession() {
   const response = await fetch('/v1/health', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
   if (!response.ok) return false
+  await prepareDrafts()
   expired = false
   window.dispatchEvent(new Event(RESTORED))
   return true

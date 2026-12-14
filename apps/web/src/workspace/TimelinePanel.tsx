@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { apiRequest, apiUrl, extractVideoFrame, usePolling, useWorkspaceAction, useWorkspaceResource, WorkspaceApiError } from './api'
+import { ProgramMonitor } from './ProgramMonitor'
+import { apiUrl, usePolling, useWorkspaceAction, useWorkspaceResource } from './api'
 import { BackgroundRepairStatus } from './BackgroundRepairPanel'
 import { CutSuggestion, type CutMarker } from './CutSuggestion'
 import { TERMINAL_JOBS } from './generation'
@@ -18,224 +19,6 @@ const SOURCE = { manual: 'Manual', codex: 'Codex', restore: 'Restauração', aut
 const EXPORT_STATUS = {
   QUEUED: 'Na fila', RUNNING: 'Exportando', COMPLETED: 'Concluída',
   FAILED: 'Falhou', CANCELED: 'Cancelada', INTERRUPTED: 'Interrompida',
-}
-
-function ProgramMonitor({
-  timeline,
-  projectId,
-  playheadFrame,
-  onSeekFrame,
-  onSelectClip,
-  focusClip,
-}: {
-  timeline: Timeline
-  projectId: string
-  playheadFrame: number
-  onSeekFrame: (frame: number) => void
-  onSelectClip: (clipId: string) => void
-  focusClip?: string
-}) {
-  const visualClips = useMemo(() => {
-    const videoTrackIds = new Set(timeline.tracks.filter(track => track.kind === 'video').map(track => track.id))
-    return timeline.clips.filter(clip => videoTrackIds.has(clip.trackId)).sort((a, b) => a.startFrame - b.startFrame)
-  }, [timeline])
-  const [playing, setPlaying] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const extendAction = useWorkspaceAction()
-
-  const clampedIndex = visualClips.length ? Math.min(activeIndex, visualClips.length - 1) : 0
-  const currentClip = visualClips[clampedIndex]
-  const currentAsset = currentClip ? timeline.assets.find((asset) => asset.id === currentClip.assetId) : undefined
-  const lastVideoClip = [...visualClips].reverse().find((clip) => {
-    const candidate = timeline.assets.find((asset) => asset.id === clip.assetId)
-    return candidate?.kind === 'video'
-  })
-  const lastVideoAsset = lastVideoClip ? timeline.assets.find((asset) => asset.id === lastVideoClip.assetId) : undefined
-  const extent = Math.max(timeline.fps, timeline.durationFrames)
-
-  useEffect(() => {
-    if (!focusClip) return
-    const index = visualClips.findIndex(item => item.id === focusClip)
-    if (index >= 0 && index !== clampedIndex) {
-      setPlaying(false)
-      setActiveIndex(index)
-      onSeekFrame(visualClips[index].startFrame)
-    }
-  }, [focusClip, visualClips, clampedIndex, onSeekFrame])
-
-  useEffect(() => {
-    if (!playing || !currentClip || currentAsset?.kind !== 'image') return
-    const timer = window.setTimeout(() => {
-      const next = visualClips[clampedIndex + 1]
-      if (next) {
-        setActiveIndex(clampedIndex + 1)
-        onSelectClip(next.id)
-        onSeekFrame(next.startFrame)
-      } else {
-        onSeekFrame(endFrame(currentClip))
-        setPlaying(false)
-      }
-    }, 1000 * (currentClip.sourceOutFrame - currentClip.sourceInFrame) / timeline.fps)
-    return () => window.clearTimeout(timer)
-  }, [playing, currentClip, currentAsset, clampedIndex, timeline.fps, onSelectClip, onSeekFrame, visualClips])
-
-  useEffect(() => {
-    const element = videoRef.current
-    if (!element || !currentClip || !currentAsset || currentAsset.kind !== 'video') return
-    const targetTime = currentClip.sourceInFrame / timeline.fps
-    if (Math.abs(element.currentTime - targetTime) > 0.08) {
-      element.currentTime = targetTime
-    }
-    if (playing) {
-      void element.play().catch(() => setPlaying(false))
-    }
-  }, [currentClip, currentAsset, playing, timeline.fps])
-
-  if (!visualClips.length) return null
-
-  function jumpToClip(index: number, shouldPlay: boolean) {
-    const target = visualClips[index]
-    if (!target) return
-    setActiveIndex(index)
-    onSelectClip(target.id)
-    onSeekFrame(target.startFrame)
-    setPlaying(shouldPlay)
-  }
-
-  function advanceSequence() {
-    if (clampedIndex + 1 < visualClips.length) {
-      jumpToClip(clampedIndex + 1, true)
-    } else {
-      setPlaying(false)
-    }
-  }
-
-  async function extendLastClip() {
-    if (!lastVideoClip || !lastVideoAsset) return
-    const frame = Math.max(0, lastVideoClip.sourceOutFrame - 1)
-    const anchor = await extendAction.run(`extend-${lastVideoAsset.id}-${frame}`, (requestId) =>
-      extractVideoFrame(lastVideoAsset.id, frame, requestId, projectId),
-    )
-    if (anchor) {
-      window.location.hash = `#cinema/${projectId}/${anchor.id}`
-    }
-  }
-
-  return (
-    <section className="workspace-panel flow-program-monitor" aria-label="Monitor de sequência">
-      <div className="flow-monitor-head">
-        <div>
-          <strong>Prévia dos clipes</strong>
-          <span className="item-meta">
-            Clipe {clampedIndex + 1} de {visualClips.length}
-            {currentAsset ? ` · ${currentAsset.filename}` : ''}
-          </span>
-        </div>
-        <div className="flow-timecode" aria-live="off">
-          <span>{formatTime(playheadFrame, timeline.fps)}</span>
-          <span className="flow-timecode-sep">/</span>
-          <span>{formatTime(timeline.durationFrames, timeline.fps)}</span>
-        </div>
-      </div>
-
-      <div className="flow-monitor-viewport">
-        {currentAsset?.previewUrl && currentAsset.kind === 'video' ? (
-          <video
-            key={currentClip.id}
-            ref={videoRef}
-            src={currentAsset.previewUrl}
-            poster={currentAsset.thumbnailUrl ?? undefined}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={`Prévia contínua de ${currentAsset.filename}`}
-            onTimeUpdate={(event) => {
-              const media = event.currentTarget
-              const clipInSec = currentClip.sourceInFrame / timeline.fps
-              const clipOutSec = currentClip.sourceOutFrame / timeline.fps
-              const relativeFrames = Math.max(0, Math.round((media.currentTime - clipInSec) * timeline.fps))
-              onSeekFrame(Math.min(extent, currentClip.startFrame + relativeFrames))
-              if (media.currentTime >= clipOutSec && !media.paused) {
-                media.pause()
-                advanceSequence()
-              }
-            }}
-            onEnded={advanceSequence}
-          />
-        ) : currentAsset?.previewUrl && currentAsset.kind === 'image' ? (
-          <img src={currentAsset.previewUrl} alt={currentAsset.filename} />
-        ) : (
-          <p className="item-meta">Prévia indisponível para o clipe selecionado.</p>
-        )}
-      </div>
-
-      <div className="flow-monitor-transport">
-        <div className="workspace-actions">
-          <button type="button" className="workspace-button" onClick={() => jumpToClip(0, false)}>
-            Início
-          </button>
-          <button
-            type="button"
-            className="workspace-button hf-action-accent"
-            onClick={() => {
-              if (playing) {
-                videoRef.current?.pause()
-                setPlaying(false)
-              } else {
-                jumpToClip(clampedIndex, true)
-              }
-            }}
-          >
-            {playing ? 'Pausar' : 'Reproduzir sequência'}
-          </button>
-          <button
-            type="button"
-            className="workspace-button"
-            disabled={clampedIndex + 1 >= visualClips.length}
-            onClick={() => jumpToClip(clampedIndex + 1, playing)}
-          >
-            Próximo clipe
-          </button>
-        </div>
-
-        <label className="flow-scrub-field">
-          <span className="item-meta">Posição no filme · {formatTime(playheadFrame, timeline.fps)}</span>
-          <input
-            type="range"
-            min={0}
-            max={extent}
-            step={1}
-            value={Math.min(extent, playheadFrame)}
-            aria-label="Posição no filme"
-            onChange={(event) => {
-              const targetFrame = Number(event.target.value)
-              onSeekFrame(targetFrame)
-              const matchIndex = visualClips.findIndex(
-                (clip) => targetFrame >= clip.startFrame && targetFrame < endFrame(clip),
-              )
-              if (matchIndex >= 0) {
-                setActiveIndex(matchIndex)
-                onSelectClip(visualClips[matchIndex].id)
-              }
-            }}
-          />
-        </label>
-
-        {lastVideoAsset && (
-          <button
-            type="button"
-            className="workspace-button hf-action-accent"
-            disabled={extendAction.busy}
-            onClick={() => void extendLastClip()}
-          >
-            {extendAction.busy ? 'Extraindo quadro…' : 'Estender último clipe no Cinema'}
-          </button>
-        )}
-      </div>
-      {extendAction.error && <Feedback error={extendAction.error.message} />}
-    </section>
-  )
 }
 
 function ClipPreview({ title, clip, asset, fps }: { title: string; clip: Clip; asset: Asset; fps: number }) {
@@ -425,6 +208,7 @@ function ExportPanel({ url, revision, canExport, simple = false }: { url: string
       Baixar revisão {revision} em OTIO com mídias
     </a>}
     <form className="cinema-form" onSubmit={(event) => void send(event)}>
+      {simple && !contentKind && <p>Escolha a aparência do filme para liberar a criação do MP4. Não é preciso pedir edição.</p>}
       <label className="field">Tipo de produção
         <select aria-label="Tipo de produção" value={contentKind} onChange={(event) => setContentKind(event.target.value as ContentKind | '')}>
           <option value="">Selecione</option><option value="live_action">Filmagem real</option>
@@ -452,8 +236,8 @@ function ExportPanel({ url, revision, canExport, simple = false }: { url: string
   </details>
 }
 
-export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }: {
-  detail: ProjectDetail; initialRepair?: boolean; initialClipId?: string; onChange: () => void
+export function TimelinePanel({ detail, initialFile, initialRepair, initialClipId, onChange }: {
+  detail: ProjectDetail; initialFile?: Asset; initialRepair?: boolean; initialClipId?: string; onChange: () => void
 }) {
   const project = detail.project
   const [advanced, setAdvanced] = useState(!!initialRepair)
@@ -480,22 +264,9 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   const oldClip = previous.data?.timeline?.clips.find((clip) => clip.id === selectedId)
   const oldAsset = previous.data?.timeline?.assets.find((asset) => asset.id === oldClip?.assetId)
   const writable = !!timeline && timeline.revision === resource.data?.currentRevision && !project.archivedAt
-  const hasVideo = timeline?.assets.some((asset) => asset.kind === 'video')
-  const liveRevision = advanced && writable && hasVideo ? timeline.revision : undefined
   const backgroundJobs = resource.data?.backgroundJobs ?? []
   const checkingBackground = backgroundJobs.some((job) => !TERMINAL_JOBS.has(job.status))
   const reloadTimeline = resource.reload
-  useEffect(() => {
-    if (!liveRevision) return
-    const controller = new AbortController()
-    void apiRequest(`${url}/background-repairs/automatic`, {
-      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedRevision: liveRevision }),
-    }).then(() => { if (!controller.signal.aborted) reloadTimeline() }).catch((error) => {
-      if (!controller.signal.aborted && error instanceof WorkspaceApiError && error.status === 409) reloadTimeline()
-    })
-    return () => controller.abort()
-  }, [liveRevision, reloadTimeline, url])
   usePolling(checkingBackground, reloadTimeline, resource.error ? 3000 : 1500, resource.reloading)
   const board = useWorkspaceResource<CinemaBoardData>(writable && selectedAsset?.kind === 'video'
     ? `/v1/projects/${project.id}/cinema` : null)
@@ -513,7 +284,9 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
   }
 
   async function edit(operations: object[]) {
-    if (writable && timeline && await action.json<Timeline>(url, 'PATCH', { expectedRevision: timeline.revision, operations })) refresh()
+    if (!writable || !timeline || !await action.json<Timeline>(url, 'PATCH', { expectedRevision: timeline.revision, operations })) return false
+    refresh()
+    return true
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -545,6 +318,13 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
 
   const hasPicture = timeline.clips.some(clip => timeline.tracks.some(t => t.kind === 'video' && t.id === clip.trackId))
   if (!advanced && writable) return <div className="easy-edit">
+    {hasPicture && <div className="edit-dock">
+      <button className="workspace-button" type="button" onClick={() => document.getElementById('film-preview')?.focus()}>Ver prévia</button>
+      <button className="btn-primary" type="button" onClick={() => {
+        const panel = document.querySelector<HTMLDetailsElement>('.easy-edit .cinema-export')
+        if (panel) { panel.open = true; panel.querySelector('select')?.focus(); panel.scrollIntoView({ block: 'center' }) }
+      }}>Salvar vídeo</button>
+    </div>}
     <div className="workspace-header">
       <div className="workspace-actions">
         <a className="workspace-button" href={`#cinema/${project.id}`}>Criar vídeo</a>
@@ -553,17 +333,17 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
       </div>
       <button type="button" className="text-button" disabled={action.busy} onClick={() => setAdvanced(true)}>Modo avançado</button>
     </div>
-    <SimpleMontage timeline={timeline} selected={selected} select={setSelected} files={assets.data?.items ?? []}
+    <SimpleMontage initialFile={initialFile} timeline={timeline} selected={selected} select={setSelected} files={assets.data?.items ?? []}
       busy={action.busy || resource.reloading} edit={edit} reload={assets.reload}
       first={cursor ? () => setAssetPage(undefined) : undefined}
       next={nextCursor ? () => setAssetPage({ project: project.id, cursor: nextCursor }) : undefined} />
     <Feedback error={action.error?.message ?? assets.error ?? resource.error} onRetry={() => { resource.reload(); assets.reload() }} />
     {hasPicture && <>
       <ProgramMonitor key={timeline.revision} timeline={timeline} projectId={project.id} playheadFrame={playheadFrame} focusClip={selected?.id}
-        onSeekFrame={setPlayheadFrame} onSelectClip={setSelected} />
-      <p className="item-meta">A prévia mostra os clipes de imagem. Para conferir o som das outras faixas, crie o MP4.</p>
+        onSeekFrame={setPlayheadFrame} />
+
     </>}
-    {selected && <TimelineConversation simple detail={detail} timeline={timeline} selected={selected} writable={writable}
+    {selected && <TimelineConversation key={selected.id + timeline.revision} simple detail={detail} timeline={timeline} selected={selected} writable={writable}
       select={setSelected} backgroundJobs={backgroundJobs} changed={() => refresh()} />}
     {hasPicture && <ExportPanel key={timeline.revision} simple url={url} revision={timeline.revision} canExport={writable} />}
   </div>
@@ -594,11 +374,10 @@ export function TimelinePanel({ detail, initialRepair, initialClipId, onChange }
       projectId={project.id}
       playheadFrame={playheadFrame}
       onSeekFrame={setPlayheadFrame}
-      onSelectClip={setSelected}
     />
     <BackgroundRepairStatus jobs={backgroundJobs} revision={timeline.revision} />
     {writable && <CutSuggestion key={`${timeline.id}-${timeline.revision}`} timeline={timeline} url={url} refresh={refresh} seek={setPlayheadFrame} mark={setCut} />}
-    <TimelineConversation detail={detail} timeline={timeline} selected={selected} writable={writable}
+    <TimelineConversation key={(selected?.id ?? '') + timeline.revision} detail={detail} timeline={timeline} selected={selected} writable={writable}
       initialRepair={initialRepair} select={setSelected} backgroundJobs={backgroundJobs}
       changed={(previousRevision) => { setCompareWith(previousRevision); refresh() }} />
     <section className="workspace-panel cinema-editor" aria-label="Montagem">

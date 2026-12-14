@@ -13,7 +13,7 @@ type Tier = NonNullable<TextVideoConsent['videoTier']>
 type ModeOption = { available: boolean; reasons: string[]; referenceCounts?: number[] }
 export interface CinemaOptions {
   workerReady: boolean
-  engines: { profileId: TextVideoConsent['profileId']; engineId: string; name: string; fixedSteps: number | null;
+  engines: { profileId: TextVideoConsent['profileId']; engineId: string; name: string; frames?: number; fps?: number; fixedSteps: number | null;
     cameraProfiles?: { center_zoom_125?: { available: boolean; reasons: string[];
       savedPlan?: { videoTier: Tier; orientation: ShotDraft['orientation']; contentKind: ShotDraft['contentKind']; targetScale: number } } }
     modes: Partial<Record<Mode, ModeOption>> }[]
@@ -82,7 +82,7 @@ export function CinemaControls({ options, draft, change, destination, destinatio
       <select value={draft.fifteenSeconds ? 'long' : 'short'} onChange={e=>change({...draft,fifteenSeconds:e.target.value==='long'})}>
         <option value="short">124 quadros · 5,17 s</option><option value="long">15 s · {draft.profileId==='h3_singularity_abiray_turbo4' && draft.tier==='draft' ? (draft.orientation==='portrait'?'576 × 1024':'1024 × 576') : (draft.orientation==='portrait'?'864 × 1536':'1536 × 864')}</option></select></label>}
     <label className="field flow-pill-field"><span>Tipo de produção</span><select aria-label="Tipo de produção" value={draft.contentKind} onChange={e => changeFormat({contentKind:e.target.value as ShotDraft['contentKind']})}>
-      <option value="">Selecione o tipo</option><option value="live_action">Live action</option><option value="animation">Animação</option><option value="mixed">Mista</option>
+      <option value="">Selecione o tipo</option><option value="live_action">Filmagem real</option><option value="animation">Animação</option><option value="mixed">Misturar os dois</option>
     </select></label>
     {destinationField && <div className="flow-pill-slot">{destinationField}</div>}
     {capsuleExtras}

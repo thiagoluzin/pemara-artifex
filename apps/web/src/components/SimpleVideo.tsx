@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRequestStatus } from './useRequestStatus'
+import { photoError as validatePhoto } from './photoError'
+import { ContinueVideo } from '../workspace/ContinueVideo'
+import { Attachment, RequestFooter } from './RequestControls'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, Ref, SetStateAction } from 'react'
-import { apiRequest, uploadReference, useWorkspaceAction, useWorkspaceResource } from '../workspace/api'
+import { apiRequest, uploadReference, useWorkspaceAction } from '../workspace/api'
 import type { Asset } from '../workspace/types'
-import { TERMINAL_JOBS } from '../workspace/generation'
-import { useGenerationJob } from '../workspace/useGenerationJob'
 import type { useCodexConversation } from '../useCodexConversation'
 import type { CinemaOptions, ShotDraft } from './CinemaControls'
 import './simple-video.css'
@@ -25,13 +27,30 @@ const progressText: Record<string, string> = {
   COMPLETED: 'Seu vídeo está pronto.',
 }
 
-function Photo({ id, remove, disabled }: { id: string; remove: () => void; disabled: boolean }) {
-  const image = useWorkspaceResource<Asset>('/v1/assets/' + id)
-  return <div className="simple-photo">
-    {image.data?.thumbnailUrl && <img src={image.data.thumbnailUrl} alt="" />}
-    <span>{image.data?.filename ?? (image.error ? 'Prévia indisponível' : 'Abrindo foto…')}</span>
-    <button type="button" disabled={disabled} onClick={remove}>Remover</button>
-  </div>
+function useVerifiedPhotos(ids: string[], destination: string) {
+  const [photos, setPhotos] = useState<Asset[]>([])
+  const key = ids.join('/')
+  const cache = useRef(new Map<string, Asset>())
+  useEffect(() => {
+    let active = true
+    const requested = key ? key.split('/') : []
+    for (const [id, item] of cache.current) {
+      if (!requested.includes(id) || item.projectId !== destination) cache.current.delete(id)
+    }
+    if (key && destination) {
+      const missing = requested.filter(id => !cache.current.has(id))
+      void Promise.all(missing.map(id => apiRequest<Asset>('/v1/assets/' + id).catch(() => null)))
+        .then(results => {
+          if (!active) return
+          for (const item of results) {
+            if (item && item.projectId === destination && item.kind === 'image' && !item.archivedAt) cache.current.set(item.id, item)
+          }
+          setPhotos([...cache.current.values()])
+        })
+    }
+    return () => { active = false }
+  }, [key, destination])
+  return photos.filter(item => item.projectId === destination)
 }
 
 interface SimpleVideoProps {
@@ -61,27 +80,22 @@ export function SimpleVideo({ headingRef, destination, projectName, draft, setDr
   const prompt = useRef<HTMLTextAreaElement>(null)
   const upload = useWorkspaceAction()
   const resultPanel = useRef<HTMLElement>(null)
-  const cancel = useWorkspaceAction()
-  const [cancelledId, setCancelledId] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [dismissedError, setDismissedError] = useState(false)
   const attachmentError = !dismissedError && (photoError || upload.error?.message)
-  const latest = chat.turns.cinema.at(-1)
-  const turn = latest?.requestedGeneration && latest.projectId === destination ? latest : undefined
-  const result = useGenerationJob(turn?.jobId)
-  const job = result.data
-  const running = !!turn?.jobId && (!job || !TERMINAL_JOBS.has(job.status))
+  const { last, turn, result, job, running, waiting, busy, cancel, cancelling, cancelJob } =
+    useRequestStatus(chat, 'cinema', destination)
   const receipt = job?.status === 'COMPLETED' ? job.receipt : undefined
-  const waiting = latest?.status === 'unconfirmed'
-  const busy = !!chat.active || running || waiting
   const requestId = turn?.requestId
   const hasVideo = !!receipt
   useLayoutEffect(() => {
     if (requestId || waiting) resultPanel.current?.scrollIntoView({ block: 'nearest' })
   }, [requestId, hasVideo, waiting])
-  const modes = catalog?.engines.find(engine => engine.profileId === shot.profileId)?.modes
+  const engine = catalog?.engines.find(engine => engine.profileId === shot.profileId)
+  const modes = engine?.modes
+  const seconds = engine?.frames && engine.fps ? engine.frames / engine.fps : undefined
   const counts = modes?.reference?.referenceCounts ?? []
-  const canAdd = !shot.refs.length || (shot.mode === 'reference' && counts.includes(shot.refs.length + 1))
+  const canAdd = !shot.refs.length || counts.includes(shot.refs.length + 1)
   const supportsRole = modes?.[shot.mode]?.available && (shot.mode !== 'reference' || counts.includes(shot.refs.length))
   const problem = unavailable || (!catalog || !destination ? 'Preparando o criador de vídeo…'
     : !catalog.workerReady ? 'A criação de vídeos está indisponível agora. Seu pedido continua aqui.'
@@ -89,21 +103,22 @@ export function SimpleVideo({ headingRef, destination, projectName, draft, setDr
       : shot.mode === 'first' ? 'Não é possível animar esta foto agora. Tente usá-la como referência.'
         : 'A criação por texto está indisponível agora.')
     : '')
-  const hint = !draft.trim() ? 'Escreva o que deve acontecer no vídeo.' : !shot.contentKind ? 'Escolha a aparência do vídeo.' : ''
+  const hint = !draft.trim() ? 'Escreva o que deve acontecer no vídeo.' : !shot.contentKind ? 'Escolha a aparência do vídeo acima.' : ''
 
   async function attach(file?: File) {
     if (!file || !destination || !canAdd) return
     setDismissedError(false)
     setPhotoError('')
-    if (!/\.(png|jpe?g|webp)$/i.test(file.name)) {
-      setPhotoError('Escolha uma foto em JPG, PNG ou WebP.')
+    const problem = validatePhoto(file)
+    if (problem) {
+      setPhotoError(problem)
       return
     }
     const image = await upload.run([destination, file.name, file.size, file.lastModified].join('/'),
       requestId => uploadReference(destination, file, requestId))
     if (!fileInput.current) return
     if (!image) {
-      setPhotoError('A foto não foi adicionada. Tente novamente ou escolha outro arquivo.')
+      setPhotoError('A foto não foi adicionada. Confira o formato e a conexão.')
       return
     }
     if (shot.refs.includes(image.id)) {
@@ -128,18 +143,18 @@ export function SimpleVideo({ headingRef, destination, projectName, draft, setDr
     })
   }
 
-  async function cancelVideo(id: string) {
-    const response = await cancel.run(id, () => apiRequest('/v1/generations/' + id + '/cancel', { method: 'POST' }))
-    if (response) { setCancelledId(id); result.reload() }
-  }
 
-  const ready = canSend && !busy && !upload.busy && !problem && !attachmentError
+
+  const photos = useVerifiedPhotos(shot.refs, destination)
+  const verified = shot.refs.every(id => photos.some(photo => photo.id === id))
+  const ready = verified && canSend && !busy && !upload.busy && !problem && !attachmentError
   return <section id="create-panel" className="simple-video" aria-labelledby="panel-title">
     <header>
       <h2 id="panel-title" ref={headingRef} tabIndex={-1}>{continuing ? 'Continuar vídeo' : 'Criar vídeo'}</h2>
       <button type="button" disabled={upload.busy || !!attachmentError} onClick={advanced}>Modo avançado</button>
     </header>
     {paused && <p role="status">Os ajustes exclusivos do modo avançado estão guardados. Aqui, use o texto e as fotos que aparecem abaixo.</p>}
+    {continuing && <p className="continuation-tip">Você vai criar um novo trecho a partir deste quadro. Seu vídeo original fica separado até você juntar os dois.</p>}
     <form onSubmit={event => { event.preventDefault(); if (ready) submit() }}>
       <fieldset disabled={busy}>
         <label htmlFor="creation-request">{continuing ? 'O que acontece a seguir?' : 'Como você imagina seu vídeo?'}</label>
@@ -153,37 +168,43 @@ export function SimpleVideo({ headingRef, destination, projectName, draft, setDr
             }
           }} />
         <div className="simple-photos">
-          {shot.refs.map(id => <Photo key={id} id={id} disabled={upload.busy} remove={() => remove(id)} />)}
+          {shot.refs.map(id => <Attachment key={id} file={photos.find(item => item.id === id)} vertical={shot.orientation === 'portrait'} disabled={upload.busy} remove={() => remove(id)} />)}
           <input hidden type="file" ref={fileInput} aria-label="Escolher foto" accept="image/png,image/jpeg,image/webp"
             disabled={upload.busy || !canAdd || !destination} onChange={event => {
               const file = event.target.files?.[0]
               event.target.value = ''
               void attach(file)
             }} />
+          {canAdd && <div className="simple-attach">
+            <button type="button" disabled={upload.busy || !destination} onClick={() => {
+              if (shot.mode === 'first' && shot.refs.length && !window.confirm('Com duas fotos, ambas guiam a aparência. O vídeo poderá começar em outro enquadramento. Escolher a segunda foto?')) return
+              fileInput.current?.click()
+            }}>
+              <span aria-hidden="true">＋</span> {upload.busy ? 'Adicionando…' : shot.refs.length ? 'Adicionar outra referência' : 'Adicionar foto'}
+            </button>
+            {!shot.refs.length && <span>Opcional. Anime a foto ou use como referência.</span>}
+          </div>}
           {shot.refs.length === 1 && <fieldset className="simple-choice" disabled={upload.busy}>
             <legend>Como usar a foto?</legend>
             <button type="button" aria-pressed={shot.mode === 'first'} onClick={() => change({ ...shot, mode: 'first' })}>Começar com esta foto</button>
             <button type="button" aria-pressed={shot.mode === 'reference'} onClick={() => change({ ...shot, mode: 'reference' })}>Usar como referência</button>
           </fieldset>}
           {shot.mode === 'reference' && <p>As fotos guiam a aparência do vídeo. A cena pode começar de outro ângulo.</p>}
-          {canAdd && <div className="simple-attach">
-            <button type="button" disabled={upload.busy || !destination} onClick={() => fileInput.current?.click()}>
-              <span aria-hidden="true">＋</span> {upload.busy ? 'Adicionando…' : shot.refs.length ? 'Adicionar outra referência' : 'Adicionar foto'}
-            </button>
-            {!shot.refs.length && <span>Opcional. Anime a foto ou use como referência.</span>}
-          </div>}
-          {attachmentError && <div className="simple-warning" role="alert">{attachmentError}
+          {shot.refs.length > 0 && <p>As fotos ficam guardadas mesmo se forem retiradas do pedido. A moldura indica a orientação.
+            {!canAdd && ' Limite de fotos atingido nesta configuração.'}</p>}
+          {attachmentError && <div className="simple-warning" role="alert">{attachmentError} {upload.error?.message}
             <button type="button" onClick={() => setDismissedError(true)}>Continuar sem essa foto</button>
           </div>}
         </div>
         <div className="simple-settings">
           <fieldset className="simple-choice">
             <legend>Que aparência você quer?</legend>
+            {!shot.contentKind && <small className="required-choice">Escolha uma opção para gerar.</small>}
             {looks.map(([value, label]) => <button type="button" key={value} aria-pressed={shot.contentKind === value}
               onClick={() => change({ ...shot, contentKind: value })}>{label}</button>)}
           </fieldset>
           <fieldset className="simple-choice" disabled={upload.busy}>
-            <legend>Formato do vídeo</legend>
+            <legend>Formato do vídeo</legend><small className="format-caption">Deitado para TV ou em pé para celular</small>
             <button type="button" aria-pressed={shot.orientation === 'landscape'} onClick={() => change({ ...shot, orientation: 'landscape' })}>
               <span className="simple-wide" aria-hidden="true" />Horizontal</button>
             <button type="button" aria-pressed={shot.orientation === 'portrait'} onClick={() => change({ ...shot, orientation: 'portrait' })}>
@@ -194,35 +215,34 @@ export function SimpleVideo({ headingRef, destination, projectName, draft, setDr
       {problem && !busy && <div role="status" className="simple-warning">{problem}
         {(unavailable || catalog) && <button type="button" onClick={retry}>Tentar de novo</button>}
       </div>}
-      <div className="simple-footer">
-        <div>
-          <p>{projectName ? 'O vídeo ficará em ' + projectName + '.' : 'O vídeo ficará na Galeria.'}</p>
-          <p id="simple-cost">Gerar usa o computador de produção e pode consumir sua cota do ChatGPT.</p>
-        </div>
-        <button type="submit" className="simple-generate" disabled={!ready} aria-describedby="simple-cost simple-hint">Gerar vídeo</button>
-      </div>
-      <p id="simple-hint" role="status">{!busy && !problem && !attachmentError && (!turn || draft.trim()) && hint}</p>
+      <RequestFooter video seconds={seconds} ready={ready} label="vídeo" projectName={projectName} busy={busy}
+        hint={attachmentError || problem || (!verified ? 'Confira as fotos antes de gerar. Retire as que não abrirem.' : hint)} />
     </form>
     {(turn || waiting || chat.active) && <section className="simple-result" aria-label="Seu vídeo" ref={resultPanel}>
-      <p role="status">{job ? (running && (job.cancellationRequested || cancelledId === job.jobId) ? 'Cancelamento solicitado…'
+      <p role="status">{job ? (running && (job.cancellationRequested || cancelling === job.jobId) ? 'Cancelamento solicitado…'
         : progressText[job.status] ?? 'Consultando seu vídeo…')
         : turn?.jobId ? 'Consultando seu vídeo…' : waiting ? 'A conexão caiu. Confira se o pedido foi recebido antes de tentar de novo.'
           : chat.active ? 'Enviando seu pedido…' : turnMessage}</p>
-      {waiting && <button type="button" disabled={!!chat.active} onClick={() => chat.recover(latest)}>Consultar pedido</button>}
+      {waiting && last && <button type="button" disabled={!!chat.active} onClick={() => chat.recover(last)}>Consultar pedido</button>}
       {chat.active === 'cinema' && turn && !turn.jobId && !waiting &&
         <button type="button" disabled={chat.canceling} onClick={() => void chat.cancel(turn)}>Cancelar pedido</button>}
       {chat.cancelError && <p role="alert">Não foi possível confirmar o cancelamento.</p>}
       {result.error && <p role="alert">Não foi possível consultar o vídeo. <button type="button" onClick={result.reload}>Verificar de novo</button></p>}
       {job && running && <>
         <progress aria-label="Progresso do vídeo" value={job.progress > 0 ? job.progress : undefined} max={1} />
-        {job.status !== 'VERIFYING' && <button type="button" disabled={cancel.busy || job.cancellationRequested || cancelledId === job.jobId}
-          onClick={() => void cancelVideo(job.jobId)}>Cancelar criação</button>}
+        {job.status !== 'VERIFYING' && <button type="button" disabled={cancel.busy || job.cancellationRequested || cancelling === job.jobId}
+          onClick={() => void cancelJob(job.jobId)}>Cancelar criação</button>}
         {cancel.error && <p role="alert">{cancel.error.message}</p>}
       </>}
       {job?.error && <p role="alert">{job.error.message}</p>}
       {receipt && <>
         <video controls playsInline aria-label="Seu vídeo pronto" src={receipt.previewUrl} poster={receipt.thumbnailUrl ?? undefined} />
         <a href={receipt.previewUrl} download="meu-video.mp4">Baixar vídeo</a>
+        {receipt.artifactId && <>
+          <ContinueVideo videoId={receipt.artifactId} projectId={destination} />
+          <a className="simple-next" href={'#flow/' + destination + '/' + receipt.artifactId}>Juntar com outro vídeo</a>
+        </>}
+        <a className="simple-next" href="#biblioteca">Minhas criações</a>
       </>}
       {turn?.prompt && !busy && <button type="button" disabled={!!draft && draft !== turn.prompt} onClick={() => {
         setDraft(turn.prompt)

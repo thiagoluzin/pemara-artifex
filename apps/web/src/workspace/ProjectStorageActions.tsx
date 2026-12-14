@@ -1,3 +1,4 @@
+import { draftKey as scoped } from '../drafts'
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useWorkspaceAction } from './api'
@@ -34,7 +35,7 @@ export function ProjectStorageActions({ project, compact, disabled, onFinish, on
       setFinishedRevision(project.revision)
       if (operation === 'delete') {
         dialog.current?.close()
-        try { localStorage.removeItem('artifex-sonus-roteiro:' + project.id) } catch { /* Uma sessão sem armazenamento segue operável. */ }
+        try { localStorage.removeItem(scoped('voz:' + project.id)) } catch { /* Uma sessão sem armazenamento segue operável. */ }
       }
       onFinish(operation)
     } else {

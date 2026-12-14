@@ -3,19 +3,23 @@ import type { FormEvent } from 'react'
 import { useWorkspaceAction, useWorkspaceResource } from './api'
 import { CodexDrafts } from './CodexDrafts'
 import { Feedback } from './Shared'
+import { StartWithFiles } from './StartWithFiles'
 import { TimelinePanel } from './TimelinePanel'
 import { ProjectFields } from './ProjectsView'
 import { ProjectStorageActions } from './ProjectStorageActions'
 import { PROJECT_STORAGE_RESULT } from './types'
 import type { Page, Project, ProjectCard, ProjectDetail, ProjectStorageOperation } from './types'
 
-export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onChange: () => void }) {
+export function FlowWorkspace({ projectId, onChange, sourceId }: { sourceId?: string; projectId?: string; onChange: () => void }) {
   const projects = useWorkspaceResource<Page<ProjectCard>>('/v1/projects?limit=100')
   const action = useWorkspaceAction()
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState('')
   const items = projects.data?.items ?? []
-  const activeId = projectId
+  const quick = useWorkspaceResource<{collectionId: string}>(sourceId ? '/v1/quick' : null)
+  const source = useWorkspaceResource<import('./types').Asset>(sourceId ? '/v1/assets/' + sourceId : null)
+  const fromGallery = !!sourceId && projectId === quick.data?.collectionId
+  const activeId = sourceId && (!quick.data || fromGallery) ? undefined : projectId
   const detail = useWorkspaceResource<ProjectDetail>(activeId ? `/v1/projects/${activeId}` : null)
 
   function storageChanged(operation: ProjectStorageOperation) {
@@ -41,6 +45,10 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
     }
   }
 
+  if (sourceId && (!source.data || !quick.data)) return <Feedback loading={source.loading || quick.loading}
+    error={source.error ?? quick.error} onRetry={() => { source.reload(); quick.reload() }} />
+  if (sourceId && (source.data?.projectId !== projectId || source.data?.archivedAt)) return <p role="alert">Arquivo indisponível neste projeto.</p>
+  if (fromGallery) return <StartWithFiles key={sourceId} task="movie" source={source.data} onChange={onChange} />
   return (
     <div className="flow-workspace">
       <header className="flow-workspace-header">
@@ -88,7 +96,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
                 )}
               </details>
             )}
-            {(items.length > 0 || activeId) && <button
+            {<button
               type="button"
               className="workspace-button"
               aria-expanded={creating}
@@ -101,6 +109,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
         </div>
       </header>
       {notice && <p className="item-meta" role="status">{notice}</p>}
+      {!activeId && !creating && <StartWithFiles task="movie" onChange={onChange} />}
       {!activeId && !creating && items.length > 0 && <p className="workspace-empty">
         Escolha o projeto que deseja editar ou crie um para reunir seus clipes.
       </p>}
@@ -111,7 +120,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
         onRetry={projects.reload}
       />
 
-      {(creating || (projects.data && items.length === 0 && !projectId)) && (
+      {creating && (
         <form className="workspace-panel workspace-form" onSubmit={(event) => void createProject(event)} aria-label="Criar projeto para montagem">
           <h2>Criar projeto para montagem</h2>
           <fieldset disabled={action.busy}>
@@ -129,7 +138,7 @@ export function FlowWorkspace({ projectId, onChange }: { projectId?: string; onC
             <>
               <TimelinePanel
                 key={activeId}
-                detail={detail.data}
+                detail={detail.data} initialFile={source.data}
                 onChange={() => {
                   detail.reload()
                   onChange()

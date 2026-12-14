@@ -1,3 +1,4 @@
+import { StartWithFiles } from './StartWithFiles'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { IconAudio, IconImage, IconLayers } from '../components/icons'
@@ -58,7 +59,8 @@ function AssetPreview({ asset, disabled, onFinish, onRefresh, continuing, projec
       {continuing && projectName && <p className="item-meta">{projectName}</p>}
       {asset.kind === 'video' && asset.projectId && !asset.archivedAt && !disabled && <>
         <ContinueVideo videoId={asset.id} projectId={asset.projectId} />
-        <p className="item-meta">Salva o quadro como imagem neste projeto e abre o Cinema. Você decide quando gerar.</p>
+        <a className="workspace-button" href={'#flow/' + asset.projectId + '/' + asset.id}>Juntar com outro vídeo</a>
+        <p className="item-meta">Prepara um novo trecho a partir da última imagem. O vídeo original continua separado até a montagem.</p>
       </>}
       {!unavailable && asset.previewUrl && asset.kind === 'image' && <img src={asset.previewUrl} alt={asset.filename} onError={failed} />}
       {!unavailable && asset.previewUrl && asset.kind === 'video' && <video aria-label={asset.filename} src={asset.previewUrl}
@@ -90,6 +92,9 @@ function AssetPreview({ asset, disabled, onFinish, onRefresh, continuing, projec
 export function LibraryView({ projectId, initialKind, initialAssetId, continuing, onChange }: {
   projectId?: string; initialKind?: 'audio' | 'video' | 'image'; initialAssetId?: string; continuing?: boolean; onChange: () => void
 }) {
+  const quick = useWorkspaceResource<{collectionId: string}>('/v1/quick')
+  const gallery = quick.data?.collectionId
+  const [onlyGallery, setOnlyGallery] = useState(false)
   const [kind, setKind] = useState(initialKind ?? '')
   const [archived, setArchived] = useState(false)
   const [cursor, setCursor] = useState<string>()
@@ -102,7 +107,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, continuing
   const projectChoices = projects.data?.items.map(({ project }) => project) ?? []
   const listedProject = projectChoices.find((project) => project.id === projectId)
   const opened = useWorkspaceResource<ProjectDetail>(projectId && !projects.loading && !listedProject ? `/v1/projects/${projectId}` : null)
-  const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId, kind, cursor, status: archived ? 'archived' : 'active' }))
+  const resource = useWorkspaceResource<Page<Asset>>(apiUrl('/v1/assets', { projectId: onlyGallery ? gallery : projectId, kind, cursor, status: archived ? 'archived' : 'active' }))
   const linked = useWorkspaceResource<Asset>(projectId && initialAssetId && initialAssetId === selection ? `/v1/assets/${initialAssetId}` : null)
   const action = useWorkspaceAction()
   const asset = resource.data?.items.find((item) => item.id === selection)
@@ -153,7 +158,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, continuing
       <header className="workspace-header">
         <div>
           {projectId && <a className="workspace-back" href={`#projetos/${projectId}`}>Voltar ao projeto</a>}
-          <h1>{continuing ? 'Continuar vídeo' : 'Biblioteca'}</h1>
+          <h1>{continuing ? 'Continuar vídeo' : 'Minhas criações'}</h1>
           {currentProject && <p className="item-meta">{currentProject.name}{currentProject.archivedAt ? ' · Arquivado' : ''}</p>}
         </div>
         <div className="workspace-actions">
@@ -163,15 +168,22 @@ export function LibraryView({ projectId, initialKind, initialAssetId, continuing
             onClick={() => setShowImport(!showImport)}>{showImport ? 'Fechar importação' : 'Importar mídia'}</button>}
         </div>
       </header>
+      {continuing && !projectId && <StartWithFiles task="continue" onChange={onChange} />}
+      {!projectId && !continuing && <p>Encontre arquivos da Galeria e dos projetos. Selecione uma miniatura para abrir, baixar ou continuar.</p>}
       {continuing && <p className="item-meta">{projectId
         ? 'Selecione um vídeo abaixo ou importe um MP4. O original será preservado.'
-        : 'Escolha um vídeo da biblioteca. Para importar um MP4 do computador, selecione ou crie um projeto.'}</p>}
+        : 'Ou use um vídeo já criado. Escolha abaixo para continuar a partir do último quadro.'}</p>}
       <div className="workspace-panel workspace-filters flow-library-toolbar">
-        <label className="field">Projeto<select value={projectId ?? ''} onChange={(event) => {
+        <label className="field">Projeto<select value={onlyGallery ? 'gallery' : projectId ?? ''} onChange={(event) => {
+          setCursor(undefined)
+          setSelection(undefined)
+          setOnlyGallery(event.target.value === 'gallery')
+          if (event.target.value === 'gallery') return
           const target = event.target.value ? `#biblioteca/${event.target.value}` : '#biblioteca'
           window.location.hash = continuing ? target + '/continuar' : target
         }}>
-          <option value="">Todos os projetos</option>
+          <option value="">Todos os projetos e Galeria</option>
+          {!projectId && gallery && <option value="gallery">Só Galeria</option>}
           {missingFromList && <option value={currentProject.id}>{currentProject.name}</option>}
           {projectChoices.map((project) => <option key={project.id} value={project.id}>{project.name}{project.archivedAt ? ' (arquivado)' : ''}</option>)}
         </select></label>
@@ -201,7 +213,7 @@ export function LibraryView({ projectId, initialKind, initialAssetId, continuing
       <Feedback loading={resource.loading} error={resource.error} onRetry={resource.reload} />
       <Feedback loading={linked.loading} error={linked.error} onRetry={linked.reload} />
       {resource.data && (resource.data.items.length === 0 && !asset ? (
-        <p className="workspace-empty">{archived ? 'Nenhuma mídia arquivada.' : continuing ? 'Nenhum vídeo encontrado.' : projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Selecione um projeto para importar mídia.'}</p>
+        <p className="workspace-empty">{archived ? 'Nenhuma mídia arquivada.' : continuing ? 'Nenhum vídeo encontrado.' : projectId ? 'Este projeto ainda não tem mídia deste tipo.' : 'Nenhum arquivo encontrado. Escolha um projeto para importar mídia ou abra a Galeria.'}</p>
       ) : (
         <div className="library-grid">
           <ul className="asset-grid" aria-label="Arquivos da biblioteca">
@@ -211,7 +223,8 @@ export function LibraryView({ projectId, initialKind, initialAssetId, continuing
                   {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" width={384} height={216} />
                     : item.kind === 'audio' ? <IconAudio /> : item.kind === 'image' ? <IconImage /> : <IconLayers />}
                 </span>
-                <strong>{item.filename}</strong><span className="item-meta">{ASSET_KINDS[item.kind]} · {sizeLabel(item.sizeBytes)}</span>
+                <strong>{item.filename}</strong>
+                <span className="item-meta">{item.projectId === gallery ? 'Galeria' : projectChoices.find(row => row.id === item.projectId)?.name ?? 'Projeto'}</span><span className="item-meta">{ASSET_KINDS[item.kind]} · {sizeLabel(item.sizeBytes)}</span>
               </button>
               {!continuing && <div className="asset-tile-footer">
                 <AssetStorageActions compact asset={item} disabled={isProjectArchived(item.projectId)} onFinish={handleAssetMutation} onRefresh={resource.reload} />

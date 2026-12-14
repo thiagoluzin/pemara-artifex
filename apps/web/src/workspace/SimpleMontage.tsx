@@ -1,26 +1,30 @@
+import { importMedia, additions } from './importMedia'
 import { useRef, useState } from 'react'
-import { apiRequest, apiUrl, useWorkspaceAction, WorkspaceApiError } from './api'
+import { useWorkspaceAction } from './api'
 import { Feedback } from './Shared'
 import { endFrame, formatTime } from './timelineTypes'
 import type { Clip, Timeline } from './timelineTypes'
 import type { Asset } from './types'
 
 interface Props {
+  initialFile?: Asset
   timeline: Timeline
   files: Asset[]
   selected?: Clip
   select: (id: string) => void
-  edit: (operations: object[]) => Promise<void>
+  edit: (operations: object[]) => Promise<boolean>
   busy: boolean
   reload: () => void
   next?: () => void
   first?: () => void
 }
 
-export function SimpleMontage({ timeline, files, selected, select, edit, busy, reload, next, first }: Props) {
+export function SimpleMontage({ initialFile, timeline, files, selected, select, edit, busy, reload, next, first }: Props) {
   const { projectId, tracks, clips, fps } = timeline
-  const [imported, setImported] = useState<Asset>()
-  const [choice, setChoice] = useState('')
+  const [imported, setImported] = useState<Asset | undefined>(initialFile)
+  const [choice, setChoice] = useState(initialFile?.id ?? '')
+  const [batch, setBatch] = useState<Asset[]>([])
+  const [warning, setWarning] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const upload = useWorkspaceAction()
   const available = files.filter(file => ['image', 'video', 'audio'].includes(file.kind))
@@ -30,24 +34,22 @@ export function SimpleMontage({ timeline, files, selected, select, edit, busy, r
   const duration = chosen?.kind === 'image' ? 2 * fps : Math.floor((chosen?.durationSeconds ?? 0) * fps + 0.001)
   const locked = busy || upload.busy
 
-  async function importFile(file?: File) {
-    if (!file) return
-    const asset = await upload.run([projectId, file.name, file.size, file.lastModified].join('/'), async requestId => {
-      try {
-        return await apiRequest<Asset>(apiUrl('/v1/assets', { projectId, requestId, filename: file.name }), {
-          method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file,
-        })
-      } catch (error) {
-        if (!(error instanceof WorkspaceApiError) || error.code !== 'ASSET_DUPLICATE' || !error.details?.assetId) throw error
-        const existing = await apiRequest<Asset>('/v1/assets/' + error.details.assetId)
-        if (existing.projectId !== projectId || existing.archivedAt) throw error
-        return existing
-      }
+  async function importFiles(files: File[]) {
+    if (!files.length || locked) return
+    if (files.length > 20) { setWarning('Selecione até 20 arquivos por vez.'); return }
+    setWarning('')
+    setBatch([])
+    setChoice('')
+    const result = await upload.run(files.map(f => f.name + f.size + f.lastModified).join('/'), async () => {
+      const rows: Asset[] = []
+      for (const file of files) rows.push(await importMedia(projectId, file, crypto.randomUUID()))
+      return rows
     })
-    if (!asset || !input.current || asset.projectId !== projectId) return
-    setImported(asset)
-    setChoice(asset.id)
     reload()
+    if (!result || !input.current) return
+    setImported(result[0])
+    setChoice(result[0].id)
+    if (result.length > 1) setBatch(result)
   }
 
   function append() {
@@ -69,19 +71,31 @@ export function SimpleMontage({ timeline, files, selected, select, edit, busy, r
     <h2>Junte seus arquivos</h2>
     <p>Escolha um arquivo do computador ou use um que já está no projeto.</p>
     <div className="workspace-actions">
-      <input hidden ref={input} type="file" aria-label="Arquivo para a montagem" accept=".mp4,.png,.jpeg,.jpg,.webp,.wav,.mp3"
-        onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void importFile(file) }} />
+      <input hidden ref={input} type="file" aria-label="Arquivo para a montagem" multiple accept=".mp4,.png,.jpeg,.jpg,.webp,.wav,.mp3"
+        onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; void importFiles(files) }} />
       <button className="workspace-button" type="button" disabled={locked} onClick={() => input.current?.click()}>
         {upload.busy ? 'Importando…' : 'Escolher arquivo'}
       </button>
-      <select aria-label="Arquivos do projeto" disabled={locked} value={chosen?.id ?? ''} onChange={event => setChoice(event.target.value)}>
+      {batch.length > 0 ? <div><strong>Importados · ainda fora do filme</strong>
+        <ol className="file-order">{batch.map((file, i) => <li key={i}>
+          {file.thumbnailUrl && <img src={file.thumbnailUrl} alt="" />}<span>{i+1}. {file.filename}</span>
+          <button type="button" disabled={locked} className="workspace-button" onClick={() => {
+            setBatch(batch.filter((_, n) => n !== i))
+            setChoice('')
+          }}>Retirar</button></li>)}</ol>
+        <button type="button" className="btn-primary" disabled={locked} onClick={async () => {
+          if (await edit(additions(timeline, batch))) { setBatch([]); setChoice('') }
+        }}>Incluir na ordem acima</button>
+      </div> : <><select aria-label="Arquivos do projeto" disabled={locked} value={chosen?.id ?? ''} onChange={event => setChoice(event.target.value)}>
         <option value="">Arquivos do projeto</option>
         {available.map(file => <option key={file.id} value={file.id}>{file.filename}</option>)}
       </select>
       {first && <button type="button" className="text-button" disabled={locked} onClick={first}>Primeiros arquivos</button>}
       {next && <button type="button" className="text-button" disabled={locked} onClick={next}>Mais arquivos</button>}
-      <button type="button" className="btn-primary" disabled={locked || !chosen || !duration || !target} onClick={append}>Adicionar clipe</button>
+      <button type="button" className="btn-primary" disabled={locked || !chosen || !duration || !target} onClick={append}>Adicionar clipe</button></>}
     </div>
+    {warning && <p role="alert">{warning}</p>}
+    {chosen && !batch.length && <p>{available.some(file => file.id === chosen.id) ? 'Selecionado · ' + chosen.filename : ''} · use Adicionar clipe para inserir.</p>}
     <Feedback error={upload.error?.message} />
     <p className="item-meta">{chosen?.kind === 'audio' ? 'O áudio será acrescentado à faixa de voz.'
       : chosen?.kind === 'image' ? 'Esta imagem ficará na tela por 2 segundos.' : 'Vídeos e fotos entram no fim da sequência. Até 256 MiB por arquivo.'}</p>

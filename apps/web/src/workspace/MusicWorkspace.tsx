@@ -70,7 +70,10 @@ export function MusicWorkspace({ projectId }: { projectId?: string }) {
       <label className="field">Motor de áudio<select value={engine?.id ?? ''} onChange={e => setEngine(e.target.value as MusicConsent['profileId'])}>
         {engines.map(item => <option key={item.id} value={item.id} disabled={!item.available}>{item.name}{item.available ? '' : ' · indisponível'}</option>)}
       </select></label>
-      {engine && !engine.available && <p role="status">Dispositivos ou modelos indisponíveis · {engine.reasons.join(', ')}</p>}
+      {engine && !engine.available && <div role="status">Este serviço está indisponível. Seu texto continua nesta tela.
+        <button type="button" className="workspace-button" onClick={options.reload}>Verificar novamente</button>
+        <details><summary>Detalhes técnicos</summary><code>{engine.reasons.join(', ')}</code></details>
+      </div>}
       <p className="item-meta">{engine?.id === 'music_yue2_v1' ? 'Qwen compõe o arranjo. YuE2 cria a partitura e o áudio. Modelo YuE2 para uso não comercial (CC BY-NC 4.0).' : 'Qwen compõe o arranjo. ACE-Step gera o áudio a partir do plano, do andamento e da letra.'}</p>
       <label className="field">{genre === 'from_prompt' ? 'Direção musical' : 'Direção musical (opcional)'}<textarea rows={2} maxLength={1500}
         placeholder="Tema, instrumentos ou clima da faixa" value={style} onChange={e => setStyle(e.target.value)} /></label>

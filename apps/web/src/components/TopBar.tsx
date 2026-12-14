@@ -13,14 +13,14 @@ export function TopBar({ searchValue, onSearchChange, onSearchSubmit, menuOpen, 
 
   useLayoutEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!menuOpen && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         input.current?.focus()
       }
     }
     window.addEventListener('keydown', focusSearch)
     return () => window.removeEventListener('keydown', focusSearch)
-  }, [])
+  }, [menuOpen])
 
   return (
     <header className="topbar">
@@ -46,7 +46,8 @@ export function TopBar({ searchValue, onSearchChange, onSearchSubmit, menuOpen, 
         </a>
       </div>
 
-      <form className="search" role="search" onSubmit={(event) => {
+      <button type="button" className="open-search" aria-label="Procurar projeto" onClick={() => input.current?.focus()}>Buscar</button>
+      <form className={'search' + (searchValue ? ' has-value' : '')} role="search" onSubmit={(event) => {
         event.preventDefault()
         onSearchSubmit()
       }}>

@@ -1,16 +1,19 @@
+import { useRequestStatus } from './useRequestStatus'
+import { photoError } from './photoError'
+import { Attachment, RequestFooter } from './RequestControls'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { useCodexConversation } from '../useCodexConversation'
-import { apiRequest, uploadReference, useWorkspaceAction, useWorkspaceResource } from '../workspace/api'
+import { uploadReference, useWorkspaceAction, useWorkspaceResource } from '../workspace/api'
 import type { Asset } from '../workspace/types'
-import { TERMINAL_JOBS } from '../workspace/generation'
 import type { SonusPreset } from '../workspace/generation'
-import { useGenerationJob } from '../workspace/useGenerationJob'
 import './simple-video.css'
 
 type ImageSettings = {
   kind: 'image'
   paused: boolean
+  edit: (mode: 'mask' | 'expand') => void
+  canExpand: boolean
   ratio: '16:9' | '9:16'
   changeRatio: (value: '16:9' | '9:16') => void
   reference: string
@@ -19,7 +22,7 @@ type ImageSettings = {
 }
 type VoiceSettings = {
   kind: 'audio'
-  presets: { id: SonusPreset; label: string }[]
+  presets: { id: SonusPreset; label: string; description?: string; sampleUrl?: string }[]
   preset: SonusPreset
   choosePreset: (value: SonusPreset) => void
 }
@@ -44,22 +47,15 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
   const image = settings.kind === 'image'
   const label = image ? 'imagem' : 'narração'
   const module = image ? 'imago' : 'sonus'
-  const last = chat.turns[module].at(-1)
-  const turn = last?.requestedGeneration && last.projectId === destination ? last : undefined
-  const result = useGenerationJob(turn?.jobId)
-  const job = result.data
+  const { last, turn, result, job, running, waiting, busy, cancel, cancelling, cancelJob } =
+    useRequestStatus(chat, module, destination)
   const receipt = job?.status === 'COMPLETED' && job.mediaType === settings.kind && job.projectId === destination ? job.receipt : undefined
-  const running = !!turn?.jobId && (!job || !TERMINAL_JOBS.has(job.status))
-  const waiting = last?.status === 'unconfirmed'
-  const busy = !!chat.active || running || waiting
   const referenceId = image ? settings.reference : ''
   const source = useWorkspaceResource<Asset>(referenceId ? '/v1/assets/' + referenceId : null)
   const upload = useWorkspaceAction()
-  const cancel = useWorkspaceAction()
   const fileInput = useRef<HTMLInputElement>(null)
   const output = useRef<HTMLElement>(null)
-  const [failed, setFailed] = useState(false)
-  const [cancelling, setCancelling] = useState('')
+  const [failed, setFailed] = useState('')
   const validPhoto = !referenceId || (source.data?.projectId === destination && source.data.kind === 'image' && !source.data.archivedAt)
   const ready = !busy && !issue && !failed && !upload.busy && validPhoto && canSend && !!destination && !!text.trim() && text.length <= limit
 
@@ -69,28 +65,24 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
 
   async function attach(file?: File) {
     if (!file || !image || !destination) return
-    setFailed(false)
-    if (!/\.(jpe?g|png|webp)$/i.test(file.name)) { setFailed(true); return }
+    setFailed('')
+    const problem = photoError(file)
+    if (problem) { setFailed(problem); return }
     const photo = await upload.run([destination, file.name, file.lastModified, file.size].join('/'),
       id => uploadReference(destination, file, id))
     if (!fileInput.current) return
     if (photo) settings.choose(photo)
-    else setFailed(true)
+    else setFailed('A foto não foi adicionada.')
   }
 
-  async function cancelJob(id: string) {
-    if (await cancel.run(id, () => apiRequest('/v1/generations/' + id + '/cancel', { method: 'POST' }))) {
-      setCancelling(id)
-      result.reload()
-    }
-  }
+
 
   const fieldId = image ? 'creation-request' : 'spoken-text'
   const titleId = image ? 'panel-title' : 'narration-title'
   return <section className="simple-video" id={image ? 'create-panel' : 'voice-panel'} aria-labelledby={titleId}>
     <header>
       <h2 id={titleId} ref={headingRef} tabIndex={-1}>{image ? 'Criar imagem' : 'Texto para voz'}</h2>
-      <button type="button" disabled={upload.busy || failed || busy} onClick={advanced}>Modo avançado</button>
+      <button type="button" disabled={upload.busy || !!failed || busy} onClick={advanced}>Modo avançado</button>
     </header>
     {settings.kind === 'image' && settings.paused &&
       <p role="status">Os ajustes exclusivos do modo avançado estão guardados. Aqui, a foto serve apenas de referência.</p>}
@@ -101,11 +93,16 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
           placeholder={image ? 'Exemplo: Uma casa de madeira à beira de um lago, ao amanhecer.' : 'Escreva ou cole aqui o texto que você quer ouvir.'}
           onChange={event => changeText(event.target.value)} />
         {image ? <>
-          {referenceId && <div className="simple-photo">
-            {validPhoto && source.data?.thumbnailUrl && <img src={source.data.thumbnailUrl} alt="Foto de referência" />}
-            <span>{source.loading ? 'Abrindo foto…' : validPhoto ? source.data?.filename : 'Foto indisponível. Escolha outra.'}</span>
-            <button type="button" disabled={upload.busy} onClick={() => { settings.choose(); setFailed(false) }}>Remover</button>
-          </div>}
+          {referenceId && <>
+            <Attachment file={validPhoto ? source.data : undefined} vertical={settings.ratio === '9:16'} disabled={upload.busy}
+              remove={() => { settings.choose(); setFailed('') }} />
+            <p>{source.loading ? 'Abrindo foto…' : validPhoto ? 'A foto fica guardada. Gerar imagem cria outra versão inspirada nela.' : 'Foto indisponível. Retire ou troque o arquivo.'}</p>
+            <div className="workspace-actions">
+              <button type="button" disabled={!validPhoto || upload.busy} onClick={() => settings.edit('mask')}>Alterar uma parte</button>
+              <button type="button" disabled={!validPhoto || upload.busy || !settings.canExpand} onClick={() => settings.edit('expand')}>Ampliar bordas</button>
+            </div>
+            {!settings.canExpand && <p>Não há um gerador de expansão disponível agora.</p>}
+          </>}
           <div className="simple-attach">
             <input ref={fileInput} type="file" hidden aria-label="Escolher foto" accept="image/jpeg,image/png,image/webp"
               disabled={!destination || upload.busy || !settings.acceptsPhoto}
@@ -115,8 +112,8 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
             </button>
             <span>{settings.acceptsPhoto ? 'Opcional. A foto guia a aparência da nova imagem.' : 'Fotos de referência indisponíveis nesta configuração.'}</span>
           </div>
-          {failed && <div className="simple-warning" role="alert">Não foi possível adicionar a foto. Tente outro JPG, PNG ou WebP.
-            <button type="button" onClick={() => setFailed(false)}>Continuar sem a nova foto</button>
+          {failed && <div className="simple-warning" role="alert">{failed} {upload.error?.message}
+            <button type="button" onClick={() => setFailed('')}>Continuar sem a nova foto</button>
           </div>}
           <fieldset className="simple-choice" disabled={upload.busy}>
             <legend>Formato da imagem</legend>
@@ -124,24 +121,26 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
             <button type="button" aria-pressed={settings.ratio === '9:16'} onClick={() => settings.changeRatio('9:16')}>Vertical</button>
           </fieldset>
         </> : <>
+          <a className="text-button" href={projectName ? '#sonus/' + destination + '/som' : '#sonus/som'}>Sonorizar um vídeo</a>
           <p>{text.length} de {limit} caracteres · Português do Brasil</p>
           <fieldset className="simple-choice">
             <legend>Como a voz deve soar?</legend>
             {settings.presets.map(p => <button key={p.id} type="button" aria-pressed={settings.preset === p.id}
               onClick={() => settings.choosePreset(p.id)}>{p.label}</button>)}
           </fieldset>
+          {settings.presets.filter(item => item.id === settings.preset).map(item => <div key={item.id}>
+            <p>{item.description}</p>
+            {item.sampleUrl?.startsWith('/v1/assets/') ? <><p>Exemplo desta interpretação em uma narração anterior do mesmo destino.</p>
+              <audio controls preload="none" aria-label="Ouvir amostra" src={item.sampleUrl} /></>
+              : <p>Sem amostra autorizada para esta interpretação.</p>}
+          </div>)}
         </>}
       </fieldset>
       {issue && !busy && <div role="status" className="simple-warning">{issue}
         <button type="button" onClick={retry}>Verificar de novo</button>
       </div>}
-      <div className="simple-footer">
-        <div>
-          <p>A {label} ficará {projectName ? 'em ' + projectName : 'na Galeria'}.</p>
-          <p>Gerar usa o computador de produção e pode consumir sua cota do ChatGPT.</p>
-        </div>
-        <button type="submit" className="simple-generate" disabled={!ready}>Gerar {label}</button>
-      </div>
+      <RequestFooter ready={ready} label={label} projectName={projectName} busy={busy}
+        hint={failed || issue || (!text.trim() ? 'Escreva seu texto para continuar.' : '')} />
     </form>
     {(turn || waiting || chat.active) && <section className="simple-result" aria-label={'Sua ' + label} ref={output}>
       <p role="status">{waiting ? 'A conexão caiu. Consulte o pedido antes de enviar de novo.'
@@ -151,7 +150,7 @@ export function SimpleRequest({ settings, headingRef, destination, projectName, 
         : job && !running ? (job.status === 'CANCELED' ? 'Criação cancelada.' : 'Não foi possível terminar. Confira a Galeria antes de repetir.')
         : running ? 'Preparando sua ' + label + '…'
         : chat.active ? 'Enviando seu pedido…' : turn?.status === 'canceled' ? 'Pedido cancelado.' : 'O pedido não foi confirmado. Confira a Galeria.'}</p>
-      {waiting && <button type="button" disabled={!!chat.active} onClick={() => chat.recover(last)}>Consultar pedido</button>}
+      {waiting && last && <button type="button" disabled={!!chat.active} onClick={() => chat.recover(last)}>Consultar pedido</button>}
       {chat.active === module && turn && !turn.jobId && !waiting && <button type="button" disabled={chat.canceling}
         onClick={() => void chat.cancel(turn)}>Cancelar pedido</button>}
       {result.error && <button type="button" onClick={result.reload}>Verificar de novo</button>}

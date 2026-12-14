@@ -166,6 +166,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialOutline, init
       {stored ? <section className="workspace-panel" aria-label="Armazenamento do projeto">
         <p className="workspace-empty">{project.storageOperation ? 'Conclua a operação para voltar a acessar o projeto.' : 'O pacote do projeto está no G:. Restaure o projeto para voltar a trabalhar nas mídias.'}</p>
       </section> : <>
+      <details className="organize" open={tab !== 'start' || undefined}><summary>Organizar projeto</summary>
       <div className="workspace-tabs" role="group" aria-label="Área do projeto">
         {canEdit && <button type="button" className="workspace-tab" aria-pressed={tab === 'start'} onClick={() => setTab('start')}>Criar</button>}
         <button type="button" className="workspace-tab" aria-pressed={tab === 'outline'} onClick={() => setTab('outline')}>Estrutura</button>
@@ -173,7 +174,7 @@ export function ProjectWorkspace({ projectId, initialScene, initialOutline, init
         <button type="button" className="workspace-tab" aria-pressed={tab === 'timeline'} onClick={() => setTab('timeline')}>Continuação e edição</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'generation'} onClick={() => setTab('generation')}>Gerações</button>
         <button type="button" className="workspace-tab" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>Histórico e backup</button>
-      </div>
+      </div></details>
       {tab === 'start' ? <ProjectStart projectId={projectId} /> : tab === 'outline' ? (
         <>
           <label className="archive-filter"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Mostrar itens arquivados</label>
