@@ -189,7 +189,8 @@ try {
             }
         }
         $processes += $cinema
-        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        # A cold Cinema start can take over 30 s while loading CUDA and custom nodes.
+        $deadline = [DateTime]::UtcNow.AddSeconds(120)
         do {
             $cinema.Refresh()
             if ($cinema.HasExited) { throw 'O ComfyUI de Cinema encerrou ao iniciar. Consulte storage/dev/cinema.err.log.' }
